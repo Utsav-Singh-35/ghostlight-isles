@@ -236,7 +236,10 @@ async function main() {
     await basePage.screenshot({ path: join(SHOTS, '10-base.png') });
     await basePage.getByRole('tab', { name: 'Shipwright' }).click().catch(() => {});
     await sleep(200);
-    check(await basePage.locator('.base-panel').textContent().then((t) => /Pumpkin Mortar/.test(t ?? '')), 'the shipwright offers the Pumpkin Mortar');
+    const wright = (await basePage.locator('.base-panel').textContent()) ?? '';
+    check(/Pumpkin Mortar/.test(wright), 'the shipwright offers the Pumpkin Mortar');
+    check(/Harpoon Gun/.test(wright) && /Rocket Volley/.test(wright), 'the shipwright offers the Harpoon Gun and the Rocket Volley');
+    check(/Brig 1: your flagship/.test(wright) && /Galleon:/.test(wright), 'the shipwright lists the fleet and ships to build');
     await basePage.getByRole('tab', { name: 'Tavern' }).click().catch(() => {});
     await sleep(200);
     const tavern = (await basePage.locator('.base-panel').textContent()) ?? '';
@@ -396,6 +399,7 @@ async function main() {
     await fort.keyboard.up('KeyE');
     await fort.keyboard.up('KeyA');
     check(fortBattle && fortBattle.tick > 400, `the fort battle runs (${fortBattle?.tick} ticks)`);
+    check(fortBattle && fortBattle.escorts === 1, `a sloop escort sails into the practice battle (${fortBattle?.escorts} afloat)`);
     check(fortBattle && fortBattle.landed && fortBattle.boats === 1, `L lands the party near the shore, with a gunboat in support (${fortBattle?.troopsAshore} ashore against ${fortBattle?.defenders} defenders)`);
     check(fortBattle && fortBattle.shotsFired >= 2, `the player's inputs are recorded for replay (${fortBattle?.shotsFired} changes)`);
     check(fortStats.drawCalls <= BUDGET.drawCalls, `Fort battle: ${fortStats.drawCalls} draw calls (budget ${BUDGET.drawCalls})`);

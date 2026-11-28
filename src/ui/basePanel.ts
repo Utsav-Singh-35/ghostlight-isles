@@ -1,10 +1,11 @@
-import { BLOOD_MOON, COSTS, CREW, ECONOMY, TROOPS, WEAPONS, type Cost } from '../sim/balance';
+import { BLOOD_MOON, COSTS, CREW, ECONOMY, FLEET, TROOPS, WEAPONS, type Cost } from '../sim/balance';
 import { fleetFor } from '../sim/bloodMoon';
 import { CREW_NAMES, CREW_ROLES, crewEffect, type CrewRole } from '../sim/crew';
 import { DEFENSE_NAMES, SHIP_PART_NAMES, SHIP_PARTS, TAVERN, crewOf, defenseCost, homeUpgradeCost, shipUpgradeCost, slotsFor, spaceFor, spentOn, type Post, type ShipPart } from '../sim/base';
 import { canAfford, capsFor, describeCost } from '../sim/economy';
 import { TOWER_TYPES, type DefenseType, type PlacedDefense } from '../sim/layout';
 import type { PublicProfile } from '../sim/profile';
+import { SHIP_CLASSES, fleetOf, type ShipClass } from '../sim/fleet';
 import { TROOP_NAMES, troopSpace, type LivingTroop } from '../sim/troops';
 import { el } from './dom';
 
@@ -20,6 +21,9 @@ export interface BasePanelHandlers {
   recruit(type: LivingTroop, post: Post): void;
   moveTroop(type: LivingTroop, from: Post): void;
   dismissTroop(type: LivingTroop, from: Post): void;
+  buyShip(shipClass: ShipClass): void;
+  setFlagship(index: number): void;
+  setEscort(index: number, sail: boolean): void;
   close(): void;
 }
 
@@ -46,6 +50,10 @@ function partDetail(part: ShipPart, level: number): string {
       return `Reveals ghosts and mines for ${WEAPONS.bats.revealSeconds[i]} s. Press B in battle.`;
     case 'mortar':
       return `Lobs a burning pumpkin ${WEAPONS.mortar.minRange} to ${WEAPONS.mortar.range} m: ${WEAPONS.mortar.damage[i]} damage across ${WEAPONS.mortar.splash[i]} m, every ${WEAPONS.mortar.cooldownSeconds} s. Press G in battle; it aims at your locked target.`;
+    case 'harpoon':
+      return `One heavy bolt, ${WEAPONS.harpoon.damage[i]} damage, at your locked target or the nearest within ${WEAPONS.harpoon.range} m in any direction, every ${WEAPONS.harpoon.cooldownSeconds} s. Press H in battle.`;
+    case 'rockets':
+      return `${WEAPONS.rockets.rockets} rockets of ${WEAPONS.rockets.damage[i]} damage on an area ${WEAPONS.rockets.minRange} to ${WEAPONS.rockets.range} m off, troops and all, every ${WEAPONS.rockets.cooldownSeconds} s. Press V in battle.`;
     case 'boats':
       return `${level} gunboat${level === 1 ? '' : 's'} sail with you and fire grapeshot at troops on the beach (never at towers). With one afloat your party can land from ${TROOPS.boatLandReach} m out.`;
   }
@@ -72,6 +80,13 @@ const TROOP_ROLES: Readonly<Record<LivingTroop, string>> = {
   brute: 'Smashes towers, the gate and the keep; ignores troops.',
   surgeon: 'Heals the most hurt ally near her. Never fights.',
 };
+/** A ship class in a sentence. */
+function classDetail(shipClass: ShipClass): string {
+  const c = FLEET.classes[shipClass];
+  const pct = (x: number) => `${Math.round(x * 100)}%`;
+  const shots = c.balls === 0 ? 'standard broadside' : `${c.balls > 0 ? '+' : ''}${c.balls} shots a side`;
+  return `Hull ${pct(c.hull)}, speed ${pct(c.speed)}, turning ${pct(c.turn)}, ${shots}, ${c.space >= 0 ? '+' : ''}${c.space} room for troops.`;
+}
 /** Last Light's defenses and the shipwright, side by side with the island in view. */
 export class BasePanel {
   private readonly root: HTMLElement;
@@ -157,6 +172,7 @@ export class BasePanel {
       const trial = profile.trialBattles ?? 0;
     if (trial > 0) body.append(el('p', 'bp-note', `Your trial: every weapon sails with you at level 1 for ${trial} more ${trial === 1 ? 'battle' : 'battles'}. Refit a weapon here to keep it after that.`));
     for (const part of SHIP_PARTS) body.append(this.partRow(profile, part));
+      this.fleetRows(profile, body);
       body.append(el('h3', 'bp-section', 'Crew'));
       for (const role of CREW_ROLES) body.append(this.crewRow(profile, role));
     }
@@ -195,6 +211,35 @@ export class BasePanel {
       body.append(row);
     }
   }
+  /** The fleet: each ship's class and role, and ships to buy. */
+  private fleetRows(profile: PublicProfile, body: HTMLElement): void {
+    const fleet = fleetOf(profile);
+    body.append(el('h3', 'bp-section', 'Your fleet'));
+    body.append(el('p', 'bp-note', `Sail one flagship and up to ${FLEET.maxEscorts} escorts. Escorts fight beside you and are back after a battle even if they sink.`));
+    fleet.ships.forEach((shipClass, i) => {
+      const c = FLEET.classes[shipClass];
+      const role = i === fleet.flagship ? 'your flagship' : fleet.escorts.includes(i) ? 'sails with you' : 'in port';
+      const row = el('div', 'bp-slot');
+      row.append(el('div', 'bp-slot-name', `${c.name} ${i + 1}: ${role}`), el('p', 'bp-role', classDetail(shipClass)));
+      if (i !== fleet.flagship) {
+        row.append(this.button('Make flagship', 'Steer this ship in battle.', null, () => this.handlers.setFlagship(i)));
+        const sailing = fleet.escorts.includes(i);
+        const full = !sailing && fleet.escorts.length >= FLEET.maxEscorts ? `At most ${FLEET.maxEscorts} escorts` : null;
+        row.append(this.button(sailing ? 'Keep in port' : 'Sail with me', sailing ? '' : 'Fights beside your flagship.', full, () => this.handlers.setEscort(i, !sailing)));
+      }
+      body.append(row);
+    });
+    if (fleet.ships.length < FLEET.maxShips) {
+      const row = el('div', 'bp-slot');
+      row.append(el('div', 'bp-slot-name', 'Build a ship'));
+      for (const shipClass of SHIP_CLASSES) {
+        const c = FLEET.classes[shipClass];
+        row.append(this.button(`${c.name}: ${describeCost(c.cost)}`, classDetail(shipClass), canAfford(profile.resources, c.cost) ? null : shortfall(profile, c.cost), () => this.handlers.buyShip(shipClass)));
+      }
+      body.append(row);
+    }
+  }
+
   private button(label: string, detail: string, blocked: string | null, run: () => void, className = ''): HTMLButtonElement {
     const b = el('button', `bp-action ${className}`.trim());
     b.type = 'button';

@@ -1,4 +1,5 @@
-import { COSTS, ECONOMY, LAYOUT, TROOPS, type Cost } from './balance';
+import { COSTS, ECONOMY, FLEET, LAYOUT, TROOPS, type Cost } from './balance';
+import { flagshipClass } from './fleet';
 import { capsFor, describeCost, earn, spend } from './economy';
 import { TOWER_TYPES, type DefenseLevel, type DefenseType, type PlacedDefense } from './layout';
 import type { Crew, Profile, Weapons } from './profile';
@@ -6,7 +7,7 @@ import { LIVING_TROOPS, TROOP_NAMES, isLivingTroop, troopSpace, type LivingTroop
 
 export type CommandResult = { readonly ok: true; readonly profile: Profile } | { readonly ok: false; readonly reason: string };
 export type ShipPart = keyof Weapons;
-export const SHIP_PARTS: readonly ShipPart[] = ['hull', 'cannon', 'salt', 'barrel', 'bats', 'mortar', 'boats'];
+export const SHIP_PARTS: readonly ShipPart[] = ['hull', 'cannon', 'salt', 'barrel', 'bats', 'mortar', 'harpoon', 'rockets', 'boats'];
 export const DEFENSE_TYPES: readonly DefenseType[] = [...TOWER_TYPES, 'mine'];
 
 export const DEFENSE_NAMES: Readonly<Record<DefenseType, string>> = {
@@ -23,6 +24,8 @@ export const SHIP_PART_NAMES: Readonly<Record<ShipPart, string>> = {
   barrel: 'Witchfire Barrel',
   bats: 'Bat Swarm',
   mortar: 'Pumpkin Mortar',
+  harpoon: 'Harpoon Gun',
+  rockets: 'Rocket Volley',
   boats: 'Support boats',
 };
 
@@ -143,10 +146,11 @@ export function crewOf(profile: Pick<Profile, 'troops'>): Crew {
 }
 
 /** Room aboard (by hull level) and ashore (by home level). */
-export function spaceFor(profile: Pick<Profile, 'weapons' | 'homeLevel'>): { ship: number; island: number } {
+export function spaceFor(profile: Pick<Profile, 'weapons' | 'homeLevel' | 'fleet'>): { ship: number; island: number } {
   const hull = Math.min(3, Math.max(1, Math.round(profile.weapons.hull))) - 1;
   const home = Math.min(3, Math.max(1, Math.round(profile.homeLevel))) - 1;
-  return { ship: TROOPS.shipSpace[hull]!, island: TROOPS.islandSpace[home]! };
+  // A galleon carries more, a sloop less.
+  return { ship: Math.max(2, TROOPS.shipSpace[hull]! + FLEET.classes[flagshipClass(profile)].space), island: TROOPS.islandSpace[home]! };
 }
 
 const validPost = (p: unknown): p is Post => p === 'ship' || p === 'island';

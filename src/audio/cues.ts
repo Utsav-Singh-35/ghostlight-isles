@@ -67,7 +67,8 @@ export function cueOf(event: BattleEvent, islandRadius: number): CueName | null 
     if (event.kind === 'lantern' || event.kind === 'bolt') return 'zap';
     if (event.kind === 'stone') return 'catapult';
     if (event.kind === 'barrel') return 'barrel';
-    if (event.kind === 'pumpkin') return 'mortar';
+    if (event.kind === 'pumpkin' || event.kind === 'rocket') return 'mortar';
+    if (event.kind === 'harpoon') return 'catapult';
     return null;
   }
   if (event.type === 'land') {

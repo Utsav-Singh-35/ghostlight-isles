@@ -1,6 +1,6 @@
 import { Sound } from '../audio/sound';
 import type { Effect } from '../audio/synth';
-import { SHIP, TICK_SECONDS, TROOPS, WORLD } from '../sim/balance';
+import { FLEET, SHIP, TICK_SECONDS, TROOPS, WORLD } from '../sim/balance';
 import { angleDelta } from '../sim/math';
 import { OrdersView } from '../ui/ordersView';
 import { ORDERS, currentOrder, observe, readDone, writeDone, type OrderId } from './orders';
@@ -13,6 +13,7 @@ import { ApiError } from '../net/backend';
 import { Session } from '../net/session';
 import { ECONOMY, FORTS, REWARDS } from '../sim/balance';
 import { DEFENSE_NAMES, SHIP_PART_NAMES, crewOf, slotsFor } from '../sim/base';
+import { flagshipClass } from '../sim/fleet';
 import { fortDifficulty, fortLayout, fortSetup, mineSlotPosition, slotPosition } from '../sim/layout';
 import type { StructureView } from '../render/structureMeshes';
 import { BasePanel } from '../ui/basePanel';
@@ -69,7 +70,7 @@ export interface BattleTicket {
 }
 
 /** The starting loadout, used for practice battles. */
-export const PRACTICE_LOADOUT: Loadout = { hull: 160, cannon: 1, salt: 1, barrel: 1, bats: 1, mortar: 1, gunner: 'living', navigator: 'living', boats: 1 };
+export const PRACTICE_LOADOUT: Loadout = { hull: 160, cannon: 1, salt: 1, barrel: 1, bats: 1, mortar: 1, gunner: 'living', navigator: 'living', boats: 1, shipClass: 'brig', escorts: ['sloop'], harpoon: 1, rockets: 1 };
 /** A practice landing party with one of every kind, so judges meet the whole crew. */
 export const PRACTICE_PARTY: TroopCounts = { buccaneer: 3, shieldbearer: 1, archer: 2, powderMonkey: 1, surgeon: 1, deckhand: 1 };
 
@@ -221,6 +222,9 @@ export class App {
       hireCrew: (role) => command('/crew/hire', { role }, `A new ${CREW_NAMES[role]} signs on`, 'coin'),
       recruit: (type, post) => command('/troops/recruit', { type, post }, `A ${TROOP_NAMES[type]} signs on ${post === 'ship' ? 'aboard' : 'ashore'}`, 'coin'),
       moveTroop: (type, from) => command('/troops/move', { type, from }, `A ${TROOP_NAMES[type]} goes ${from === 'ship' ? 'ashore' : 'aboard'}`),
+      buyShip: (shipClass) => command('/fleet/buy', { shipClass }, `A new ${FLEET.classes[shipClass].name} joins your fleet`, 'coin'),
+      setFlagship: (index) => command('/fleet/flagship', { index }, 'You take command of a new flagship'),
+      setEscort: (index, sail) => command('/fleet/escort', { index, sail }, sail ? 'The ship will sail with you' : 'The ship stays in port'),
       dismissTroop: (type, from) => command('/troops/dismiss', { type, from }, `A ${TROOP_NAMES[type]} leaves your crew`),
       close: () => this.toggleBase(false),
     });
@@ -361,6 +365,7 @@ export class App {
     this.labels.setCaptured(captured);
     this.renderer.setHomeDefenses(this.homeViews(profile));
     this.renderer.setHomeGarrison(crewOf(profile).island);
+    this.renderer.setShipClass(flagshipClass(profile));
     this.basePanel.update(profile, this.session?.now() ?? Date.now());
     this.checkLocker();
   }
@@ -1139,6 +1144,7 @@ export class App {
           defenders: s.troops.filter((x) => x.side === 'island' && !x.dead).length,
           boats: s.boats.filter((b) => !b.sunk).length,
           landingBoats: this.renderer.battleLayer?.landingBoats ?? [],
+          escorts: s.escorts.filter((e) => !e.sunk).length,
           landing: s.landing,
           shipAt: { x: Math.round(s.player.ship.x), z: Math.round(s.player.ship.z) },
         };

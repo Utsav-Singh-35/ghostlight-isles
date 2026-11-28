@@ -161,6 +161,10 @@ export const WEAPONS = {
   bats: { cooldownSeconds: 25, revealSeconds: [6, 8, 10] },
   /** The Pumpkin Mortar lobs a burning pumpkin where its target stands; it doesn't lead. */
   mortar: { cooldownSeconds: 8, minRange: 15, range: 100, flightSeconds: 1.6, damage: [45, 60, 80], splash: [6, 7, 8], spread: 1.2 },
+  /** The Harpoon Gun: one heavy bolt at a target in any direction. */
+  harpoon: { cooldownSeconds: 6, range: 95, shotSpeed: 95, damage: [40, 55, 75] },
+  /** The Rocket Volley: a spread of small rockets on an area, troops included. */
+  rockets: { cooldownSeconds: 12, minRange: 25, range: 85, rockets: 6, flightSeconds: 1.1, damage: [10, 14, 18], splash: 3, spread: 5 },
   /** Reload time multipliers from the Gunner. */
   gunnerReload: { none: 1, living: 0.8, ghost: 0.65 },
 } as const;
@@ -200,7 +204,7 @@ export const GHOSTS = {
   maxLevel: 5,
 } as const;
 
-export type ShotKind = 'ball' | 'salt' | 'tower' | 'lantern' | 'stone' | 'bolt' | 'fire' | 'mine' | 'pumpkin';
+export type ShotKind = 'ball' | 'salt' | 'tower' | 'lantern' | 'stone' | 'bolt' | 'fire' | 'mine' | 'pumpkin' | 'harpoon' | 'rocket';
 export type TargetClass = 'living' | 'ghost' | 'structure';
 
 /** Damage multiplier for each kind of shot against each kind of target. */
@@ -215,6 +219,9 @@ export const DAMAGE_VS: Readonly<Record<ShotKind, Readonly<Record<TargetClass, n
   mine: { living: 1, ghost: 1, structure: 0 },
   // A burning pumpkin is a siege weapon: full damage to stone, less to ships that can dodge it.
   pumpkin: { living: 0.8, ghost: 0.6, structure: 1 },
+  // A harpoon bolt is a precise, heavy hit; rockets are a spread that ghosts mostly shrug off.
+  harpoon: { living: 1, ghost: 0.75, structure: 1 },
+  rocket: { living: 1, ghost: 0.5, structure: 1 },
 };
 
 // ---- Progress -------------------------------------------------------------------------
@@ -257,6 +264,8 @@ export const COSTS = {
   barrel: [{ gold: 400, ectoplasm: 0 }, { gold: 800, ectoplasm: 0 }, { gold: 1600, ectoplasm: 0 }],
   bats: [{ gold: 0, ectoplasm: 60 }, { gold: 0, ectoplasm: 120 }, { gold: 0, ectoplasm: 240 }],
   mortar: [{ gold: 500, ectoplasm: 20 }, { gold: 1000, ectoplasm: 40 }, { gold: 2000, ectoplasm: 80 }],
+  harpoon: [{ gold: 550, ectoplasm: 0 }, { gold: 1100, ectoplasm: 30 }, { gold: 2200, ectoplasm: 70 }],
+  rockets: [{ gold: 650, ectoplasm: 10 }, { gold: 1300, ectoplasm: 40 }, { gold: 2500, ectoplasm: 90 }],
   /** Support boats: the first and the second. */
   boats: [{ gold: 450, ectoplasm: 0 }, { gold: 900, ectoplasm: 20 }],
   hull: [null, { gold: 700, ectoplasm: 0 }, { gold: 1800, ectoplasm: 60 }],
@@ -411,6 +420,23 @@ export const TROOPS = {
   boatHp: 70,
   boatStation: 12,
   grapeshot: { pellets: 4, damage: 6, range: 30, reloadSeconds: 1.5 },
+} as const;
+
+/** Ship classes and the fleet: a captain's flagship and the escorts that sail with it. */
+export const FLEET = {
+  classes: {
+    sloop: { name: 'Sloop', hull: 0.75, speed: 1.18, turn: 1.3, balls: -1, space: -3, escortHp: 110, scale: 0.8, cost: { gold: 800, ectoplasm: 0 } },
+    brig: { name: 'Brig', hull: 1, speed: 1, turn: 1, balls: 0, space: 0, escortHp: 150, scale: 1, cost: { gold: 1200, ectoplasm: 0 } },
+    galleon: { name: 'Galleon', hull: 1.45, speed: 0.82, turn: 0.75, balls: 2, space: 6, escortHp: 230, scale: 1.3, cost: { gold: 2600, ectoplasm: 80 } },
+  },
+  /** Most ships a captain can own, and most that sail as escorts. */
+  maxShips: 4,
+  maxEscorts: 2,
+  /** Escorts circle this far off the shore, and fire a volley this often. */
+  escortRing: 22,
+  escortReloadSeconds: 2.6,
+  /** An escort's broadside: its class's shots on top of this, at level-1 cannon damage. */
+  escortBalls: 3,
 } as const;
 
 export const ACCOUNTS = {

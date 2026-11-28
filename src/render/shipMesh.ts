@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { FLEET } from '../sim/balance';
+import type { ShipClass } from '../sim/fleet';
 import { MeshBuilder, placed, vertexColorMaterial, type Vec3 } from './meshBuilder';
 import { PALETTE } from './palette';
 
@@ -40,6 +42,16 @@ function deckHeight(z: number): number {
   return z < 0 ? STATIONS[0]!.deck : STATIONS[STATIONS.length - 1]!.deck;
 }
 
+/** Half the hull's width at the deck at `z`, for things fixed to its sides. */
+function halfBeamAt(z: number): number {
+  for (let i = 0; i < STATIONS.length - 1; i++) {
+    const a = STATIONS[i]!;
+    const b = STATIONS[i + 1]!;
+    if (z >= a.z && z <= b.z) return a.beam + ((b.beam - a.beam) * (z - a.z)) / (b.z - a.z);
+  }
+  return STATIONS[0]!.beam;
+}
+
 /** The closed loop of one cross-section: port deck edge, down to the keel, up to the starboard deck edge. */
 function sectionLoop(s: Station): Vec3[] {
   const point = (side: number, [w, d]: readonly [number, number]): Vec3 => [
@@ -60,7 +72,7 @@ function addFigure(b: MeshBuilder, at: Vec3, coat: string, facing: number): void
   b.add(new THREE.ConeGeometry(0.24, 0.3, 6).translate(0, 1.58, 0), PALETTE.crewHat, placed([x, y, z]));
 }
 
-function hullGeometry(): THREE.BufferGeometry {
+function hullGeometry(shipClass: ShipClass = 'brig'): THREE.BufferGeometry {
   const b = new MeshBuilder();
   const loops = STATIONS.map(sectionLoop);
   const last = loops[0]!.length - 1;
@@ -91,14 +103,34 @@ function hullGeometry(): THREE.BufferGeometry {
   }
 
   // Masts, yards, bowsprit and the wheel.
+  // A sloop has one mast; a brig two; a galleon adds a mizzen aft.
   b.add(new THREE.CylinderGeometry(0.12, 0.2, 10.2, 6), PALETTE.mast, placed([0, deckHeight(-0.6) + 5.1, -0.6]));
-  b.add(new THREE.CylinderGeometry(0.1, 0.17, 8.4, 6), PALETTE.mast, placed([0, deckHeight(3.2) + 4.2, 3.2]));
   const yards: Array<[number, number, number]> = [
     [-0.6, 7.6, 6.6],
     [-0.6, 10.3, 4.6],
-    [3.2, 6.4, 5.6],
-    [3.2, 8.75, 4.0],
   ];
+  if (shipClass !== 'sloop') {
+    b.add(new THREE.CylinderGeometry(0.1, 0.17, 8.4, 6), PALETTE.mast, placed([0, deckHeight(3.2) + 4.2, 3.2]));
+    yards.push([3.2, 6.4, 5.6], [3.2, 8.75, 4.0]);
+  }
+  if (shipClass === 'galleon') {
+    b.add(new THREE.CylinderGeometry(0.09, 0.15, 7.2, 6), PALETTE.mast, placed([0, deckHeight(-2.4) + 3.6, -2.4]));
+    yards.push([-2.4, 6.2, 4.4]);
+    // A raised stern castle with lit windows.
+    b.add(new THREE.BoxGeometry(3.2, 1.3, 2.6), PALETTE.hullDark, placed([0, deckHeight(-4.6) + 0.65, -4.6]));
+    b.add(new THREE.BoxGeometry(3.3, 0.12, 2.7), PALETTE.hullTrim, placed([0, deckHeight(-4.6) + 1.32, -4.6]));
+    for (const x of [-1.62, 1.62]) for (const z of [-5.2, -4.0]) b.add(new THREE.BoxGeometry(0.05, 0.4, 0.5), PALETTE.lantern, placed([x, deckHeight(-4.6) + 0.7, z]), 0.8);
+  }
+  // Gun ports and their cannon along both sides: more of them on bigger ships.
+  const guns = shipClass === 'sloop' ? 3 : shipClass === 'galleon' ? 6 : 4;
+  for (let g = 0; g < guns; g++) {
+    const z = -3.2 + ((g + 0.5) / guns) * 6.4;
+    for (const side of [-1, 1]) {
+      const x = side * (halfBeamAt(z) + 0.02);
+      b.add(new THREE.BoxGeometry(0.06, 0.32, 0.42), '#140E0A', placed([x, deckHeight(z) - 0.35, z]));
+      b.add(new THREE.CylinderGeometry(0.08, 0.1, 0.5, 6), '#2C2C32', placed([x + side * 0.2, deckHeight(z) - 0.35, z], [0, 0, Math.PI / 2]));
+    }
+  }
   for (const [z, y, width] of yards) {
     b.add(new THREE.CylinderGeometry(0.07, 0.07, width, 5), PALETTE.mast, placed([0, y, z + 0.15], [0, 0, Math.PI / 2]));
   }
@@ -198,11 +230,12 @@ export interface ShipModel {
   dispose(): void;
 }
 
-export function createShipModel(): ShipModel {
+export function createShipModel(shipClass: ShipClass = 'brig', escort = false): ShipModel {
   const group = new THREE.Group();
-  group.name = 'player-ship';
+  group.name = escort ? 'escort-ship' : 'player-ship';
+  group.scale.setScalar(FLEET.classes[shipClass].scale);
   const hullMaterial = vertexColorMaterial();
-  const hull = new THREE.Mesh(hullGeometry(), hullMaterial);
+  const hull = new THREE.Mesh(hullGeometry(shipClass), hullMaterial);
   group.add(hull);
 
   const sailMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
@@ -210,9 +243,9 @@ export function createShipModel(): ShipModel {
     // z, top y, width, height, belly
     [-0.6, 7.55, 6.4, 4.5, 0.9],
     [-0.6, 10.25, 4.4, 2.4, 0.55],
-    [3.2, 6.35, 5.4, 3.5, 0.75],
-    [3.2, 8.7, 3.8, 2.1, 0.45],
   ];
+  if (shipClass !== 'sloop') sailSpecs.push([3.2, 6.35, 5.4, 3.5, 0.75], [3.2, 8.7, 3.8, 2.1, 0.45]);
+  if (shipClass === 'galleon') sailSpecs.push([-2.4, 6.15, 4.2, 3.0, 0.6]);
   const sails = sailSpecs.map(([z, y, width, height, belly]) => {
     const sail = new THREE.Mesh(sailGeometry(width, height, belly), sailMaterial);
     sail.position.set(0, y, z + 0.25);
@@ -223,7 +256,7 @@ export function createShipModel(): ShipModel {
   const flagGeometry = new THREE.BufferGeometry();
   flagGeometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0.45, 0, 0, -0.45, 0, 1.6, 0, 0], 3));
   flagGeometry.computeVertexNormals();
-  const flagMaterial = new THREE.MeshLambertMaterial({ color: PALETTE.flag, side: THREE.DoubleSide });
+  const flagMaterial = new THREE.MeshLambertMaterial({ color: escort ? PALETTE.teamMine : PALETTE.flag, emissive: escort ? new THREE.Color(PALETTE.teamMine).multiplyScalar(0.4) : new THREE.Color(0, 0, 0), side: THREE.DoubleSide });
   const flag = new THREE.Mesh(flagGeometry, flagMaterial);
   flag.position.set(0, deckHeight(-0.6) + 10.0, -0.6);
   group.add(flag);

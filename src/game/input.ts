@@ -8,7 +8,7 @@ const PORT = ['KeyA', 'ArrowLeft'];
 const STARBOARD = ['KeyD', 'ArrowRight'];
 const SAILING_KEYS = new Set([...RAISE, ...LOWER, ...PORT, ...STARBOARD]);
 /** Keys the game uses, so the browser doesn't scroll or switch focus on them. */
-const CAPTURED = new Set([...SAILING_KEYS, 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyB', 'KeyG', 'KeyT', 'KeyL', 'KeyC', 'Space', 'Tab']);
+const CAPTURED = new Set([...SAILING_KEYS, 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyB', 'KeyG', 'KeyT', 'KeyL', 'KeyC', 'KeyH', 'KeyV', 'Space', 'Tab']);
 
 /** Keyboard state for sailing and battles, plus one-shot key handlers for menus. */
 export class Keyboard {
@@ -96,6 +96,8 @@ export class Keyboard {
       if (this.held.has('KeyF')) flags |= FLAG.barrel;
       if (this.held.has('KeyB')) flags |= FLAG.bats;
       if (this.held.has('KeyG')) flags |= FLAG.mortar;
+      if (this.held.has('KeyH')) flags |= FLAG.harpoon;
+      if (this.held.has('KeyV')) flags |= FLAG.rockets;
       if (this.land || this.held.has('KeyL')) flags |= FLAG.land;
     }
     this.land = false;

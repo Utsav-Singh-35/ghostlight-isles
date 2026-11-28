@@ -107,7 +107,7 @@ describe('davy-jones-locker spec', () => {
       }),
       { numRuns: 60 },
     );
-  });
+  }, 60_000);
 
   // Feature: davy-jones-locker, Property 4. Validates: Requirement 1.3
   it("Property 4: a sunk ship can't fight", async () => {

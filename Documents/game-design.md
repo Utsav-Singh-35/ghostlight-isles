@@ -126,6 +126,21 @@ Recruit fighters at the **Tavern** (base panel) and post each one **aboard** (th
 
 **Raids:** a raided captain's island troops defend it, but the defender loses none: the raider fights a copy.
 
+## Fleet and ship classes (code)
+A captain owns up to **4 ships**, sails one as the **flagship** and up to **2 as escorts**. A new captain has one brig. Build ships at the shipwright; choose the flagship and which ships sail there too.
+
+| Class | Hull | Speed | Turning | Broadside | Room aboard | Price |
+|---|---|---|---|---|---|---|
+| Sloop (one mast) | ×0.75 | ×1.18 | ×1.3 | −1 shot a side | −3 | 800 gold |
+| Brig (two masts) | ×1 | ×1 | ×1 | standard | +0 | 1,200 gold |
+| Galleon (three masts) | ×1.45 | ×0.82 | ×0.75 | +2 shots a side | +6 | 2,600 gold + 80 ecto |
+
+**Escorts** start beside the flagship, sail a ring 22 m off the shore and fire a volley (3 shots, +/− their class's change, level-1 cannon damage) every 2.6 s at the nearest enemy structure or revealed ghost ship. They never fire at troops. Towers and ghost ships fire back; an escort that sinks (health 110 / 150 / 230 by class) is back for the next battle. In a siege they defend Last Light.
+
+**New weapons** (shipwright, three levels; the new captain's trial lends both):
+- **Harpoon Gun (H):** one heavy bolt, 40 / 55 / 75 damage, at the lock or the nearest target within 95 m in any direction, every 6 s. 75% damage to ghosts. 550 gold, then 1,100 + 30 ecto / 2,200 + 70 ecto.
+- **Rocket Volley (V):** 6 rockets of 10 / 14 / 18 damage with 3 m splash on an area 25 to 85 m off, every 12 s. Half damage to ghosts; also hurts enemy troops ashore. 650 + 10 ecto, then 1,300 + 40 / 2,500 + 90.
+
 ## Raids (asynchronous multiplayer)
 - **Toughness:** every raid target shows 1 to 5 red stars from its rating (each defense counts its level, the home level counts double): up to 6 is 1 star, 14 is 2, 24 is 3, 38 is 4, more is 5. Haunted forts show one star per fort level.
 - **Finding captains:** search the raid list by username. When someone raids you, your log names them with a **Raid back** button; raiders get no protection, so revenge is always open.

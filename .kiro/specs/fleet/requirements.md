@@ -1,0 +1,47 @@
+# Requirements Document
+
+## Introduction
+A captain's fleet: three classes of ship (sloop, brig and galleon), a choice of flagship, and up to two escorts that sail into battle beside it and fight on their own. The ship also gains two weapons: the Harpoon Gun, a long-range bolt at one target in any direction, and the Rocket Volley, a spread of rockets that also scatters troops. Everything runs in the replayable battle simulation, so the server checks every fight.
+
+## Glossary
+- **Ship class**: sloop, brig or galleon. Each changes the hull, speed, turning, broadside and room for troops.
+- **Flagship**: the ship the captain sails and steers.
+- **Escort**: another of the captain's ships that sails with the flagship and fights by itself.
+- **Fleet**: every ship the captain owns, at most `FLEET.maxShips`.
+
+## Requirements
+
+### Requirement 1: Owning ships
+**User Story:** As a captain, I want to buy ships of different classes and choose which ones sail, so that I can shape my fleet to the fight.
+
+#### Acceptance Criteria
+1. THE Profile SHALL start with one brig, as its flagship, and captains saved before fleets SHALL read as that.
+2. WHEN a captain buys a ship, THE Server SHALL charge exactly its class's price and add it, or refuse it with no change if the fleet is full or the captain can't pay.
+3. WHEN a captain makes a ship the flagship, THE Server SHALL accept any ship they own, and that ship SHALL stop being an escort.
+4. WHEN a captain sets a ship to sail as an escort, THE Server SHALL refuse the flagship, a ship already sailing, or a third escort, and change nothing.
+5. THE Shipwright SHALL list the fleet with each ship's class and role, and offer every action above.
+
+### Requirement 2: Ship classes
+**User Story:** As a player, I want each class to feel different, so that choosing a flagship matters.
+
+#### Acceptance Criteria
+1. THE Loadout SHALL scale the hull, the top speed, the turning rate and the broadside's shots by the flagship's class, as in `FLEET.classes`.
+2. THE Room aboard for troops SHALL change by the flagship's class.
+3. THE Ship's model SHALL show its class: a small single-masted sloop, the two-masted brig, a big three-masted galleon.
+
+### Requirement 3: Escorts in battle
+**User Story:** As a captain attacking a fort, I want my other ships to fight beside me, so that I can take on stronger forts.
+
+#### Acceptance Criteria
+1. THE Battle SHALL put each escort beside the flagship at the start.
+2. Escorts SHALL sail a ring round the island, each on its own heading, never onto land, and fire volleys at the nearest enemy structure or revealed ghost ship within range; they SHALL never fire at troops or their own side.
+3. THE Island's towers and the ghost ships SHALL fire at escorts; an escort that sinks is back for the next battle.
+4. IN a siege, escorts SHALL defend Last Light against the ghost ships.
+
+### Requirement 4: New weapons
+**User Story:** As a captain, I want more ways to fight, so that each fort can be taken more than one way.
+
+#### Acceptance Criteria
+1. WHEN the captain presses H with a Harpoon Gun fitted and ready, THE Ship SHALL fire one heavy bolt at the locked target, or the nearest target within range in any direction, and do nothing when none is in range.
+2. WHEN the captain presses V with a Rocket Volley fitted and ready, THE Ship SHALL fire a spread of rockets at the locked target or the nearest structure within range, hurting structures, ships and enemy troops where each lands, never its own side.
+3. THE Shipwright SHALL sell both in three levels, and a new captain's trial SHALL lend both.

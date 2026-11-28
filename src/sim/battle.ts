@@ -45,7 +45,8 @@ import {
   type TroopType,
 } from './troops';
 import { collisionRadius, resolveCollisions, type World } from './world';
-import { SUPPORT_BOAT, TROOPS } from './balance';
+import { FLEET, SUPPORT_BOAT, TROOPS } from './balance';
+import { classStats, isShipClass, type ShipClass } from './fleet';
 
 export type BattleMode = 'assault' | 'siege';
 export type CrewState = 'none' | 'living' | 'ghost';
@@ -66,6 +67,12 @@ export interface Loadout {
   readonly navigator: CrewState;
   /** Support boats that sail with the ship, 0 to TROOPS.maxBoats. Missing on older setups. */
   readonly boats?: number;
+  /** The flagship's class (a brig when missing), and the classes of the escorts beside it. */
+  readonly shipClass?: ShipClass;
+  readonly escorts?: readonly ShipClass[];
+  /** The Harpoon Gun and the Rocket Volley, 0 (not fitted) to 3. */
+  readonly harpoon?: number;
+  readonly rockets?: number;
 }
 
 /** A haunted fort's wall ring and gate, from `fortWalls`. */
@@ -108,8 +115,8 @@ export interface BattleSetup {
 }
 
 /** Input flag bits. */
-export const FLAG = { port: 1, starboard: 2, barrel: 4, bats: 8, salt: 16, retreat: 32, mortar: 64, land: 128 } as const;
-const ALL_FLAGS = 255;
+export const FLAG = { port: 1, starboard: 2, barrel: 4, bats: 8, salt: 16, retreat: 32, mortar: 64, land: 128, harpoon: 256, rockets: 512 } as const;
+const ALL_FLAGS = 1023;
 /** Highest structure or ship id a lock can name. */
 const MAX_TARGET_ID = 1000;
 
@@ -226,6 +233,19 @@ export interface SupportBoat {
   readonly sunk: boolean;
 }
 
+/** One of the captain's other ships, sailing beside the flagship and fighting by itself. */
+export interface Escort {
+  readonly id: number;
+  readonly shipClass: ShipClass;
+  readonly ship: ShipState;
+  readonly hp: number;
+  readonly maxHp: number;
+  readonly cooldown: number;
+  /** Which way it circles the island. */
+  readonly orbit: 1 | -1;
+  readonly sunk: boolean;
+}
+
 /** The landing: where and when the party comes ashore. */
 export interface Landing {
   readonly tick: number;
@@ -265,6 +285,9 @@ export interface BattleState {
   readonly gate: Gate | null;
   readonly wallRadius: number;
   readonly boats: readonly SupportBoat[];
+  readonly escorts: readonly Escort[];
+  readonly harpoonCooldown: number;
+  readonly rocketCooldown: number;
   /** Ghost ships that have landed their boarders. */
   readonly boarded: readonly number[];
   /** Random number state for troop spawns, kept apart from the ships'. */
@@ -340,6 +363,10 @@ export function sanitizeSetup(raw: BattleSetup): BattleSetup {
       gunner: crewState(raw.loadout.gunner),
       navigator: crewState(raw.loadout.navigator),
       ...(raw.loadout.boats !== undefined ? { boats: clamp(Math.round(finiteOr(raw.loadout.boats, 0)), 0, TROOPS.maxBoats) } : {}),
+      ...(raw.loadout.shipClass !== undefined ? { shipClass: isShipClass(raw.loadout.shipClass) ? raw.loadout.shipClass : 'brig' } : {}),
+      ...(raw.loadout.escorts !== undefined ? { escorts: (Array.isArray(raw.loadout.escorts) ? raw.loadout.escorts : []).filter(isShipClass).slice(0, FLEET.maxEscorts) } : {}),
+      ...(raw.loadout.harpoon !== undefined ? { harpoon: weaponLevel(raw.loadout.harpoon) } : {}),
+      ...(raw.loadout.rockets !== undefined ? { rockets: weaponLevel(raw.loadout.rockets) } : {}),
     },
     ...troopFields(raw),
     fleet: {
@@ -540,6 +567,22 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
     });
   }
 
+  // Escorts start abreast of the flagship, one on each side.
+  const escorts: Escort[] = (loadout.escorts ?? []).map((shipClass, e) => {
+    const side = e % 2 === 0 ? 1 : -1;
+    const hp = FLEET.classes[shipClass].escortHp;
+    return {
+      id: nextId++,
+      shipClass,
+      ship: { ...ship, x: ship.x + Math.cos(ship.heading) * side * 16, z: ship.z - Math.sin(ship.heading) * side * 16 },
+      hp,
+      maxHp: hp,
+      cooldown: secondsToTicks(1 + e * 0.6),
+      orbit: side,
+      sunk: false,
+    };
+  });
+
   return {
     tick: 0,
     limit: secondsToTicks(setup.timeLimitSeconds),
@@ -564,6 +607,9 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
     gate,
     wallRadius: setup.walls?.radius ?? 0,
     boats,
+    escorts,
+    harpoonCooldown: 0,
+    rocketCooldown: 0,
     boarded: [],
     troopRng: troopRng.state(),
   };
@@ -664,6 +710,11 @@ function boatTarget(b: SupportBoat): Target {
   return { id: b.id, cls: 'living', x: s.x, z: s.z, vx: Math.sin(s.heading) * s.speed, vz: Math.cos(s.heading) * s.speed, radius: SUPPORT_BOAT.radius + 0.5, reach: 0 };
 }
 
+function escortTarget(e: Escort): Target {
+  const s = e.ship;
+  return { id: e.id, cls: 'living', x: s.x, z: s.z, vx: Math.sin(s.heading) * s.speed, vz: Math.cos(s.heading) * s.speed, radius: BATTLE.shipHitRadius * FLEET.classes[e.shipClass].scale, reach: 0 };
+}
+
 function troopTarget(t: Troop): Target {
   const ghostly = t.type === 'rattler' || t.type === 'grabber' || t.type === 'wraithArcher' || t.type === 'bosun';
   return { id: t.id, cls: ghostly ? 'ghost' : 'living', x: t.x, z: t.z, vx: 0, vz: 0, radius: TROOPS.hitRadius, reach: 0 };
@@ -733,7 +784,7 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
 
   // 1. Ships move.
   if (!player.sunk) {
-    player.ship = resolveCollisions(arena, stepShip(player.ship, { rudder: input.rudder, sailLevel: input.sailLevel }, TICK_SECONDS));
+    player.ship = resolveCollisions(arena, stepShip(player.ship, { rudder: input.rudder, sailLevel: input.sailLevel }, TICK_SECONDS, classStats(loadout.shipClass)));
   }
   const ring = orbitRing(arena);
   for (const g of ghosts) {
@@ -753,6 +804,9 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   const gate: Mutable<Gate> | null = state.gate ? { ...state.gate } : null;
   const boats: Array<Mutable<SupportBoat>> = state.boats.map((b) => ({ ...b }));
   const boarded = state.boarded.slice();
+  const escorts: Array<Mutable<Escort>> = state.escorts.map((e) => ({ ...e }));
+  let harpoonCooldown = Math.max(0, state.harpoonCooldown - 1);
+  let rocketCooldown = Math.max(0, state.rocketCooldown - 1);
   let aboard = state.aboard;
   let landing = state.landing;
   const room = () => Math.max(0, TROOPS.maxTroops - troops.length);
@@ -829,8 +883,16 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     events.push({ type: 'grapeshot', id: b.id, x: b.ship.x, z: b.ship.z, toX: aim.x, toZ: aim.z });
   });
 
+  // Escorts sail a ring off the shore, each its own way round, so they never strand.
+  const escortRing = shore + FLEET.escortRing;
+  for (const e of escorts) {
+    if (e.sunk) continue;
+    const steer = ghostSteer({ ship: e.ship, orbit: e.orbit } as Combatant, escortRing);
+    e.ship = resolveCollisions(arena, stepShip(e.ship, steer, TICK_SECONDS, classStats(e.shipClass)));
+  }
+
   // Who each side can hit, after movement. In an assault the island's ghosts fight for the island.
-  const boatTargets = boats.filter((b) => !b.sunk).map(boatTarget);
+  const boatTargets = [...boats.filter((b) => !b.sunk).map(boatTarget), ...escorts.filter((e) => !e.sunk).map(escortTarget)];
   const troopTargets = (side: TroopSide) => troops.filter((t) => !t.dead && t.hp > 0 && t.side === side).map(troopTarget);
   for (const t of troops) if (!t.dead) visible.add(t.id);
   const living = player.sunk ? boatTargets : [shipTarget(player), ...boatTargets];
@@ -864,7 +926,7 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     const useSalt = (input.flags & FLAG.salt) !== 0 && loadout.salt > 0;
     const kind: ShotKind = useSalt ? 'salt' : 'ball';
     const damage = useSalt ? at(WEAPONS.salt.damage, loadout.salt) : at(WEAPONS.cannon.damage, loadout.cannon);
-    const balls = at(WEAPONS.cannon.balls, loadout.cannon);
+    const balls = Math.max(2, at(WEAPONS.cannon.balls, loadout.cannon) + FLEET.classes[loadout.shipClass ?? 'brig'].balls);
     const reload = reloadTicks(loadout);
     const candidates = targetsOf('player').filter((t) => t.cls !== 'ghost' || visible.has(t.id));
     // The locked target counts only while it stands and can be seen.
@@ -966,6 +1028,97 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
         events.push({ type: 'fire', kind: 'pumpkin', side: 'player', x: s.x, z: s.z, sourceId: player.id, targetId: target.id });
       }
     }
+    // The Harpoon Gun: one heavy bolt at the lock, or the nearest target in range, any direction.
+    const harpoon = loadout.harpoon ?? 0;
+    if (input.flags & FLAG.harpoon && harpoon > 0 && harpoonCooldown === 0) {
+      const { range, shotSpeed } = WEAPONS.harpoon;
+      const inRange = (t: Target) => Math.hypot(t.x - s.x, t.z - s.z) <= range + t.reach;
+      const target = locked && inRange(locked) ? locked : nearest(candidates, s.x, s.z, (t) => inRange(t));
+      if (target) {
+        const aim = leadPoint(target, s.x, s.z, shotSpeed);
+        launch({
+          kind: 'harpoon',
+          side: 'player',
+          fromX: s.x + fx * 4,
+          fromZ: s.z + fz * 4,
+          toX: aim.x,
+          toZ: aim.z,
+          launchTick: tick,
+          landTick: tick + flightTicks(Math.hypot(aim.x - s.x, aim.z - s.z), shotSpeed),
+          damage: at(WEAPONS.harpoon.damage, harpoon),
+          splash: 0,
+          level: harpoon,
+          pierce: false,
+        });
+        harpoonCooldown = secondsToTicks(WEAPONS.harpoon.cooldownSeconds);
+        events.push({ type: 'fire', kind: 'harpoon', side: 'player', x: s.x, z: s.z, sourceId: player.id, targetId: target.id });
+      }
+    }
+    // The Rocket Volley: a spread of rockets on the lock, or the nearest structure in range.
+    const rocketLevel = loadout.rockets ?? 0;
+    if (input.flags & FLAG.rockets && rocketLevel > 0 && rocketCooldown === 0) {
+      const r = WEAPONS.rockets;
+      const reachable = (t: Target) => {
+        const d = Math.hypot(t.x - s.x, t.z - s.z);
+        return d >= r.minRange && d <= r.range;
+      };
+      const target = locked && reachable(locked) ? locked : nearest(candidates, s.x, s.z, (t) => t.cls === 'structure' && reachable(t));
+      if (target) {
+        for (let k = 0; k < r.rockets; k++) {
+          launch({
+            kind: 'rocket',
+            side: 'player',
+            fromX: s.x,
+            fromZ: s.z,
+            toX: target.x + rng.range(-r.spread, r.spread),
+            toZ: target.z + rng.range(-r.spread, r.spread),
+            launchTick: tick + k,
+            landTick: tick + k + secondsToTicks(r.flightSeconds),
+            damage: at(r.damage, rocketLevel),
+            splash: r.splash,
+            level: rocketLevel,
+            pierce: false,
+          });
+        }
+        rocketCooldown = secondsToTicks(r.cooldownSeconds);
+        events.push({ type: 'fire', kind: 'rocket', side: 'player', x: s.x, z: s.z, sourceId: player.id, targetId: target.id });
+      }
+    }
+  }
+
+  // 2b. Escorts fire volleys at the nearest enemy structure or ghost ship they can see.
+  {
+    const prey = targetsOf('player').filter((t) => t.cls !== 'ghost' || visible.has(t.id));
+    for (const e of escorts) {
+      if (e.sunk) continue;
+      e.cooldown = Math.max(0, e.cooldown - 1);
+      if (e.cooldown > 0) continue;
+      const s = e.ship;
+      const target = nearest(prey, s.x, s.z, (t, d) => d <= WEAPONS.cannon.range + t.reach);
+      if (!target) continue;
+      const balls = Math.max(2, FLEET.escortBalls + FLEET.classes[e.shipClass].balls);
+      for (let i = 0; i < balls; i++) {
+        const aim = leadPoint(target, s.x, s.z, WEAPONS.cannon.shotSpeed);
+        const toX = aim.x + rng.range(-WEAPONS.cannon.spread, WEAPONS.cannon.spread);
+        const toZ = aim.z + rng.range(-WEAPONS.cannon.spread, WEAPONS.cannon.spread);
+        launch({
+          kind: 'ball',
+          side: 'player',
+          fromX: s.x,
+          fromZ: s.z,
+          toX,
+          toZ,
+          launchTick: tick,
+          landTick: tick + flightTicks(Math.hypot(toX - s.x, toZ - s.z), WEAPONS.cannon.shotSpeed),
+          damage: at(WEAPONS.cannon.damage, 1),
+          splash: 0,
+          level: 1,
+          pierce: false,
+        });
+      }
+      e.cooldown = secondsToTicks(FLEET.escortReloadSeconds);
+      events.push({ type: 'fire', kind: 'ball', side: 'player', x: s.x, z: s.z, sourceId: e.id, targetId: target.id });
+    }
   }
 
   // 3. The island's defenses fire.
@@ -1045,12 +1198,13 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   }
 
   // Damage goes to the working copies.
-  const byId = new Map<number, Mutable<Structure> | Mutable<Combatant> | Mutable<Troop> | Mutable<SupportBoat>>();
+  const byId = new Map<number, Mutable<Structure> | Mutable<Combatant> | Mutable<Troop> | Mutable<SupportBoat> | Mutable<Escort>>();
   for (const st of structures) byId.set(st.id, st);
   byId.set(player.id, player);
   for (const g of ghosts) byId.set(g.id, g);
   for (const tr of troops) byId.set(tr.id, tr);
   for (const bt of boats) byId.set(bt.id, bt);
+  for (const es of escorts) byId.set(es.id, es);
   const hurt = (t: Target, kind: ShotKind, base: number, pierce: boolean, level: number) => {
     const entity = byId.get(t.id);
     if (!entity) return;
@@ -1084,7 +1238,8 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
       continue;
     }
     const kind = shot.kind;
-    const targets = targetsOf(shot.side);
+    // Rockets also scatter the enemy's troops ashore (never the player's own).
+    const targets = kind === 'rocket' && shot.side === 'player' ? [...targetsOf('player'), ...troopTargets(assault ? 'island' : 'ghost')] : targetsOf(shot.side);
     let hitId: number | null = null;
     if (shot.splash > 0) {
       for (const t of targets) {
@@ -1152,7 +1307,7 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
       events.push({ type: 'sunk', id: c.id, kind: c.kind, x: c.ship.x, z: c.ship.z });
     }
   }
-  for (const bt of boats) {
+  for (const bt of [...boats, ...escorts]) {
     if (!bt.sunk && bt.hp <= 0) {
       bt.sunk = true;
       bt.ship = { ...bt.ship, speed: 0, sail: 0, sailLevel: 0, rudder: 0 };
@@ -1188,6 +1343,9 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     landing,
     gate,
     boats,
+    escorts,
+    harpoonCooldown,
+    rocketCooldown,
     boarded,
     troopRng: troopRng.state(),
   };

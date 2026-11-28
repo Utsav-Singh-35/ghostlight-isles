@@ -66,6 +66,8 @@ export class BattleHud {
   private readonly barrel: Meter;
   private readonly bats: Meter;
   private readonly mortar: Meter;
+  private readonly harpoon: Meter;
+  private readonly rockets: Meter;
   private readonly target: HTMLElement;
   private readonly party: HTMLElement;
   private readonly retreat: HTMLButtonElement;
@@ -103,6 +105,8 @@ export class BattleHud {
     this.barrel = meter(weapons, 'F', 'Witchfire');
     this.bats = meter(weapons, 'B', 'Bat Swarm');
     this.mortar = meter(weapons, 'G', 'Mortar');
+    this.harpoon = meter(weapons, 'H', 'Harpoon');
+    this.rockets = meter(weapons, 'V', 'Rockets');
     this.ammo = el('div', 'bh-ammo');
     this.target = el('div', 'bh-target');
     this.party = el('div', 'bh-party');
@@ -183,6 +187,12 @@ export class BattleHud {
       !loadout.mortar ? 'Not fitted' : state.mortarCooldown === 0 ? 'Ready' : seconds(state.mortarCooldown),
       !loadout.mortar ? 'locked' : state.mortarCooldown === 0 ? 'ready' : 'busy',
     );
+    for (const [m, level, cooldown, seconds_] of [
+      [this.harpoon, loadout.harpoon ?? 0, state.harpoonCooldown, WEAPONS.harpoon.cooldownSeconds],
+      [this.rockets, loadout.rockets ?? 0, state.rocketCooldown, WEAPONS.rockets.cooldownSeconds],
+    ] as const) {
+      setMeter(m, level ? 1 - cooldown / secondsToTicks(seconds_) : 0, !level ? 'Not fitted' : cooldown === 0 ? 'Ready' : seconds(cooldown), !level ? 'locked' : cooldown === 0 ? 'ready' : 'busy');
+    }
     const locked = lock ? targetName(state, lock) : null;
     if (locked) {
       const s = state.structures.find((st) => st.id === lock);

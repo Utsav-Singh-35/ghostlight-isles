@@ -14,6 +14,7 @@ import { createSky, type Sky } from './sky';
 import { StructureSet, fortDefenseViews, type StructureView } from './structureMeshes';
 import { IslandGarrisons } from './garrisons';
 import { TroopSet } from './troopMeshes';
+import type { ShipClass } from '../sim/fleet';
 import { beamGeometry } from './fortMeshes';
 import type { TroopCounts } from '../sim/troops';
 import { sampleWaveHeight } from './waves';
@@ -81,7 +82,8 @@ export class GameRenderer {
   private readonly fortDefenses: StructureSet;
   private readonly fortViews: ReturnType<typeof fortDefenseViews>;
   private readonly garrisons: IslandGarrisons;
-  private readonly ship: ShipModel;
+  private ship: ShipModel;
+  private shipClass: ShipClass = 'brig';
   private readonly glows: Glows;
   private readonly wisps: Wisps;
   private readonly wake: Wake;
@@ -264,6 +266,16 @@ export class GameRenderer {
   /** Where the lineup stands, while it is shown. */
   get lineupSpot(): { x: number; z: number } | null {
     return this.lineup;
+  }
+
+  /** Rebuilds the player's ship for the flagship's class: sloop, brig or galleon. */
+  setShipClass(shipClass: ShipClass): void {
+    if (shipClass === this.shipClass) return;
+    this.shipClass = shipClass;
+    this.scene.remove(this.ship.group);
+    this.ship.dispose();
+    this.ship = createShipModel(shipClass);
+    this.scene.add(this.ship.group);
   }
 
   /** Shows the captain's crew ashore walking round Last Light's barracks. */

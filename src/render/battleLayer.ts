@@ -11,7 +11,7 @@ import { buildTerrain, deadTreeGeometry, rockGeometry, tombstoneGeometry } from 
 import { MeshBuilder, placed, vertexColorMaterial, type Vec3 } from './meshBuilder';
 import type { Shore } from './ocean';
 import { PALETTE } from './palette';
-import { createGhostShipModel, type GhostShipModel } from './shipMesh';
+import { createGhostShipModel, createShipModel, type GhostShipModel, type ShipModel } from './shipMesh';
 import { GLOW_HEIGHT, StructureSet, createKeepMesh, type StructureView } from './structureMeshes';
 import { TroopSet, gunboatGeometry, portcullisGeometry, rowboatGeometry, type Team, type TroopView } from './troopMeshes';
 
@@ -76,8 +76,8 @@ function scatterProps(state: BattleState, heightAt: (x: number, z: number) => nu
   return meshes;
 }
 
-const LAUNCH_HEIGHT: Record<Shot['kind'], number> = { ball: 2.6, salt: 2.6, tower: 4.4, lantern: 6.8, stone: 3.8, bolt: 3.0, barrel: 3.0, fire: 0, mine: 0, pumpkin: 3.4 };
-const ARC: Record<Shot['kind'], number> = { ball: 2.2, salt: 2.2, tower: 3, lantern: 2, stone: 16, bolt: 1, barrel: 6, fire: 0, mine: 0, pumpkin: 24 };
+const LAUNCH_HEIGHT: Record<Shot['kind'], number> = { ball: 2.6, salt: 2.6, tower: 4.4, lantern: 6.8, stone: 3.8, bolt: 3.0, barrel: 3.0, fire: 0, mine: 0, pumpkin: 3.4, harpoon: 3.2, rocket: 3.6 };
+const ARC: Record<Shot['kind'], number> = { ball: 2.2, salt: 2.2, tower: 3, lantern: 2, stone: 16, bolt: 1, barrel: 6, fire: 0, mine: 0, pumpkin: 24, harpoon: 0.6, rocket: 9 };
 
 /** Draws one battle: the island, its defenses, ghost ships, shots, fire and explosions. Reads battle state only. */
 export class BattleLayer {
@@ -127,6 +127,8 @@ export class BattleLayer {
   private readonly gunboatGeometry = gunboatGeometry();
   private readonly boatMeshes: THREE.Mesh[] = [];
   private readonly boatSink = new Map<number, number>();
+  /** The captain's escort ships, by escort. */
+  private readonly escortModels: ShipModel[] = [];
   /** The locked target's id, and the warm ring that marks it. */
   private lock = 0;
   private readonly lockRing = new THREE.Mesh(
@@ -188,6 +190,12 @@ export class BattleLayer {
     for (const r of this.rowboats) {
       r.visible = false;
       this.group.add(r);
+    }
+    for (const e of state.escorts) {
+      const model = createShipModel(e.shipClass, true);
+      model.group.position.set(e.ship.x, 0, e.ship.z);
+      this.escortModels.push(model);
+      this.group.add(model.group);
     }
     for (let i = 0; i < state.boats.length; i++) {
       const boat = new THREE.Mesh(this.gunboatGeometry, this.propMaterial);
@@ -355,6 +363,25 @@ export class BattleLayer {
     }
     this.troops.update(prev.troops, [...troopViews, ...passengers], alpha, current.tick, time, this.heightAt, camera);
 
+    // Escorts, riding the waves, sails set; they sink when holed.
+    current.escorts.forEach((e, i) => {
+      const model = this.escortModels[i];
+      if (!model) return;
+      const before = prev.escorts[i] ?? e;
+      const x = lerp(before.ship.x, e.ship.x, alpha);
+      const z = lerp(before.ship.z, e.ship.z, alpha);
+      let sink = 0;
+      if (e.sunk) {
+        if (!this.boatSink.has(e.id)) this.boatSink.set(e.id, time);
+        sink = clamp((time - this.boatSink.get(e.id)!) / 3, 0, 1) * 8;
+      }
+      model.group.visible = sink < 8;
+      model.setSail(e.sunk ? 0 : e.ship.sail);
+      model.animate(time + i);
+      model.group.position.set(x, sampleWaveHeight(x, z, time) * 0.85 - 0.1 - sink, z);
+      model.group.rotation.set(Math.sin(time * 0.9 + i) * 0.04, lerpAngle(before.ship.heading, e.ship.heading, alpha), Math.sin(time * 0.7 + i * 2) * 0.06 + sink * 0.06, 'YXZ');
+    });
+
     // Support gunboats, riding the waves, sinking when holed.
     current.boats.forEach((b, i) => {
       const mesh = this.boatMeshes[i];
@@ -410,21 +437,22 @@ export class BattleLayer {
           this.matrix.makeRotationX(time * 8).setPosition(x, y, z);
           this.barrels.setMatrixAt(barrels++, this.matrix);
         }
-      } else if (shot.kind === 'salt' || shot.kind === 'lantern' || shot.kind === 'bolt' || shot.kind === 'pumpkin') {
+      } else if (shot.kind === 'salt' || shot.kind === 'lantern' || shot.kind === 'bolt' || shot.kind === 'pumpkin' || shot.kind === 'rocket') {
         if (glow < 160) {
-          const size = shot.kind === 'pumpkin' ? 2.4 + 0.3 * Math.sin(time * 14) : shot.kind === 'bolt' ? 1.4 : 1;
+          const size = shot.kind === 'pumpkin' ? 2.4 + 0.3 * Math.sin(time * 14) : shot.kind === 'bolt' ? 1.4 : shot.kind === 'rocket' ? 0.8 : 1;
           this.matrix.makeScale(size, size, size).setPosition(x, y, z);
           this.glowShots.setMatrixAt(glow, this.matrix);
           if (shot.kind === 'salt') this.color.set('#F4F7FF').multiplyScalar(1.5);
           else if (shot.kind === 'pumpkin') this.color.set('#FF7A1A').multiplyScalar(1.8);
+          else if (shot.kind === 'rocket') this.color.set('#FFD060').multiplyScalar(2.2);
           else this.color.set(PALETTE.spectral).multiplyScalar(shot.kind === 'bolt' ? 1.2 : 1.6);
           this.glowShots.setColorAt(glow++, this.color);
         }
       } else if (dark < 240) {
-        const size = shot.kind === 'stone' ? 2.2 : 1;
+        const size = shot.kind === 'stone' ? 2.2 : shot.kind === 'harpoon' ? 1.5 : 1;
         this.matrix.makeScale(size, size, size).setPosition(x, y, z);
         this.darkShots.setMatrixAt(dark, this.matrix);
-        this.color.set(shot.kind === 'stone' ? '#D8CDB2' : '#2A2A30');
+        this.color.set(shot.kind === 'stone' ? '#D8CDB2' : shot.kind === 'harpoon' ? '#C8CED6' : '#2A2A30');
         this.darkShots.setColorAt(dark++, this.color);
       }
     }
@@ -490,7 +518,11 @@ export class BattleLayer {
         if (e.kind === 'ball' || e.kind === 'tower') b.spawn('sparks', e.x, e.kind === 'tower' ? 4.4 : 2.4, e.z, 1);
         else if (e.kind === 'salt') b.spawn('sparks', e.x, 2.4, e.z, 0.8);
         else if (e.kind === 'lantern' || e.kind === 'bolt') b.spawn('spirit', e.x, e.kind === 'lantern' ? 6.8 : 3, e.z, 0.35, 0.4);
-        else if (e.kind === 'pumpkin') {
+        else if (e.kind === 'harpoon') b.spawn('sparks', e.x, 3.2, e.z, 0.9);
+        else if (e.kind === 'rocket') {
+          b.spawn('smoke', e.x, 3.4, e.z, 1.4, 1.2);
+          b.spawn('sparks', e.x, 3.6, e.z, 1.6);
+        } else if (e.kind === 'pumpkin') {
           b.spawn('smoke', e.x, 3.2, e.z, 1.1, 0.8);
           b.spawn('sparks', e.x, 3.4, e.z, 1.4);
         }
@@ -498,6 +530,7 @@ export class BattleLayer {
       case 'land': {
         const onIsland = Math.hypot(e.x, e.z) < this.radius;
         if (e.kind === 'barrel') b.spawn('spirit', e.x, 0.5, e.z, 1.2);
+        else if (e.kind === 'rocket') b.spawn(onIsland ? 'blast' : 'splash', e.x, onIsland ? this.heightAt(e.x, e.z) + 0.8 : 0.2, e.z, 0.7, 0.5);
         else if (e.kind === 'pumpkin') {
           // A burning pumpkin bursts in orange fire, on land or water.
           const y = onIsland ? 2.2 : 0.4;
@@ -625,6 +658,7 @@ export class BattleLayer {
     this.rowboatGeometry.dispose();
     this.gunboatGeometry.dispose();
     for (const model of this.ghostModels) model.dispose();
+    for (const model of this.escortModels) model.dispose();
     this.darkShots.geometry.dispose();
     this.glowShots.geometry.dispose();
     this.barrels.geometry.dispose();

@@ -1,4 +1,5 @@
-import { ECONOMY, TROOPS } from './balance';
+import { ECONOMY, FLEET, TROOPS } from './balance';
+import { escortClasses, flagshipClass, type Fleet } from './fleet';
 import type { BattleSetup, CrewState, Loadout } from './battle';
 import { capsFor, earn, tributeDue, type Resources } from './economy';
 import type { DefenseLevel, PlacedDefense } from './layout';
@@ -21,6 +22,9 @@ export interface Weapons {
   readonly mortar?: number;
   /** Support boats, 0 to TROOPS.maxBoats. Missing means none. */
   readonly boats?: number;
+  /** The Harpoon Gun and the Rocket Volley, 0 to 3. Missing means not fitted. */
+  readonly harpoon?: number;
+  readonly rockets?: number;
 }
 
 /** A captain's fighters: the landing party aboard and the garrison ashore. */
@@ -115,6 +119,8 @@ export interface Profile {
   readonly trialBattles?: number;
   /** The captain's fighters. Missing on captains saved before troops, which means none. */
   readonly troops?: Crew;
+  /** The captain's ships. Missing on captains saved before fleets, which means one brig. */
+  readonly fleet?: Fleet;
 }
 
 /** A profile without its secrets: safe to send to the client. */
@@ -173,8 +179,13 @@ export function useTrialBattle(profile: Profile): Profile {
 export function loadoutOf(profile: Profile): Loadout {
   const hullLevel = clamp(profile.weapons.hull, 1, 3);
   const lend = trialLeft(profile) > 0 ? 1 : 0;
+  const shipClass = flagshipClass(profile);
   return {
-    hull: ECONOMY.hull[hullLevel - 1]!,
+    hull: Math.round(ECONOMY.hull[hullLevel - 1]! * FLEET.classes[shipClass].hull),
+    shipClass,
+    escorts: escortClasses(profile),
+    harpoon: Math.max(lend, profile.weapons.harpoon ?? 0),
+    rockets: Math.max(lend, profile.weapons.rockets ?? 0),
     cannon: Math.max(lend, profile.weapons.cannon),
     salt: Math.max(lend, profile.weapons.salt),
     barrel: Math.max(lend, profile.weapons.barrel),

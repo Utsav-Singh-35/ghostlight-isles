@@ -1,4 +1,5 @@
 import { buildDefense, dismissTroop, moveTroop, recruitTroop, removeDefense, upgradeDefense, upgradeHome, upgradeShip, type CommandResult } from '../sim/base';
+import { buyShip, setEscort, setFlagship } from '../sim/fleet';
 import { publicProfile, type Profile } from '../sim/profile';
 import { saveProfile } from './players';
 import { HttpError, route, type ServerContext } from './router';
@@ -23,3 +24,8 @@ route('POST', '/ship/upgrade', true, async ({ ctx, body, profile }) => commit(ct
 route('POST', '/troops/recruit', true, async ({ ctx, body, profile }) => commit(ctx, recruitTroop(profile, body.type, body.post)));
 route('POST', '/troops/move', true, async ({ ctx, body, profile }) => commit(ctx, moveTroop(profile, body.type, body.from)));
 route('POST', '/troops/dismiss', true, async ({ ctx, body, profile }) => commit(ctx, dismissTroop(profile, body.type, body.from)));
+
+// The fleet.
+route('POST', '/fleet/buy', true, async ({ ctx, body, profile }) => commit(ctx, buyShip(profile, body.shipClass)));
+route('POST', '/fleet/flagship', true, async ({ ctx, body, profile }) => commit(ctx, setFlagship(profile, body.index)));
+route('POST', '/fleet/escort', true, async ({ ctx, body, profile }) => commit(ctx, setEscort(profile, body.index, body.sail)));
