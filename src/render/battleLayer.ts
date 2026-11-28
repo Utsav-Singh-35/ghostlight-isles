@@ -581,7 +581,13 @@ export class BattleLayer {
           this.troops.shoot(e.x, e.z, e.toX, e.toZ, shooter ? teamOf(shooter, state.setup.mode === 'siege') : ghost ? 'ghost' : 'mine', this.clock, this.heightAt);
           b.spawn(ghost ? 'spirit' : 'sparks', e.toX, y, e.toZ, 0.35, 0.3);
         }
-        else b.spawn(ghost ? 'spirit' : 'sparks', (e.x + e.toX) / 2, y, (e.z + e.toZ) / 2, 0.25, 0.2);
+        else {
+          const striker = state.troops.find((t) => t.id === e.id);
+          const heavy = e.troop === 'brute' || e.troop === 'bosun';
+          this.troops.blow(e.x, e.z, e.toX, e.toZ, striker ? teamOf(striker, state.setup.mode === 'siege') : ghost ? 'ghost' : 'mine', heavy, this.clock, this.heightAt);
+          b.spawn(ghost ? 'spirit' : 'sparks', (e.x + e.toX) / 2, y, (e.z + e.toZ) / 2, heavy ? 0.7 : 0.35, heavy ? 0.4 : 0.25);
+          if (heavy) b.spawn('smoke', e.toX, this.heightAt(e.toX, e.toZ) + 0.4, e.toZ, 0.8, 0.6);
+        }
         break;
       }
       case 'heal':

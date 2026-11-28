@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { TICK_SECONDS } from '../sim/balance';
+import { TICK_SECONDS, TROOPS } from '../sim/balance';
 import { GHOST_TROOPS, TROOP_TYPES, type Troop, type TroopType } from '../sim/troops';
-import { MeshBuilder, placed } from './meshBuilder';
+import { MeshBuilder, placed, type Vec3 } from './meshBuilder';
 import { PALETTE } from './palette';
 
 /**
@@ -72,9 +72,6 @@ function deckhand(): THREE.BufferGeometry {
   head(b, 1.44, 0.23);
   b.add(new THREE.CylinderGeometry(0.24, 0.25, 0.12, 8), CLOTH, placed([0, 1.6, 0]));
   arm(b, -1, 1.18, 0.37, SKIN, 0.25);
-  arm(b, 1, 1.18, 0.37, SKIN, 0.1, 0.18);
-  b.add(new THREE.BoxGeometry(0.07, 0.6, 0.07), WOOD, placed([0.44, 0.8, 0.36], [0.3, 0, 0]));
-  b.add(new THREE.BoxGeometry(0.26, 0.18, 0.18), STEEL, placed([0.44, 1.08, 0.44]), 0.9);
   b.add(new THREE.BoxGeometry(0.18, 1.3, 0.06), '#C49A62', placed([0, 1.0, -0.26], [0, 0, 0.5]));
   lantern(b, -0.32, 0.62, 0.22, 0.12);
   return b.build();
@@ -91,10 +88,6 @@ function buccaneer(): THREE.BufferGeometry {
   b.add(new THREE.SphereGeometry(0.215, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), TEAM, placed([0, 1.66, 0]));
   b.add(new THREE.BoxGeometry(0.06, 0.06, 0.3), TEAM, placed([0, 1.63, -0.3], [0.5, 0, 0]));
   arm(b, -1, 1.42, 0.27, SKIN, 0.3);
-  // The sword arm, raised.
-  b.add(new THREE.BoxGeometry(0.13, 0.6, 0.13), SKIN, placed([0.3, 1.66, 0.05], [0, 0, -2.6]));
-  b.add(new THREE.BoxGeometry(0.06, 0.9, 0.14), STEEL, placed([0.44, 2.27, 0.05], [0, 0, -0.3]), 1.3);
-  b.add(new THREE.BoxGeometry(0.24, 0.06, 0.16), LANTERN, placed([0.36, 1.88, 0.05], [0, 0, -0.3]));
   return b.build();
 }
 
@@ -116,8 +109,6 @@ function shieldbearer(): THREE.BufferGeometry {
     b.add(new THREE.BoxGeometry(0.07, 0.32, 0.07), WOOD, placed([Math.sin(a) * 0.72, 1.0 + Math.cos(a) * 0.72, 0.5], [0, 0, -a]));
   }
   b.add(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 8), LANTERN, placed([0, 1.0, 0.52], [Math.PI / 2, 0, 0]), 1.5);
-  b.add(new THREE.BoxGeometry(0.07, 0.6, 0.07), WOOD, placed([0.5, 1.2, 0.0], [0, 0, -0.4]));
-  b.add(new THREE.BoxGeometry(0.06, 0.22, 0.28), STEEL, placed([0.62, 1.48, 0.0], [0, 0, -0.4]), 1.3);
   return b.build();
 }
 
@@ -130,7 +121,6 @@ function archer(): THREE.BufferGeometry {
   head(b, 1.78, 0.17);
   b.add(new THREE.ConeGeometry(0.25, 0.42, 7), '#3E4A3A', placed([0, 1.9, -0.03]));
   arm(b, -1, 1.55, 0.22, TEAM, 0.15, 0.25);
-  arm(b, 1, 1.55, 0.22, TEAM, 0.6);
   for (let k = 0; k < 7; k++) {
     const a = -0.9 + (k / 6) * 1.8;
     b.add(new THREE.BoxGeometry(0.06, 0.26, 0.06), WOOD, placed([-0.3 + Math.cos(a) * 0.08, 1.35 + Math.sin(a) * 0.7, 0.42 + Math.cos(a) * 0.12], [0, 0, a]));
@@ -172,12 +162,7 @@ function brute(): THREE.BufferGeometry {
   b.add(new THREE.BoxGeometry(0.14, 0.09, 0.04), '#141414', placed([-0.1, 2.46, 0.27]));
   b.add(new THREE.SphereGeometry(0.07, 6, 5), LANTERN, placed([0.1, 2.46, 0.26]), 2);
   for (let k = 0; k < 7; k++) b.add(new THREE.TorusGeometry(0.07, 0.03, 4, 6), STEEL, placed([-0.5 + k * 0.17, 1.2 + k * 0.12, 0.39], [0, Math.PI / 2, 0]), 0.8);
-  for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(0.28, 0.9, 0.28), SKIN, placed([s * 0.76, 1.6, 0.05], [0, 0, s * 0.3]));
-  b.add(new THREE.BoxGeometry(0.13, 1.4, 0.13), IRON, placed([0.95, 1.4, 0.35]));
-  b.add(new THREE.BoxGeometry(0.7, 0.11, 0.11), IRON, placed([0.95, 2.0, 0.35]));
-  b.add(new THREE.TorusGeometry(0.4, 0.08, 5, 10, Math.PI), IRON, placed([0.95, 0.75, 0.35], [0, 0, Math.PI]));
-  b.add(new THREE.ConeGeometry(0.11, 0.24, 4), IRON, placed([0.55, 0.78, 0.35], [0, 0, 0.6]));
-  b.add(new THREE.ConeGeometry(0.11, 0.24, 4), IRON, placed([1.35, 0.78, 0.35], [0, 0, -0.6]));
+  b.add(new THREE.BoxGeometry(0.28, 0.9, 0.28), SKIN, placed([-0.76, 1.6, 0.05], [0, 0, -0.3]));
   return b.build();
 }
 
@@ -194,8 +179,6 @@ function surgeon(): THREE.BufferGeometry {
   head(b, 1.78, 0.19);
   b.add(new THREE.CylinderGeometry(0.2, 0.22, 0.14, 8), '#3A3A3A', placed([0, 1.95, 0]));
   arm(b, -1, 1.5, 0.27, TEAM, 0.3);
-  b.add(new THREE.BoxGeometry(0.13, 0.6, 0.13), TEAM, placed([0.3, 1.8, 0.05], [0, 0, -2.7]));
-  lantern(b, 0.44, 2.3, 0.05, 0.18);
   b.add(new THREE.BoxGeometry(0.3, 0.24, 0.16), LEATHER, placed([-0.34, 0.95, -0.05]));
   b.add(new THREE.BoxGeometry(0.04, 0.32, 0.1), BONE, placed([0.28, 0.9, 0.14], [0, 0, 0.2]));
   return b.build();
@@ -211,8 +194,7 @@ function rattler(): THREE.BufferGeometry {
   b.add(new THREE.SphereGeometry(0.2, 8, 6), BONE, placed([0, 1.62, 0.02]));
   for (const s of [-1, 1]) b.add(new THREE.SphereGeometry(0.065, 5, 4), TEAM, placed([s * 0.075, 1.64, 0.17]));
   b.add(new THREE.BoxGeometry(0.2, 0.07, 0.14), BONE, placed([0, 1.42, 0.1], [0.4, 0, 0]));
-  for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(0.07, 0.6, 0.07), BONE, placed([s * 0.24, 1.2, 0.05], [0, 0, s * 0.3]));
-  b.add(new THREE.BoxGeometry(0.06, 0.78, 0.11), '#9A7A5A', placed([0.38, 1.25, 0.25], [0.6, 0, -0.2]));
+  b.add(new THREE.BoxGeometry(0.07, 0.6, 0.07), BONE, placed([-0.24, 1.2, 0.05], [0, 0, -0.3]));
   // A tattered sash of ghost light.
   b.add(new THREE.BoxGeometry(0.4, 0.08, 0.24), TEAM, placed([0, 0.95, 0], [0, 0, 0.5]));
   return b.build();
@@ -225,10 +207,6 @@ function grabber(): THREE.BufferGeometry {
   b.add(new THREE.SphereGeometry(0.46, 8, 7), '#8AAA98', placed([0, 1.05, 0], [0, 0, 0], [1, 1.1, 0.9]));
   for (let k = 0; k < 5; k++) b.add(new THREE.TorusGeometry(0.44, 0.045, 4, 10), '#4A6A40', placed([0, 0.8 + k * 0.12, 0], [Math.PI / 2 + k * 0.2, 0, k * 0.4]));
   head(b, 1.6, 0.21, '#9ABAA8');
-  for (const s of [-1, 1]) {
-    b.add(new THREE.BoxGeometry(0.17, 0.17, 0.7), '#8AAA98', placed([s * 0.42, 1.2, 0.4]));
-    b.add(new THREE.SphereGeometry(0.13, 6, 5), TEAM, placed([s * 0.42, 1.2, 0.8]));
-  }
   for (let k = 0; k < 4; k++) b.add(new THREE.BoxGeometry(0.04, 0.4, 0.04), '#4A6A40', placed([-0.3 + k * 0.2, 0.55, 0.3]));
   return b.build();
 }
@@ -261,10 +239,145 @@ function bosun(): THREE.BufferGeometry {
   b.add(new THREE.BoxGeometry(0.13, 1.0, 0.13), BONE, placed([-0.62, 1.95, 0.1], [0, 0, 0.15]));
   b.add(new THREE.SphereGeometry(0.27, 8, 6), BONE, placed([-0.72, 1.3, 0.2]));
   for (const s of [-1, 1]) b.add(new THREE.SphereGeometry(0.085, 5, 4), TEAM, placed([-0.72 + s * 0.1, 1.33, 0.43]));
-  b.add(new THREE.BoxGeometry(0.13, 1.0, 0.13), BONE, placed([0.62, 1.95, 0.25], [0.6, 0, -0.15]));
-  b.add(new THREE.BoxGeometry(0.11, 1.3, 0.24), STEEL, placed([0.66, 2.5, 0.75], [1.0, 0, 0]), 0.7);
   return b.build();
 }
+
+// ---- Weapon arms: drawn apart from the body so they can wind up and strike ------------
+
+/**
+ * How a weapon arm moves, as angles about the shoulder's left-right axis: 0 points the arm
+ * straight up, π/2 straight ahead, π straight down. `rest` is the guard, `windup` the top of the
+ * back-swing, `strike` the blow. `roll` tips a slash across the body.
+ */
+interface Swing {
+  readonly rest: number;
+  readonly windup: number;
+  readonly strike: number;
+  readonly roll: number;
+  /** Archers pull the string back this far, metres, instead of swinging. */
+  readonly draw: number;
+}
+
+interface WeaponArm {
+  readonly geometry: THREE.BufferGeometry;
+  /** The shoulder, in the body model's space. */
+  readonly pivot: Vec3;
+  readonly swing: Swing;
+}
+
+/** An arm along +Y from the shoulder, with a hand at its end. */
+function upperArm(w: B, color: string, length: number, width = 0.14): void {
+  w.add(new THREE.BoxGeometry(width, length, width), color, placed([0, length / 2, 0]));
+  w.add(new THREE.SphereGeometry(width * 0.6, 5, 4), SKIN, placed([0, length, 0]));
+}
+
+const SLASH: Swing = { rest: 0.9, windup: -0.6, strike: 2.3, roll: 0.7, draw: 0 };
+const CHOP: Swing = { rest: 1.4, windup: -0.5, strike: 2.2, roll: 0.15, draw: 0 };
+const SMASH: Swing = { rest: 2.6, windup: -0.35, strike: 2.0, roll: 0, draw: 0 };
+const REACH: Swing = { rest: 1.45, windup: 0.9, strike: 1.95, roll: 0, draw: 0 };
+const DRAW: Swing = { rest: 1.5, windup: 1.55, strike: 1.45, roll: 0, draw: 0.32 };
+const LIFT: Swing = { rest: 0.35, windup: 0.35, strike: -0.1, roll: 0, draw: 0 };
+
+const ARMS: Partial<Record<TroopType, () => WeaponArm>> = {
+  deckhand: () => {
+    const w = new MeshBuilder();
+    upperArm(w, SKIN, 0.5);
+    w.add(new THREE.BoxGeometry(0.07, 0.6, 0.07), WOOD, placed([0, 0.8, 0]));
+    w.add(new THREE.BoxGeometry(0.28, 0.2, 0.2), STEEL, placed([0, 1.12, 0]), 0.9);
+    return { geometry: w.build(), pivot: [0.38, 1.18, 0.05], swing: CHOP };
+  },
+  buccaneer: () => {
+    const w = new MeshBuilder();
+    upperArm(w, SKIN, 0.58, 0.13);
+    w.add(new THREE.BoxGeometry(0.26, 0.06, 0.16), LANTERN, placed([0, 0.64, 0]));
+    w.add(new THREE.BoxGeometry(0.06, 0.95, 0.14), STEEL, placed([0, 1.15, 0.02]), 1.3);
+    return { geometry: w.build(), pivot: [0.3, 1.45, 0.05], swing: SLASH };
+  },
+  shieldbearer: () => {
+    const w = new MeshBuilder();
+    upperArm(w, '#8A6A4C', 0.5, 0.16);
+    w.add(new THREE.BoxGeometry(0.07, 0.65, 0.07), WOOD, placed([0, 0.85, 0]));
+    w.add(new THREE.BoxGeometry(0.06, 0.26, 0.34), STEEL, placed([0, 1.1, 0.12]), 1.3);
+    return { geometry: w.build(), pivot: [0.46, 1.3, 0.05], swing: CHOP };
+  },
+  archer: () => {
+    const w = new MeshBuilder();
+    upperArm(w, TEAM, 0.55, 0.13);
+    // The nocked arrow, lantern-tipped.
+    w.add(new THREE.BoxGeometry(0.03, 0.75, 0.03), BONE, placed([-0.12, 0.62, 0]));
+    w.add(new THREE.BoxGeometry(0.06, 0.1, 0.06), LANTERN, placed([-0.12, 1.0, 0]), 1.6);
+    return { geometry: w.build(), pivot: [0.22, 1.55, 0.05], swing: DRAW };
+  },
+  brute: () => {
+    const w = new MeshBuilder();
+    upperArm(w, SKIN, 0.85, 0.28);
+    // The anchor: shank, stock and flukes, held by the ring.
+    w.add(new THREE.BoxGeometry(0.13, 1.5, 0.13), IRON, placed([0, 1.6, 0]));
+    w.add(new THREE.BoxGeometry(0.7, 0.11, 0.11), IRON, placed([0, 1.1, 0]));
+    w.add(new THREE.TorusGeometry(0.42, 0.08, 5, 10, Math.PI), IRON, placed([0, 2.35, 0]));
+    w.add(new THREE.ConeGeometry(0.12, 0.26, 4), IRON, placed([-0.42, 2.25, 0], [0, 0, Math.PI - 0.5]));
+    w.add(new THREE.ConeGeometry(0.12, 0.26, 4), IRON, placed([0.42, 2.25, 0], [0, 0, Math.PI + 0.5]));
+    return { geometry: w.build(), pivot: [0.8, 2.0, 0.05], swing: SMASH };
+  },
+  surgeon: () => {
+    const w = new MeshBuilder();
+    upperArm(w, TEAM, 0.6, 0.13);
+    lantern(w, 0, 0.78, 0, 0.18);
+    return { geometry: w.build(), pivot: [0.3, 1.6, 0.05], swing: LIFT };
+  },
+  rattler: () => {
+    const w = new MeshBuilder();
+    upperArm(w, BONE, 0.58, 0.07);
+    w.add(new THREE.BoxGeometry(0.06, 0.8, 0.11), '#9A7A5A', placed([0, 1.0, 0.02]));
+    return { geometry: w.build(), pivot: [0.24, 1.45, 0.05], swing: SLASH };
+  },
+  grabber: () => {
+    const w = new MeshBuilder();
+    for (const s of [-1, 1]) {
+      w.add(new THREE.BoxGeometry(0.17, 0.72, 0.17), '#8AAA98', placed([s * 0.42, 0.36, 0]));
+      w.add(new THREE.SphereGeometry(0.14, 6, 5), TEAM, placed([s * 0.42, 0.78, 0]));
+    }
+    return { geometry: w.build(), pivot: [0, 1.25, 0.15], swing: REACH };
+  },
+  bosun: () => {
+    const w = new MeshBuilder();
+    upperArm(w, BONE, 0.95, 0.13);
+    w.add(new THREE.BoxGeometry(0.11, 1.3, 0.26), STEEL, placed([0, 1.6, 0.08]), 0.75);
+    return { geometry: w.build(), pivot: [0.62, 2.35, 0.2], swing: SMASH };
+  },
+};
+
+/** The arm's angle about the shoulder (and roll, and draw), `since` seconds after the last blow, for a troop striking every `period` seconds. */
+function swingPose(swing: Swing, since: number, period: number, engaged: boolean): { pitch: number; roll: number; draw: number } {
+  const ease = (x: number) => x * x * (3 - 2 * x);
+  const recover = Math.min(0.3, period * 0.3);
+  if (since >= 0 && since < 0.08) return { pitch: swing.strike, roll: swing.roll, draw: 0 };
+  if (since >= 0.08 && since < recover) {
+    const p = ease((since - 0.08) / (recover - 0.08));
+    return { pitch: swing.strike + (swing.rest - swing.strike) * p, roll: swing.roll * (1 - p), draw: 0 };
+  }
+  // Still in the fight: wind up for the next blow over the last stretch before it lands.
+  const windStart = period * 0.6;
+  if (engaged && since >= windStart) {
+    const p = ease(Math.min(1, (since - windStart) / (period * 0.4)));
+    return { pitch: swing.rest + (swing.windup - swing.rest) * p, roll: -swing.roll * 0.4 * p, draw: swing.draw * p };
+  }
+  return { pitch: swing.rest, roll: 0, draw: 0 };
+}
+
+/** A melee blow's flash, or a heavy blow's shockwave, drawn only. */
+interface Blow {
+  readonly x: number;
+  readonly y: number;
+  readonly z: number;
+  readonly facing: number;
+  readonly start: number;
+  readonly team: Team;
+  readonly heavy: boolean;
+}
+
+const BLOW_SECONDS = 0.22;
+const SHOCK_SECONDS = 0.45;
 
 const BUILDERS: Readonly<Record<TroopType, () => THREE.BufferGeometry>> = {
   deckhand,
@@ -340,12 +453,13 @@ interface Arrow {
 const ARROW_SECONDS = 0.35;
 
 /**
- * One instanced mesh per troop type, plus side markers, health bars and arrows. Living crews are
- * solid; the dead are see-through.
+ * One instanced mesh per troop type and one per weapon arm, plus side markers, health bars,
+ * arrows and the flash of blows. Living crews are solid; the dead are see-through.
  */
 export class TroopSet {
   readonly group = new THREE.Group();
   private readonly meshes = new Map<TroopType, THREE.InstancedMesh>();
+  private readonly arms = new Map<TroopType, { mesh: THREE.InstancedMesh; pivot: THREE.Matrix4; swing: Swing; pivotPoint: Vec3 }>();
   private readonly living = troopMaterial(false);
   private readonly ghostly = troopMaterial(true);
   private readonly markerMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
@@ -358,25 +472,37 @@ export class TroopSet {
   private readonly arrowMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
   private readonly arrowMesh: THREE.InstancedMesh;
   private readonly arrows: Arrow[] = [];
+  /** Slash arcs and shockwaves: additive, fading by colour. */
+  private readonly blowMaterial = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  private readonly slashes: THREE.InstancedMesh;
+  private readonly shocks: THREE.InstancedMesh;
+  private readonly blows: Blow[] = [];
   private readonly matrix = new THREE.Matrix4();
+  private readonly armMatrix = new THREE.Matrix4();
+  private readonly local = new THREE.Matrix4();
   private readonly quat = new THREE.Quaternion();
   private readonly euler = new THREE.Euler();
   private readonly pos = new THREE.Vector3();
   private readonly scale = new THREE.Vector3();
   private readonly color = new THREE.Color();
   private readonly dark = new THREE.Color('#14100E');
+  private readonly white = new THREE.Color('#ffffff');
   private readonly flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
   /** When each fallen troop fell, render seconds. */
   private readonly fellAt = new Map<number, number>();
+  /** Each troop's health last frame, and when it was last hit, for the flash and stagger. */
+  private readonly lastHp = new Map<number, number>();
+  private readonly hitAt = new Map<number, number>();
 
   constructor(
     private readonly capacity = 48,
-    /** Health bars and arrows are for battles; idle garrisons don't need them. */
+    /** Health bars, arrows and blows are for battles; idle garrisons don't need them. */
     private readonly battle = true,
   ) {
     for (const type of TROOP_TYPES) {
       const ghost = isGhostType(type);
-      const mesh = new THREE.InstancedMesh(BUILDERS[type](), ghost ? this.ghostly : this.living, capacity);
+      const material = ghost ? this.ghostly : this.living;
+      const mesh = new THREE.InstancedMesh(BUILDERS[type](), material, capacity);
       // Colour every instance once, so the shader is built with instance colours.
       for (let i = 0; i < capacity; i++) mesh.setColorAt(i, TEAM_COLORS.mine);
       mesh.count = 0;
@@ -385,6 +511,17 @@ export class TroopSet {
       if (ghost) mesh.renderOrder = 3;
       this.meshes.set(type, mesh);
       this.group.add(mesh);
+      const make = ARMS[type];
+      if (make) {
+        const arm = make();
+        const armMesh = new THREE.InstancedMesh(arm.geometry, material, capacity);
+        for (let i = 0; i < capacity; i++) armMesh.setColorAt(i, TEAM_COLORS.mine);
+        armMesh.count = 0;
+        armMesh.frustumCulled = false;
+        if (ghost) armMesh.renderOrder = 3;
+        this.group.add(armMesh);
+        this.arms.set(type, { mesh: armMesh, pivot: new THREE.Matrix4().makeTranslation(arm.pivot[0], arm.pivot[1], arm.pivot[2]), swing: arm.swing, pivotPoint: arm.pivot });
+      }
     }
     const make = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number, order: number) => {
       const mesh = new THREE.InstancedMesh(geometry, material, count);
@@ -400,6 +537,9 @@ export class TroopSet {
     this.barBack = make(new THREE.PlaneGeometry(1, 0.16), this.barMaterial, battle ? capacity : 1, 7);
     this.barFill = make(new THREE.PlaneGeometry(1, 0.1).translate(0.5, 0, 0.01), this.barMaterial, battle ? capacity : 1, 8);
     this.arrowMesh = make(new THREE.BoxGeometry(0.05, 0.05, 0.9), this.arrowMaterial, battle ? 32 : 1, 6);
+    // A crescent standing up in front of the troop, and a flat ring on the ground.
+    this.slashes = make(new THREE.RingGeometry(0.9, 1.35, 16, 1, Math.PI * 0.15, Math.PI * 0.7), this.blowMaterial, battle ? 40 : 1, 9);
+    this.shocks = make(new THREE.RingGeometry(0.85, 1.0, 28), this.blowMaterial, battle ? 12 : 1, 9);
   }
 
   /** An arrow (or a bolt of ghost light) from one point to another, for a ranged strike. */
@@ -409,9 +549,18 @@ export class TroopSet {
     this.arrows.push({ fromX, fromZ, toX, toZ, fromY: groundAt(fromX, fromZ) + 2.6, toY: groundAt(toX, toZ) + 1.6, start: time, team });
   }
 
+  /** The flash of a melee blow where it lands; a heavy one also sends a shockwave along the ground. */
+  blow(fromX: number, fromZ: number, toX: number, toZ: number, team: Team, heavy: boolean, time: number, groundAt: (x: number, z: number) => number): void {
+    if (!this.battle) return;
+    if (this.blows.length >= 40) this.blows.shift();
+    const x = fromX + (toX - fromX) * 0.6;
+    const z = fromZ + (toZ - fromZ) * 0.6;
+    this.blows.push({ x, y: groundAt(x, z), z, facing: Math.atan2(toX - fromX, toZ - fromZ), start: time, team, heavy });
+  }
+
   /**
-   * Draws troops between two ticks. `teamOf` says whose each is; `camera` turns health bars to face
-   * it. `groundAt` gives the terrain height at a point.
+   * Draws troops between two ticks: bodies, weapon arms in time with their blows, markers, bars,
+   * arrows and blows. `camera` turns health bars to face it. `groundAt` gives the terrain height.
    */
   update(
     prev: readonly Troop[],
@@ -433,33 +582,66 @@ export class TroopSet {
       if (t.dead) {
         if (!this.fellAt.has(t.id)) this.fellAt.set(t.id, time);
         fallen = time - this.fellAt.get(t.id)!;
-        // The fallen lie a while, then sink away.
-        if (fallen > 3) continue;
+        // The fallen lie a while, then sink away; ghosts rise and fade faster.
+        if (fallen > (isGhostType(t.type) ? 1.4 : 3)) continue;
       }
       const index = counts.get(t.type) ?? 0;
       if (index >= this.capacity) continue;
       counts.set(t.type, index + 1);
+
+      // A blow taken: flash white and stagger.
+      const was = this.lastHp.get(t.id);
+      if (was !== undefined && t.hp < was - 1e-6) this.hitAt.set(t.id, time);
+      this.lastHp.set(t.id, t.hp);
+      const sinceHit = time - (this.hitAt.get(t.id) ?? -10);
+
       const p = before.get(t.id) ?? t;
       const x = p.x + (t.x - p.x) * alpha;
       const z = p.z + (t.z - p.z) * alpha;
       const ground = seatedAt ?? groundAt(x, z);
       const moving = Math.hypot(t.x - p.x, t.z - p.z) > 1e-4;
       const ghost = isGhostType(t.type);
-      const sinceStrike = (tick - t.struckAt) * TICK_SECONDS;
-      const lunge = sinceStrike >= 0 && sinceStrike < 0.25 ? Math.sin((sinceStrike / 0.25) * Math.PI) * 0.4 : 0;
+      const period = TROOPS.types[t.type].cooldownSeconds;
+      const since = (tick - t.struckAt) * TICK_SECONDS + (alpha - 1) * TICK_SECONDS;
+      const engaged = !t.dead && since >= 0 && since < period * 2.2;
+      // The body steps into the blow, then back.
+      const lunge = since >= 0 && since < 0.3 ? Math.sin((since / 0.3) * Math.PI) : 0;
+      const heavy = t.type === 'brute' || t.type === 'bosun';
+      const step = lunge * (heavy ? 0.5 : 0.35);
       const bob = moving ? Math.abs(Math.sin(time * 9 + t.id)) * 0.12 : 0;
       const hover = ghost ? 0.25 + Math.sin(time * 2 + t.id) * 0.12 : 0;
-      this.pos.set(x, ground - 0.05 + bob + hover - (fallen > 1.5 ? (fallen - 1.5) * 0.6 : 0), z);
-      this.euler.set(t.dead ? -Math.min(1.45, fallen * 4) : lunge, t.facing, moving ? Math.sin(time * 9 + t.id) * 0.06 : 0, 'YXZ');
+      const rise = ghost && t.dead ? fallen * 1.6 : 0;
+      const sink = !ghost && fallen > 1.5 ? (fallen - 1.5) * 0.6 : 0;
+      const stagger = sinceHit < 0.2 ? (1 - sinceHit / 0.2) * 0.3 : 0;
+      this.pos.set(
+        x + Math.sin(t.facing) * (step - stagger * 0.5),
+        ground - 0.05 + bob + hover + rise - sink,
+        z + Math.cos(t.facing) * (step - stagger * 0.5),
+      );
+      // The living topple backwards; ghosts stay upright as they fade.
+      const fall = t.dead && !ghost ? -Math.min(1.45, fallen * 4) : 0;
+      this.euler.set(fall + lunge * (heavy ? 0.25 : 0.15) - stagger, t.facing + (engaged ? Math.sin(since * 6) * 0.08 : 0), moving ? Math.sin(time * 9 + t.id) * 0.06 : 0, 'YXZ');
       this.quat.setFromEuler(this.euler);
-      this.scale.setScalar(TROOP_DRAW_SCALE);
-      // Passengers sit low in the boat.
-      if (seatedAt !== undefined) this.scale.set(TROOP_DRAW_SCALE, TROOP_DRAW_SCALE * 0.72, TROOP_DRAW_SCALE);
-      mesh.setMatrixAt(index, this.matrix.compose(this.pos, this.quat, this.scale));
-      // The fallen fade to grey.
+      const shrink = ghost && t.dead ? Math.max(0.05, 1 - fallen / 1.4) : 1;
+      this.scale.set(TROOP_DRAW_SCALE * shrink, TROOP_DRAW_SCALE * (seatedAt !== undefined ? 0.72 : 1) * (ghost && t.dead ? 1 + fallen * 0.5 : 1), TROOP_DRAW_SCALE * shrink);
+      this.matrix.compose(this.pos, this.quat, this.scale);
+      mesh.setMatrixAt(index, this.matrix);
+      // The fallen fade to grey; the hit flash white.
       this.color.copy(TEAM_COLORS[team]);
       if (t.dead) this.color.lerp(this.dark, Math.min(1, fallen));
+      if (sinceHit < 0.12) this.color.lerp(this.white, 0.75 * (1 - sinceHit / 0.12));
       mesh.setColorAt(index, this.color);
+
+      // The weapon arm, swung about the shoulder in time with the blows.
+      const arm = this.arms.get(t.type);
+      if (arm) {
+        const pose = t.dead ? { pitch: arm.swing.rest + 0.6, roll: 0, draw: 0 } : seatedAt !== undefined ? { pitch: arm.swing.rest, roll: 0, draw: 0 } : swingPose(arm.swing, since, period, engaged);
+        this.local.makeRotationFromEuler(this.euler.set(pose.pitch, 0, -pose.roll, 'ZXY'));
+        this.local.setPosition(0, 0, -pose.draw);
+        this.armMatrix.multiplyMatrices(this.matrix, arm.pivot).multiply(this.local);
+        arm.mesh.setMatrixAt(index, this.armMatrix);
+        arm.mesh.setColorAt(index, this.color);
+      }
       if (t.dead || seatedAt !== undefined) continue;
 
       // A ring under your own, a diamond under the enemy's.
@@ -467,37 +649,42 @@ export class TroopSet {
       const m = team === 'mine' ? rings++ : diamonds++;
       if (m < this.capacity) {
         this.pos.set(x, ground + 0.08, z);
-        this.scale.setScalar(t.type === 'brute' || t.type === 'bosun' ? 2.4 : 1.6);
+        this.scale.setScalar(heavy ? 2.4 : 1.6);
         marker.setMatrixAt(m, this.matrix.compose(this.pos, this.flat, this.scale));
         marker.setColorAt(m, TEAM_COLORS[team]);
       }
 
       // A health bar over its head, facing the camera.
       if (this.battle && camera && bars < this.capacity) {
-        const tall = t.type === 'brute' || t.type === 'bosun' ? 3.2 : t.type === 'powderMonkey' ? 2.4 : 2.7;
-        this.pos.set(x, ground + tall * TROOP_DRAW_SCALE * 0.8 + hover, z);
+        const tall = heavy ? 3.2 : t.type === 'powderMonkey' ? 2.4 : 2.7;
+        const top = ground + tall * TROOP_DRAW_SCALE * 0.8 + hover;
+        this.pos.set(x, top, z);
         this.scale.set(1.2, 1, 1);
         this.barBack.setMatrixAt(bars, this.matrix.compose(this.pos, camera.quaternion, this.scale));
         this.barBack.setColorAt(bars, this.dark);
         const share = Math.max(0, Math.min(1, t.hp / t.maxHp));
-        this.pos.set(x, ground + tall * TROOP_DRAW_SCALE * 0.8 + hover, z).add(new THREE.Vector3(-0.6, 0, 0).applyQuaternion(camera.quaternion));
+        this.pos.set(x, top, z).add(this.scale.set(-0.6, 0, 0).applyQuaternion(camera.quaternion));
         this.scale.set(1.2 * share, 1, 1);
         this.barFill.setMatrixAt(bars, this.matrix.compose(this.pos, camera.quaternion, this.scale));
-        this.barFill.setColorAt(bars, TEAM_COLORS[team]);
+        this.barFill.setColorAt(bars, sinceHit < 0.12 ? this.white : TEAM_COLORS[team]);
         bars++;
       }
     }
     for (const [type, mesh] of this.meshes) {
-      mesh.count = counts.get(type) ?? 0;
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      const n = counts.get(type) ?? 0;
+      this.finish(mesh, n);
+      const arm = this.arms.get(type);
+      if (arm) this.finish(arm.mesh, n);
     }
     this.finish(this.rings, rings);
     this.finish(this.diamonds, diamonds);
     this.finish(this.barBack, bars);
     this.finish(this.barFill, bars);
+    this.drawArrows(time);
+    this.drawBlows(time);
+  }
 
-    // Arrows fly on a low arc and vanish when they land.
+  private drawArrows(time: number): void {
     let a = 0;
     for (let i = this.arrows.length - 1; i >= 0; i--) {
       const arrow = this.arrows[i]!;
@@ -520,6 +707,40 @@ export class TroopSet {
     this.finish(this.arrowMesh, a);
   }
 
+  /** Slash arcs sweep across the blow and fade; shockwaves spread along the ground. */
+  private drawBlows(time: number): void {
+    let s = 0;
+    let w = 0;
+    for (let i = this.blows.length - 1; i >= 0; i--) {
+      const b = this.blows[i]!;
+      const age = time - b.start;
+      if (age > SHOCK_SECONDS || age < 0) {
+        if (age > SHOCK_SECONDS) this.blows.splice(i, 1);
+        continue;
+      }
+      if (age < BLOW_SECONDS && s < this.slashes.instanceMatrix.count) {
+        const p = age / BLOW_SECONDS;
+        this.pos.set(b.x, b.y + (b.heavy ? 2.4 : 2.0), b.z);
+        // Standing across the blow, tipped like a diagonal cut, sweeping as it fades.
+        this.quat.setFromEuler(this.euler.set(0, b.facing + Math.PI / 2, -0.6 + p * 1.2, 'YXZ'));
+        this.scale.setScalar((b.heavy ? 1.6 : 1.1) * (1 + p * 0.3));
+        this.slashes.setMatrixAt(s, this.matrix.compose(this.pos, this.quat, this.scale));
+        this.color.copy(b.team === 'ghost' ? TEAM_COLORS.ghost : this.white).lerp(TEAM_COLORS[b.team], 0.4).multiplyScalar(1.4 * (1 - p));
+        this.slashes.setColorAt(s++, this.color);
+      }
+      if (b.heavy && w < this.shocks.instanceMatrix.count) {
+        const p = age / SHOCK_SECONDS;
+        this.pos.set(b.x, b.y + 0.12, b.z);
+        this.scale.setScalar(0.6 + p * 3.6);
+        this.shocks.setMatrixAt(w, this.matrix.compose(this.pos, this.flat, this.scale));
+        this.color.set('#FFE2B0').multiplyScalar(1.2 * (1 - p));
+        this.shocks.setColorAt(w++, this.color);
+      }
+    }
+    this.finish(this.slashes, s);
+    this.finish(this.shocks, w);
+  }
+
   private finish(mesh: THREE.InstancedMesh, count: number): void {
     mesh.count = Math.min(count, mesh.instanceMatrix.count);
     mesh.instanceMatrix.needsUpdate = true;
@@ -534,20 +755,25 @@ export class TroopSet {
       const offset = (i - (TROOP_TYPES.length - 1) / 2) * 2.6;
       const tx = x + px * offset;
       const tz = z + pz * offset;
-      const troop: Troop = { id: 9000 + i, type, side: 'player', x: tx, z: tz, hp: 1, maxHp: 1, cooldown: 0, slowedUntil: 0, postX: tx, postZ: tz, facing: heading, struckAt: -100, dead: false };
+      // Each strikes in turn, so the lineup shows every attack.
+      const period = TROOPS.types[type].cooldownSeconds;
+      const struckAt = Math.floor((time - i * 0.15) / (period * 1.4)) * ((period * 1.4) / TICK_SECONDS) + (i * 0.15) / TICK_SECONDS;
+      const troop: Troop = { id: 9000 + i, type, side: 'player', x: tx, z: tz, hp: 1, maxHp: 1, cooldown: 0, slowedUntil: 0, postX: tx, postZ: tz, facing: heading, struckAt, dead: false };
       return { troop, team: isGhostType(type) ? 'ghost' : 'mine' };
     });
-    this.update([], views, 1, 0, time, groundAt);
+    this.update([], views, 1, time / TICK_SECONDS, time, groundAt);
   }
 
   dispose(): void {
     for (const mesh of this.meshes.values()) mesh.geometry.dispose();
-    for (const mesh of [this.rings, this.diamonds, this.barBack, this.barFill, this.arrowMesh]) mesh.geometry.dispose();
+    for (const arm of this.arms.values()) arm.mesh.geometry.dispose();
+    for (const mesh of [this.rings, this.diamonds, this.barBack, this.barFill, this.arrowMesh, this.slashes, this.shocks]) mesh.geometry.dispose();
     this.living.dispose();
     this.ghostly.dispose();
     this.markerMaterial.dispose();
     this.barMaterial.dispose();
     this.arrowMaterial.dispose();
+    this.blowMaterial.dispose();
   }
 }
 
