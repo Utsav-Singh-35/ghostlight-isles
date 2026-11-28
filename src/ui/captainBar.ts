@@ -13,8 +13,10 @@ export class CaptainBar {
   private readonly status: HTMLElement;
   private readonly moon: HTMLElement;
   private readonly trial: HTMLElement;
+  private readonly account: HTMLButtonElement;
 
-  constructor(parent: HTMLElement) {
+  /** `onAccount` opens the Account panel (sign up, log in or log out). */
+  constructor(parent: HTMLElement, onAccount: () => void = () => {}) {
     this.root = el('div', 'captain-bar');
     this.root.hidden = true;
     this.name = el('div', 'cb-name');
@@ -24,10 +26,13 @@ export class CaptainBar {
     this.ecto = el('span', 'cb-ecto');
     resources.append(this.gold, this.cursed, this.ecto);
     this.status = el('div', 'cb-status');
+    this.account = el('button', 'cb-account');
+    this.account.type = 'button';
+    this.account.addEventListener('click', onAccount);
     this.moon = el('div', 'cb-moon');
     this.trial = el('div', 'cb-trial');
     this.trial.title = 'A new captain carries every ship weapon at level 1. Buy them at the shipwright to keep them.';
-    this.root.append(this.name, resources, this.status, this.trial, this.moon);
+    this.root.append(this.name, resources, this.status, this.account, this.trial, this.moon);
     parent.append(this.root);
   }
 
@@ -46,6 +51,10 @@ export class CaptainBar {
     const saved = online ? 'Saved online' : 'Saved on this device';
     const shield = profile.protectedUntil > now ? ` · protected from raids for ${duration(profile.protectedUntil - now)}` : '';
     setText(this.status, saved + shield);
+    // Guests are told plainly that their captain lives in this browser, and how to keep it.
+    setText(this.account, profile.username ? `Signed in as ${profile.username} · Account` : 'Guest: sign up to keep this captain');
+    this.account.classList.toggle('cb-account-guest', !profile.username);
+    this.account.title = profile.username ? 'See your account or log out' : 'A guest lives only in this browser. Sign up to keep it under a username, or log in.';
     this.status.classList.toggle('cb-offline', !online);
     const trial = profile.trialBattles ?? 0;
     setText(this.trial, trial > 0 ? `Trial: every weapon for ${trial} more ${trial === 1 ? 'battle' : 'battles'}` : '');

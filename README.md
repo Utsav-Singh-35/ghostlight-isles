@@ -25,7 +25,7 @@ Short on time? The title screen also has **Try a fort battle**, **Fight the krak
 ## What's in the game
 
 - **Sailing:** a night sea with smooth wave lighting, ripples that catch the moon and lanterns, a reflected sky, whitecaps, surf along every coastline, fog and lantern light; 14 islands generated from a seed; three sail settings, steering with momentum and solid shores.
-- **Accounts:** play as a guest at once, then pick a unique username and password to keep your captain and log in from any device. Every captain is saved in MongoDB; passwords are salted PBKDF2 hashes and logins are signed tokens.
+- **Accounts:** play as a guest at once. **Sign up** (title screen, the top-right button or the line under your name) picks a unique username and password and keeps everything your guest has; **Log in** brings a saved captain back on any device. Every captain is saved in MongoDB; passwords are salted PBKDF2 hashes and logins are signed tokens.
 - **Raiding real players:** search any captain by username, see how tough their island is (1 to 5 stars) before you sail, and raid back whoever raided you from your log. New captains try every weapon in their first three battles.
 - **Fleet:** own up to four ships (sloop, brig or galleon), choose your flagship and sail two escorts beside it that fight on their own. Fit a Harpoon Gun and a Rocket Volley alongside the cannons, mortar, Witchfire and bats.
 - **Crew and landing parties:** recruit Buccaneers, Shieldbearers, Lantern Archers, Powder Monkeys, Anchor Brutes, Surgeons and Deckhands at the Tavern, and post each aboard or ashore. In battle, press L near the shore to row the party in: they fight the fort's skeletons and wraiths behind its walls, and a Powder Monkey can blow the gate. Support gunboats clear the beach with grapeshot, and in a siege your garrison fights ghost boarders.
@@ -70,7 +70,7 @@ Short on time? The title screen also has **Try a fort battle**, **Fight the krak
 | X | | Use your captain's power |
 | B | | Release the Bat Swarm (once the shipwright fits it) |
 | G | | Fire the Pumpkin Mortar (once the shipwright fits it) |
-| L | | Land your party when you're near the shore |
+| L | | Land your party when you're near the shore (or click the Land button) |
 | H / V | | Fire the Harpoon Gun / the Rocket Volley (once fitted) |
 | C | | Watch the fight ashore, or follow your ship again |
 | T | | Lock your guns on the next target; click a health bar to lock that one |

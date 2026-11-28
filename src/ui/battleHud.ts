@@ -74,6 +74,7 @@ export class BattleHud {
   private readonly power: Meter;
   private readonly target: HTMLElement;
   private readonly party: HTMLElement;
+  private readonly land: HTMLButtonElement;
   private readonly retreat: HTMLButtonElement;
   private readonly tip: HTMLElement;
   private readonly bars: Array<{ hit: HTMLButtonElement; root: HTMLElement; fill: HTMLElement }> = [];
@@ -81,7 +82,7 @@ export class BattleHud {
   private readonly anchor = new THREE.Vector3();
 
   /** `onLock` hears a click on a health bar: lock that target. */
-  constructor(parent: HTMLElement, onRetreat: () => void, private readonly onLock: (id: number) => void = () => {}) {
+  constructor(parent: HTMLElement, onRetreat: () => void, private readonly onLock: (id: number) => void = () => {}, onLand: () => void = () => {}) {
     this.root = el('div', 'battle-hud');
     this.root.hidden = true;
 
@@ -115,8 +116,13 @@ export class BattleHud {
     this.ammo = el('div', 'bh-ammo');
     this.target = el('div', 'bh-target');
     this.party = el('div', 'bh-party');
+    // The landing party's own button, so sending troops ashore never depends on knowing the key.
+    this.land = el('button', 'bh-land');
+    this.land.type = 'button';
+    this.land.hidden = true;
+    this.land.addEventListener('click', onLand);
     const lines = el('div', 'bh-lines');
-    lines.append(this.ammo, this.target, this.party);
+    lines.append(this.ammo, this.target, this.party, this.land);
     panel.append(hull, weapons, lines);
 
     this.tip = el('div', 'bh-tip');
@@ -224,6 +230,9 @@ export class BattleHud {
     setText(this.party, partyLine(state));
     this.party.classList.toggle('bh-party-ready', canLand(state));
     this.party.hidden = this.party.textContent === '';
+    const landable = canLand(state);
+    this.land.hidden = !landable;
+    if (landable) setText(this.land, `Land your party of ${troopTotal(state.aboard) - (state.aboard.deckhand ?? 0)} (L)`);
 
     const saltLoaded = salt && loadout.salt > 0;
     setText(this.ammo, loadout.salt ? `R: ${saltLoaded ? 'Salt Shot loaded (strong against ghosts)' : 'Cannonballs loaded (strong against towers)'}` : 'Cannonballs loaded');
@@ -292,7 +301,7 @@ export function partyLine(state: BattleState): string {
   const gate = state.gate ? (state.gate.destroyed ? ' The gate is open.' : ` Gate ${Math.ceil(state.gate.hp)} / ${state.gate.maxHp}.`) : '';
   if (state.landing?.done) return `Ashore: ${ashore}${fallen ? `, ${fallen} fallen` : ''}. ${enemies} defenders left.${gate} C: watch the fight.${repairs}`;
   if (state.landing) return `Your party is rowing ashore.${repairs}`;
-  if (aboard === 0) return repairs.trim();
+  if (aboard === 0) return state.landing ? repairs.trim() : `No landing party aboard. Recruit fighters at the Tavern (base panel) and post them aboard before you sail.${repairs}`;
   if (canLand(state)) return `L: land your party of ${aboard}.${gate}${repairs}`;
   const reach = state.boats.some((b) => !b.sunk) ? TROOPS.boatLandReach : TROOPS.landReach;
   return `Party of ${aboard} aboard: sail within ${reach} m of the shore, then press L.${repairs}`;

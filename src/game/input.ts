@@ -81,6 +81,11 @@ export class Keyboard {
     return { rudder, sailLevel: this.sailLevel };
   }
 
+  /** Lands the party with the next battle tick, as a press of L does. */
+  requestLand(): void {
+    this.land = true;
+  }
+
   /** Asks to retreat; sent with the next battle tick. */
   requestRetreat(): void {
     this.retreat = true;

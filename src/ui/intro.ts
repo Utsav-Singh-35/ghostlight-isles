@@ -1,9 +1,16 @@
-import { el } from './dom';
+import { el, setText } from './dom';
 
 export interface Intro {
   /** Hides the title screen with a fade. Safe to call more than once. */
   hide(): void;
   readonly visible: boolean;
+  /** Shows who is signed in, or the Sign up and Log in buttons for a guest (null). */
+  setAccount(username: string | null): void;
+}
+
+export interface IntroAccount {
+  signup(): void;
+  login(): void;
 }
 
 export interface IntroShortcut {
@@ -12,7 +19,7 @@ export interface IntroShortcut {
 }
 
 /** The title screen shown while the camera circles the ship, with quick ways in for judges. */
-export function createIntro(parent: HTMLElement, onStart: () => void, shortcuts: readonly IntroShortcut[] = []): Intro {
+export function createIntro(parent: HTMLElement, onStart: () => void, shortcuts: readonly IntroShortcut[] = [], account?: IntroAccount): Intro {
   const root = el('div', 'intro');
   root.setAttribute('role', 'dialog');
   root.setAttribute('aria-labelledby', 'intro-title');
@@ -43,7 +50,20 @@ export function createIntro(parent: HTMLElement, onStart: () => void, shortcuts:
   button.type = 'button';
   const hint = el('p', 'intro-hint', 'or press W');
 
+  // Accounts: play as a guest at once, or sign up or log in to keep a captain on every device.
+  const accountRow = el('div', 'intro-account');
+  const who = el('p', 'intro-account-text', 'Loading your captain…');
+  const buttons = el('div', 'intro-account-buttons');
+  const signup = el('button', 'ghost-button intro-signup', 'Sign up');
+  signup.type = 'button';
+  const login = el('button', 'ghost-button', 'Log in');
+  login.type = 'button';
+  buttons.append(signup, login);
+  buttons.hidden = true;
+  accountRow.append(who, buttons);
+
   root.append(title, tagline, story, keys, button, hint);
+  if (account) root.append(accountRow);
   let visible = true;
   const hide = () => {
     if (!visible) return;
@@ -71,12 +91,24 @@ export function createIntro(parent: HTMLElement, onStart: () => void, shortcuts:
     hide();
     onStart();
   });
+  signup.addEventListener('click', () => {
+    hide();
+    account?.signup();
+  });
+  login.addEventListener('click', () => {
+    hide();
+    account?.login();
+  });
   button.focus({ preventScroll: true });
 
   return {
     hide,
     get visible() {
       return visible;
+    },
+    setAccount(username) {
+      setText(who, username ? `Signed in as ${username}. Set sail to carry on.` : 'Playing as a guest, saved in this browser. Sign up to keep your captain on any device, or log in to one you saved before.');
+      buttons.hidden = username !== null;
     },
   };
 }

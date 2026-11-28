@@ -32,7 +32,7 @@ import { PuzzleView } from '../ui/puzzleView';
 import { Toasts } from '../ui/toast';
 import { GameRenderer, type Quality, type RenderStats } from '../render/gameRenderer';
 import { BattleHud } from '../ui/battleHud';
-import { AccountPanel } from '../ui/accountPanel';
+import { AccountPanel, type AccountTab } from '../ui/accountPanel';
 import { CaptainBar } from '../ui/captainBar';
 import { el } from '../ui/dom';
 import { createHud, type Hud } from '../ui/hud';
@@ -187,8 +187,8 @@ export class App {
       { label: 'Summon the Blood Moon', title: 'Call the ghost fleet to Last Light now instead of waiting for the shared Blood Moon', run: () => void this.summon() },
       { label: () => (this.sound.enabled ? 'Sound: On' : 'Sound: Off'), title: 'Turn sound on or off (M)', run: () => this.toggleSound() },
       {
-        label: () => (this.session && !this.session.guest ? this.session.profile.username! : 'Account'),
-        title: 'Create an account to keep your captain, log in, or log out',
+        label: () => (this.session && !this.session.guest ? this.session.profile.username! : 'Sign up / Log in'),
+        title: 'Sign up to keep your captain on any device, log in to one you saved, or log out',
         run: () => this.toggleAccount(),
       },
     ]);
@@ -201,11 +201,12 @@ export class App {
       (id) => {
         this.keyboard.lock = this.keyboard.lock === id ? 0 : id;
       },
+      () => this.keyboard.requestLand(),
     );
     this.results = new ResultScreen(this.overlay, (tone) => {
       if (tone !== 'neutral') this.sound.play(tone);
     });
-    this.captainBar = new CaptainBar(this.overlay);
+    this.captainBar = new CaptainBar(this.overlay, () => this.toggleAccount());
     this.notice = createNotice(this.overlay, 'notice-info');
     this.prompt = new ContextPrompt(this.overlay);
     this.puzzle = new PuzzleView(this.overlay, (cue) => this.sound.play(cue));
@@ -328,6 +329,7 @@ export class App {
       .then((session) => {
         this.session = session;
         session.onChange((profile) => this.onProfile(profile));
+        this.intro?.setAccount(session.guest ? null : session.profile.username!);
       })
       .catch((error: unknown) => {
         console.error(error);
@@ -345,7 +347,10 @@ export class App {
     const skip = options.skipIntro || options.scenario !== null;
     this.intro = skip
       ? null
-      : createIntro(this.overlay, () => this.setSail(), [
+      : createIntro(
+          this.overlay,
+          () => this.setSail(),
+          [
           { label: 'Try a fort battle', run: () => this.startScenario('practice-fort') },
           { label: 'Fight the kraken', run: () => this.startScenario('practice-kraken') },
           {
@@ -355,7 +360,12 @@ export class App {
               void this.summon();
             },
           },
-        ]);
+          ],
+          {
+            signup: () => this.openAccountFromIntro('signup'),
+            login: () => this.openAccountFromIntro('login'),
+          },
+        );
     if (skip) this.setSail();
 
     this.loop = createFixedLoop({
@@ -367,9 +377,16 @@ export class App {
     if (options.scenario) this.startScenario(options.scenario);
   }
 
+  /** The title screen's Sign up and Log in: set sail, then open the Account panel on that tab once the captain has loaded. */
+  private openAccountFromIntro(tab: AccountTab): void {
+    this.setSail();
+    const open = () => (this.session ? this.toggleAccount(tab) : window.setTimeout(open, 200));
+    open();
+  }
+
   /** Opens or closes the Account panel. Only while sailing, so it never covers a battle. */
-  private toggleAccount(): void {
-    if (this.account.visible) {
+  private toggleAccount(tab?: AccountTab): void {
+    if (this.account.visible && !tab) {
       this.account.close();
       return;
     }
@@ -377,7 +394,7 @@ export class App {
     if (!session || this.mode !== 'sail') return;
     this.side.close();
     this.toggleBase(false);
-    this.account.show({ name: session.profile.name, username: session.profile.username, online: session.online });
+    this.account.show({ name: session.profile.name, username: session.profile.username, online: session.online }, tab);
   }
 
   /** Leaves the title screen and hands control to the player. */
@@ -639,7 +656,7 @@ export class App {
       this.ordersDid.push('raid');
       this.startBattle({
         title: `Raid on Captain ${ticket.targetName}`,
-        objective: 'Destroy what you can. The lighthouse counts three times.',
+        objective: 'Destroy what you can; the lighthouse counts three times. Sail close and press L (or the Land button) to send your troops ashore.',
         setup: ticket.setup,
         finish: async (_live, inputs) => {
           const { outcome } = await session.request<{ outcome: RaidOutcome }>('POST', '/raids/finish', { id: ticket.id, inputs });

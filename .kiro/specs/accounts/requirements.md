@@ -58,7 +58,8 @@ Real accounts for Ghostlight Isles. A player can pick a unique username and a pa
 **User Story:** As a player, I want to see who I'm signed in as and switch accounts easily, so that I always know where my progress goes.
 
 #### Acceptance Criteria
-1. THE Game SHALL show an Account button. For a guest it SHALL offer to create an account (keeping their progress) or log in; for a registered captain it SHALL show the username and offer to log out.
+1. THE Game SHALL show an account button. For a guest it SHALL read "Sign up / Log in" and open a panel with two tabs, Sign up (keeping their progress, with the password typed twice) and Log in; for a registered captain it SHALL show the username and offer to log out.
+6. THE Title screen SHALL say whether the player is a guest or signed in, and offer Sign up and Log in to a guest; THE Captain bar SHALL tell a guest their captain lives only in this browser, with a button to sign up.
 2. THE Captain bar SHALL show "Guest" next to a guest's name.
 3. WHEN a login or logout switches captains, THE Game SHALL reload, so nothing from the previous captain stays on screen.
 4. THE Form SHALL say why a username or password was refused, in plain words.
