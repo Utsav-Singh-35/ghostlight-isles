@@ -4,12 +4,12 @@
     {
       "name": "Commit gate",
       "trigger": "PreToolUse",
-      "description": "Before any shell command that runs git commit, runs the tests, the type check and the asset credit check, and blocks the commit if any fail.",
-      "matcher": "[Ss]hell|[Bb]ash|pwsh|[Cc]ommand|execute",
+      "description": "Before any shell command that runs git commit: blocks staged .env files and anything that looks like a real secret, then runs the tests, the type check, the spec check (every property has a tagged test, the docs state the right counts) and the asset credit check, and blocks the commit if any fail.",
+      "matcher": "shell",
+      "timeout": 300,
       "action": {
         "type": "command",
-        "command": "node scripts/hooks/commit-gate.mjs",
-        "timeout": 300
+        "command": "node scripts/hooks/commit-gate.mjs"
       }
     }
   ]

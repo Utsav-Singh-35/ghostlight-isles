@@ -474,6 +474,8 @@ async function main() {
     const seaStats = await sea.evaluate(() => window.__ghostlight.stats());
     check(seaState.banks === 6 && seaState.drifters === 3, `the sea holds ${seaState.banks} fog banks and ${seaState.drifters} drifters`);
     check(seaState.flare, 'F fires a flare at sea');
+    const notices = await sea.evaluate(() => [...document.querySelectorAll('.notice-kraken:not([hidden]), .notice-fleet:not([hidden]), .choice-card:not([hidden])')].length);
+    check(notices <= 1, `at most one sea event asks for attention at a time (${notices} showing)`);
     check(seaStats.drawCalls <= BUDGET.drawCalls && seaStats.pointLights <= BUDGET.pointLights, `Sea with a flare: ${seaStats.drawCalls} draw calls, ${seaStats.pointLights} point lights`);
     await sea.keyboard.press('Tab');
     await sleep(600);

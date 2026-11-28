@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Push gate",
+      "trigger": "PreToolUse",
+      "description": "Before any shell command that runs git push: builds the game and plays it in Chrome with the smoke test (gameplay, accounts, the performance budget, no console errors), and blocks the push if either fails. What is on GitHub is always what a judge can play.",
+      "matcher": "shell",
+      "timeout": 900,
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/push-gate.mjs"
+      }
+    }
+  ]
+}

@@ -6,7 +6,7 @@ Draft for the Devpost "How I used Kiro" field. Facts come from `Documents/kiro-u
 
 I built Ghostlight Isles solo for Kiroween 2026: a 3D pirate base-building game in the browser with asynchronous raids, a ghost fleet and a server that replays every battle. I brought the idea and made the calls (3D over 2D, MongoDB accounts, asynchronous raids over live multiplayer). Kiro's agent wrote the specs, the code, the tests and the tooling, and checked its own work in a real browser.
 
-The repo shows the result: 21 specs with 118 numbered correctness properties, 195 unit and property tests, an 88-check browser smoke test, and one commit per working feature.
+The repo shows the result: 21 specs with 118 numbered correctness properties, 195 unit and property tests, a 93-check browser smoke test, and one commit per working feature.
 
 ## Kiro surfaces
 
@@ -37,12 +37,21 @@ One lesson: calling `expect()` on every tick of thousands of simulated battles m
 
 ## Agent hooks
 
-Four hooks in `.kiro/hooks/` automate the checks I would otherwise forget:
+Nine hooks in `.kiro/hooks/` automate the checks I would otherwise forget. They use five of Kiro's triggers, and the command hooks have their own self-test (`npm run check:hooks`).
 
-- **Session brief** (session start): the time left before the deadline and the next feature in the build plan.
-- **Commit gate** (before shell commands): blocks `git commit` unless tests, the type check and the asset-credit check pass. On the first feature commit it caught a real problem: every test failed when the suite started from a lowercase `c:\` path, because Vitest loaded itself twice. The tests had passed in my own terminal. A small wrapper script fixed it.
-- **Simulation tests on save** (after saving a file in `src/sim/`): runs the simulation tests and asks the agent to read any shrunk counterexample, decide whether the code, the property or the requirement is wrong, and log it. During the balance pass it ran after every change to the battle rules.
-- **Asset credits** (after creating a file under `public/`): checks that every third-party asset is credited with an allowed license.
+| Hook | Trigger | What it does |
+|---|---|---|
+| **Session brief** | `SessionStart` | The time left, the submission items still open, the spec and property counts, uncommitted work and the last commit. |
+| **Keep secrets out of chat** | `UserPromptSubmit` | Blocks a message that contains a real-looking secret (a MongoDB URL with a password, OAuth secrets, cloud or Git tokens, private keys), and says where secrets go and how to rotate them. Added after I pasted live credentials into the chat early on. |
+| **Commit gate** | `PreToolUse` (shell) | Blocks `git commit` if a `.env` file or a secret is staged, or if the tests, the type check, the spec check or the asset-credit check fail. On the first feature commit it caught every test failing from a lowercase `c:\` path, because Vitest loaded itself twice. |
+| **Push gate** | `PreToolUse` (shell) | Blocks `git push` unless the production build works and the browser smoke test passes, so GitHub always holds a build a judge can play. |
+| **Simulation tests on save** | `PostFileSave` (`src/sim/`) | Runs the simulation tests and asks the agent to read any shrunk counterexample, decide whether the code, the property or the requirement is wrong, and log it. |
+| **Design doc in step with balance** | `PostFileSave` (`balance.ts`) | Asks the agent to update the design doc, README and Devpost text when a number changes. |
+| **Look and budget check** | `PostFileSave` (`src/render`, `src/ui`) | Reminds the agent of the art direction and the 150-draw-call, 4-light budget, and to look at a screenshot (`npm run shots`) before committing. |
+| **Spec before code** | `PostFileCreate` (`src/sim`, `src/server`) | Asks which spec covers a new module, and to write one first if none does. |
+| **Asset credits** | `PostFileCreate` (`public/`) | Checks that every third-party asset is credited with an allowed license. |
+
+The commit and push gates only fire for real `git` commands, not for a commit message or a file that happens to contain the words. The spec check (`npm run check:specs`) is what keeps "118 properties, each one tested" true: it fails if any property in a design has no test tagged `Feature: <spec>, Property N`, or if the README states the wrong count. Its first run found two properties that never said which requirement they validated.
 
 ## Steering
 

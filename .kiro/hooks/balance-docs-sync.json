@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Keep the design doc in step with balance.ts",
+      "trigger": "PostFileSave",
+      "description": "When the game's numbers in src/sim/balance.ts change, asks the agent to update Documents/game-design.md (and the README if a headline number changed) in the same change, as the game-design steering requires.",
+      "matcher": "src[\\\\/]sim[\\\\/]balance\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "src/sim/balance.ts was just saved. Compare the numbers you changed with Documents/game-design.md and fix every number there that no longer matches (the code wins). If a headline number changed (the Blood Moon period, fort levels, trial battles, prices players see first), also fix README.md and Documents/devpost-description.md. Say in one line which documents you changed, or that none needed changing."
+      }
+    }
+  ]
+}

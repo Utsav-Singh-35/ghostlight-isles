@@ -23,7 +23,7 @@ Every raided island uses Last Light's shape (radius `WORLD.homeIslandRadius`), w
 **Property 3: One report and fair protection per raid.** *For any* finished raid on a captain, the defender gains exactly one report, and is protected afterwards exactly when the replay destroyed something.
 **Validates: Requirements 3.1, 3.2**
 
-**Property 4: Infamy follows stars.** *For any* finished raid, the raider's infamy rises by exactly `REWARDS.infamyPerStar` × the replay's stars.
+**Property 4: Infamy follows stars.** *For any* finished raid, the raider's infamy rises by exactly `REWARDS.infamyPerStar` × the replay's stars. Validates Requirement 2.4.
 
 **Property 5: Toughness grows with defenses.** *For any* base, its toughness is a whole number from 1 to 5, and adding a defense, upgrading one or raising the home level never lowers it. Validates Requirement 5.3.
 

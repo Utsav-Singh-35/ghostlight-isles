@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Look and budget check for rendering changes",
+      "trigger": "PostFileSave",
+      "description": "When a renderer or interface file is saved, reminds the agent of the art direction and the performance budget, and to look at a screenshot before the next commit.",
+      "matcher": "src[\\\\/](render|ui)[\\\\/].*\\.(ts|css)$",
+      "action": {
+        "type": "agent",
+        "prompt": "A rendering or interface file was saved. Before the next commit: keep to the rendering steering (night look, warm = living, green = dead, never colour alone, plain words on buttons), stay within 150 draw calls and 4 point lights (repeated props use InstancedMesh or merged geometry, and everything created is disposed), then run `npm run build`, run `npm run shots -- .tmpview <scene>` for the changed scene and look at the picture. Fix anything that hides information the player needs. Reply in one line if nothing needs doing yet."
+      }
+    }
+  ]
+}

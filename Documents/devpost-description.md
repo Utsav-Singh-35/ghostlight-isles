@@ -13,7 +13,7 @@ Paste each section into the matching Devpost field. Replace the **[fill in]** it
 - Code: https://github.com/Utsav-Singh-35/ghostlight-isles
 - Video: **[fill in: YouTube URL]**
 
-**Built with:** typescript, three.js, vite, web-audio-api, netlify, netlify-functions, mongodb, vitest, fast-check, playwright, kiro
+**Built with:** typescript, three.js, webgl2, vite, web-audio-api, web-crypto, netlify, netlify-functions, mongodb, vitest, fast-check, playwright, kiro
 
 ---
 
@@ -22,23 +22,27 @@ Paste each section into the matching Devpost field. Replace the **[fill in]** it
 I love base-building strategy games and pirate stories, but most of them need an install and an account before you can play. I wanted one that opens in a browser tab, gives you a ship in seconds, and uses Halloween for more than decoration. Folklore says that on Samhain the wall between the living and the dead grows thin. In Ghostlight Isles it never closed: every night the dead sail out of the fog, and only islands that keep their lanterns lit survive.
 
 ## What it does
-
 You start with one small ship, two crew and one lit island, Last Light. Every other island is haunted.
-
-- **Sail** a foggy night sea in 3D. Island labels say in words whether an island is yours or haunted, and how far away it is.
-- **Capture islands** by breaking their forts from your ship before dawn. Captured islands pay gold every minute.
-- **Forts get harder the further you sail.** Five fort levels: harder islands are bigger, with taller walls, more and stronger towers, mines, a bigger keep, a longer dawn clock and ghost ships that rise from the island to hunt you. A new ship takes the first forts; the last ones need a fully refitted ship.
-- **Build your base** on Last Light: Cannon Towers, Spirit Lanterns, Bone Catapults and Jack-o'-lantern Mines, three levels each. Refit your ship with a stronger hull, more cannons, Salt Shot, Witchfire barrels and a Bat Swarm.
-- **Raid other captains** while they're away. You fight a saved copy of their island, and the server replays the battle from its seed and your inputs before paying any loot. Raided islands get 4 hours of protection and a report. Ten rival captains keep the sea busy from the first minute, and a leaderboard ranks everyone by infamy.
-- **Survive the Blood Moon.** Every 20 minutes the moon turns red for every player at once and a ghost fleet sails for your island. Ghosts take half damage from cannonballs; Salt Shot and Spirit Lanterns hit them at full strength. A base built only against players falls to ghosts.
-- **Mind your cursed gold.** Ghost loot spends like gold, but every 150 you hold adds a ship to the next fleet, until the chapel cleanses it.
+- **Sail** a foggy night sea in 3D. Island labels say in words whether an island is yours or haunted, how hard its fort is and how far away it is.
+- **Capture islands** by breaking their forts before dawn: five fort levels, harder the further you sail, with walls, towers, mines, treasure vaults, powder stores and ghost ships that rise to hunt you. Land a party of Buccaneers, Shieldbearers, Archers, Powder Monkeys, Brutes and Surgeons to fight the fort's skeletons behind its walls.
+- **Build your base and your fleet:** towers, Spirit Lanterns, catapults and Jack-o'-lantern Mines on Last Light; sloops, brigs and galleons with escorts that fight beside you; cannons, Salt Shot, Witchfire, a Bat Swarm, a Pumpkin Mortar, a Harpoon Gun and Rocket Volleys.
+- **Raid real captains** by username while they're away. You fight a saved copy of their island, and the server replays the battle from its seed and your inputs before paying any loot. Raided captains can raid back from their log.
+- **Survive the Blood Moon.** Every 8 minutes the moon turns red for every player at once and a ghost fleet sails for your island. Strike a bargain first: double loot for double danger, faster towers for a tenth of your gold, or let the fleet pass and curse your next attack.
+- **Scout the fog.** Fog banks drift across the sea and some hide a ghost ambush. Faint green ghost-lights warn you up close, and a flare lights 260 m of sea so you can steer round them.
+- **Board the Mary Celeste.** Abandoned ships drift with their captain's last log entry. Board one for loot, a torn treasure map, or a ghost crew that never left.
+- **Dig up buried treasure.** Maps read as riddles: a bearing, an island's torn name, a shore. Find the glowing X, dig, and sink the chest's ghost guardians.
+- **Fight the kraken.** On a shared clock it rises off Last Light, and its tentacles curl over your towers and squeeze them down.
+- **Trick or treat.** Rival captains call with a demand. Pay for peace (and sometimes a map), or refuse and beat their haunted crew's trick.
+- **Use a captain's power:** raise your fallen troops as ghosts, light a Will-o'-Wisp that every enemy gun aims at, or put the Black Spot on a target.
+- **Dress your ship:** black or bat-wing sails, skull, raven, jack-o'-lantern or kraken figureheads, hull paint and lantern colours, unlocked by playing. Looks only, never stats.
 - **Escape Davy Jones' Locker.** When your ship sinks you wake on the seabed: solve a timed Lantern Lines escape or pay the Ferryman. One crew member drowns and comes back as a ghost, stronger for three battles.
+- **Daily bounties** and a leaderboard by infamy keep captains coming back.
 
-A **Captain's orders** card walks new players through all of it, ticking each step off as they do it. Judges can press **Summon the Blood Moon** at any time instead of waiting for the shared one.
-
+Play as a guest at once, then **Sign up** to keep your captain on any device. A **Captain's orders** card walks new players through it, and judges can press **Summon the Blood Moon** or **Fight the kraken** at any time.
 ### How the spooky design does a job
 
-- Fog hides ghosts, and your guns can't aim at them until a lantern lights them, so light is a weapon.
+- Fog hides ghosts, and your guns can't aim at them until a lantern lights them, so light is a weapon. Fog banks hide ambushes, and a flare is how you scout them.
+- Only one event asks for your attention at a time, the most urgent first: the ghost fleet, then the kraken, then a caller.
 - Living things glow lantern orange; the dead glow spectral green. Color is never the only cue: ghosts are see-through, shimmer, trail wisps and have their own silhouette.
 - When the Blood Moon rises, the sky, sea and fog turn red, a ship's bell tolls and a heartbeat starts, so you know the fleet is coming before you read anything.
 - Every sound is made in code, and the important ones (a ship sinking, a tower falling, a ghost's wail) always play and pan toward where they happened.
@@ -46,7 +50,7 @@ A **Captain's orders** card walks new players through all of it, ticking each st
 
 ## How I built it
 
-- **TypeScript, Three.js and Vite**, with no game engine. Every model, texture and sound is made in code, so the whole game is about 200 KB gzipped and needs no asset downloads.
+- **TypeScript, Three.js and Vite**, with no game engine. Every model, texture and sound is made in code, so the whole game is about 260 KB gzipped and needs no asset downloads.
 - **A deterministic simulation:** pure functions at 30 ticks per second with seeded randomness, so a battle is fully decided by its seed, the defender's layout and the attacker's inputs. The renderer and the sound only read it.
 - **One server in three places:** the game's server rules use only web standards, so the same code runs as a Netlify Function with MongoDB, inside Vite's dev server, and in the browser when offline.
 - **Kiro, spec first:** 21 specs written before their code, 118 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
@@ -56,7 +60,7 @@ A **Captain's orders** card walks new players through all of it, ticking each st
 - **Keeps out of reach.** A test of a scripted captain attacking the first fort showed it could sink every tower but never the keep: broadsides didn't reach an island's centre from its shore. Later, a balance report showed the same on big islands for a captain sailing a little off the shore. Both times the fix came with a stronger property, so a balance change can't make forts untakeable again.
 - **Trusting nobody.** The client is untrusted, so every capture, raid and siege is replayed on the server, puzzles are checked there, and every cost is charged there. Making the simulation deterministic enough for that took discipline: no `Math.random`, no clock, no DOM in the rules, enforced by a test.
 - **Bugs only a browser shows.** The puzzle's glowing beam swallowed clicks, and the Locker's full-screen layer covered its own escape puzzle. A smoke test that plays the real build in Chrome found both.
-- **Staying fast on a laptop.** The target was 60 fps on integrated graphics. The game draws 18 to 38 draw calls (budget 150) with 3 point lights (budget 4), and the smoke test fails if that budget is broken.
+- **Staying fast on a laptop.** The target was 60 fps on integrated graphics. The game draws 36 to 74 draw calls (budget 150) with at most 4 point lights (budget 4), and the smoke test fails if that budget is broken.
 
 ## Accomplishments that I'm proud of
 
@@ -71,7 +75,7 @@ Writing rules down as numbered properties before the code made the work faster, 
 
 ## What's next for Ghostlight Isles
 
-Playtests with real players first. After that: live ship-to-ship battles, clans and chat, the Flying Dutchman, and bargaining with ghost captains.
+Playtests with real players first. After that: live ship-to-ship battles, clans and chat, Possession of enemy towers, the Flying Dutchman, and bargaining with ghost captains.
 
 ## Prior work
 

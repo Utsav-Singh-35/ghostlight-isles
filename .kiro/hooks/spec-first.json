@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Spec before code",
+      "trigger": "PostFileCreate",
+      "description": "When a new rules or server module is created, asks the agent to confirm a spec in .kiro/specs covers it, and to write or extend the spec (requirements, design with numbered properties, tasks) before going further.",
+      "matcher": "src[\\\\/](sim|server)[\\\\/][A-Za-z]+\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "A new module was created in src/sim or src/server. Name the spec in .kiro/specs that covers it. If none does, stop and write one first: requirements.md (user stories, EARS acceptance criteria with SHALL), design.md (data, rules, error cases, and numbered correctness properties that each say which requirement they validate) and tasks.md. Tag each property's test with `// Feature: <spec>, Property N. Validates: ...` so `npm run check:specs` can find it. Reply in one line if a spec already covers it."
+      }
+    }
+  ]
+}

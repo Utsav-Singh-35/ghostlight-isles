@@ -131,17 +131,18 @@ export class SeaEventsController {
       const fog = fogAt(view.banks, s.x, s.z);
       if (fog && fog.depth >= SEA.ambushDepth && view.armed.has(fog.bank.index)) void this.springAmbush(fog.bank.index);
     }
-    // The kraken, while it is up and this captain hasn't fought it.
+    // One event asks for the captain's attention at a time, the most urgent first: the ghost
+    // fleet (with its bargain), then the kraken, then a trick-or-treat caller. The others wait.
     const now = this.now();
+    const fleet = this.host.fleetComing();
     const kraken = krakenAt(now);
-    const fought = hasClaimed(profile, `kraken:${kraken.index}`);
-    if (kraken.active && !fought && free) {
+    const krakenUp = kraken.active && !hasClaimed(profile, `kraken:${kraken.index}`);
+    if (krakenUp && free && !fleet) {
       const left = Math.max(0, Math.ceil((kraken.endsAt - now) / 1000));
       this.krakenNotice.show(`The kraken has risen off Last Light! Cut its tentacles before they drag your towers down. It sinks again in ${left} s.`, { label: 'Fight the kraken', run: () => void this.fightKraken() });
     } else this.krakenNotice.show(null);
-    // A trick-or-treat caller, unless the ghost fleet is on its way.
     const visitor = visitorAt(profile, now);
-    if (visitor && free && !this.host.fleetComing()) {
+    if (visitor && free && !fleet && !krakenUp) {
       const bounty = Math.round(visitor.demand * VISITS.trickBounty);
       this.visitCard.show(`${visitor.name} drops anchor at Last Light`, [`"Trick or treat!" They want ${visitor.demand} gold.`, `A treat buys peace, and sometimes they leave a treasure map. Refuse, and their haunted crew plays a trick on Last Light: beat it for ${bounty} gold, lose and they take ${visitor.demand}.`], [
         { label: `Give a treat (${visitor.demand} gold)`, run: () => void this.treat() },
