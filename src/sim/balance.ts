@@ -510,3 +510,168 @@ export const LAYOUT = {
   homeSlots: [6, 9, 12],
   homeMineSlots: [3, 4, 5],
 } as const;
+
+// ---- Sea events, the kraken, visitors, captain's powers, costumes and bounties ----------
+
+/** Captain's powers: one is chosen at Last Light and used once per cooldown in battle with X. */
+export const ABILITIES = {
+  cooldownSeconds: 40,
+  /** Dead Man's Call: your fallen troops rise as ghosts at this share of their health, for this long. */
+  deadMansCall: { seconds: 12, hpShare: 0.6 },
+  /** Will-o'-Wisp: towers and ghost ships aim at a decoy this far out to sea from the ship, for this long. */
+  wisp: { seconds: 7, distance: 30 },
+  /** Black Spot: the locked (or nearest) enemy within range takes this much more damage, for this long. */
+  blackSpot: { seconds: 10, damage: 2, range: 110 },
+} as const;
+
+/** Blood Moon bargains: chosen when the fleet is sighted, for that Blood Moon only. */
+export const BARGAINS = {
+  /** Double loot from the fleet, but ghost shots hit twice as hard. */
+  plunder: { ghostDamage: 2, loot: 2 },
+  /** Your towers reload faster, for a share of your gold paid now. */
+  gunpowder: { towerReload: 0.65, goldShare: 0.1 },
+  /** The fleet passes Last Light by; your next capture or raid starts with this share of the hull. */
+  veil: { cursedBattles: 1, startHull: 0.7 },
+} as const;
+
+/** The kraken rises off Last Light on a shared clock, on some windows only. */
+export const KRAKEN = {
+  periodSeconds: 660,
+  durationSeconds: 150,
+  /** Shifted from the Blood Moon's clock so the two rarely meet. */
+  offsetSeconds: 300,
+  /** Share of windows in which it rises (the same for every player). */
+  chance: 0.7,
+  /** By kraken level − 1: tentacles in all, health each, squeeze damage per second, slap damage. */
+  tentacles: [4, 5, 6, 7, 8],
+  hp: [90, 120, 150, 185, 220],
+  squeezeDps: [5, 7, 9, 11, 13],
+  slapDamage: [10, 13, 16, 19, 22],
+  slapRange: 16,
+  slapSeconds: 3,
+  /** The first tentacle rises this long after the battle starts; the next one this often after. */
+  firstRiseSeconds: 3,
+  riseEverySeconds: 7,
+  hitRadius: 2.6,
+  timeLimitSeconds: 180,
+  reward: { gold: [250, 350, 450, 600, 800], ectoplasm: [30, 40, 50, 65, 80] },
+} as const;
+
+/** The open sea: drifting fog banks, flares, Mary Celeste drifters, fog ambushes and buried treasure. */
+export const SEA = {
+  /** Drifters and fog ambushes change every window, seconds. */
+  windowSeconds: 300,
+  fogBanks: 6,
+  fogRadius: [70, 120],
+  fogDistance: [300, 880],
+  /** Fog banks drift round Last Light at this many metres per second. */
+  fogDrift: [1.5, 3.5],
+  /** Share of fog banks that hide a ghost ambush in each window, and how deep in it springs. */
+  ambushChance: 0.5,
+  ambushDepth: 0.6,
+  /** A flare (F at sea) lights the sea this far for this long. */
+  flare: { cooldownSeconds: 20, seconds: 8, radius: 260 },
+  /** Drifters and treasure marks show through the fog this close without a flare, metres. */
+  sight: 120,
+  drifters: 3,
+  /** Drifters circle slowly on a loop this big, metres, at driftSpeed m/s, well clear of islands. */
+  driftSpeed: 1.2,
+  driftLoop: 40,
+  driftClearance: 90,
+  driftDistance: [260, 900],
+  boardReach: 24,
+  /** What a drifter holds: loot, a treasure map or a ghost crew. Shares add to 1. */
+  driftOdds: { loot: 0.5, map: 0.25, trap: 0.25 },
+  driftGold: [80, 220],
+  driftEctoplasm: [6, 18],
+  /** An ambush at sea: a reef this big, ghost ships by the sea's fort level − 1, and a time limit. */
+  reefRadius: 16,
+  ambushGhosts: [2, 2, 2, 3, 3],
+  ambushLevel: [1, 1, 2, 2, 3],
+  ambushSeconds: 120,
+  /** In an ambush the ship starts this far from the reef or island, metres. */
+  ambushSpawn: 80,
+  /** Gold for sinking every ghost of an ambush, on top of each wreck's loot. */
+  ambushBounty: 60,
+  /** Treasure maps: most held, chance of one from a capture, a raid with stars, and digging reach. */
+  maxMaps: 3,
+  mapFromCapture: 0.4,
+  mapFromRaid: 0.25,
+  digReach: 30,
+  /** Guardians and the chest, by the island's fort level − 1. */
+  guardians: [1, 1, 2, 2, 3],
+  guardianLevel: [1, 1, 2, 2, 3],
+  chestGold: [250, 350, 480, 650, 900],
+  chestEctoplasm: [15, 20, 30, 40, 55],
+} as const;
+
+/** Trick or Treat: rival captains call at Last Light with a demand. */
+export const VISITS = {
+  everyMinutes: 6,
+  /** Share of windows with a caller. */
+  chance: 0.6,
+  /** They ask this share of your gold, within these bounds. */
+  demandShare: 0.08,
+  minDemand: 60,
+  maxDemand: 400,
+  /** A treat earns infamy and sometimes a treasure map. */
+  treatInfamy: 3,
+  treatMapChance: 0.3,
+  /** Refusing brings a trick: a small ghost raid. Beating it pays this many times the demand. */
+  trickGhosts: 2,
+  trickBoarders: 1,
+  trickBounty: 1.5,
+  trickSeconds: 120,
+} as const;
+
+/** Bounties: three a day, from this pool, each paid once. */
+export const BOUNTIES = {
+  perDay: 3,
+  pool: [
+    { id: 'ghostShips', stat: 'ghostShipsSunk', goal: 5, text: 'Sink 5 ghost ships', gold: 200, ectoplasm: 20 },
+    { id: 'capture', stat: 'captures', goal: 1, text: 'Capture a fort', gold: 250, ectoplasm: 15 },
+    { id: 'raid', stat: 'raidsWon', goal: 1, text: 'Win a raid', gold: 200, ectoplasm: 10 },
+    { id: 'siege', stat: 'ghostRaidsRepelled', goal: 1, text: 'Hold Last Light against the ghost fleet', gold: 200, ectoplasm: 25 },
+    { id: 'drifters', stat: 'driftersBoarded', goal: 2, text: 'Board 2 drifting ships', gold: 150, ectoplasm: 15 },
+    { id: 'treasure', stat: 'treasuresDug', goal: 1, text: 'Dig up buried treasure', gold: 200, ectoplasm: 20 },
+    { id: 'ambush', stat: 'ambushesWon', goal: 1, text: 'Beat a ghost ambush in the fog', gold: 180, ectoplasm: 20 },
+    { id: 'kraken', stat: 'krakenSlain', goal: 1, text: 'Drive off the kraken', gold: 300, ectoplasm: 30 },
+    { id: 'visits', stat: 'visitsAnswered', goal: 2, text: 'Answer 2 trick-or-treaters', gold: 120, ectoplasm: 10 },
+  ],
+} as const;
+
+/**
+ * Ship costumes: looks only, never stats. Each option is free, or unlocked once a count in the
+ * captain's stats reaches `count`. Colours live in src/render/palette.ts.
+ */
+export const COSTUMES = {
+  sail: [
+    { id: 'canvas', name: 'Canvas' },
+    { id: 'black', name: 'Black sails' },
+    { id: 'patched', name: 'Patched sails', stat: 'captures', count: 1 },
+    { id: 'skull', name: 'Skull and bones', stat: 'raidsWon', count: 1 },
+    { id: 'batwing', name: 'Bat-wing sails', stat: 'ghostShipsSunk', count: 5 },
+    { id: 'ink', name: 'Kraken-ink sails', stat: 'krakenSlain', count: 1 },
+  ],
+  figurehead: [
+    { id: 'none', name: 'None' },
+    { id: 'skull', name: 'Skull' },
+    { id: 'raven', name: 'Raven', stat: 'captures', count: 3 },
+    { id: 'pumpkin', name: 'Jack-o-lantern', stat: 'visitsAnswered', count: 1 },
+    { id: 'maiden', name: 'Drowned maiden', stat: 'treasuresDug', count: 1 },
+    { id: 'kraken', name: 'Kraken', stat: 'krakenSlain', count: 1 },
+  ],
+  paint: [
+    { id: 'oak', name: 'Oak' },
+    { id: 'tar', name: 'Tar black' },
+    { id: 'bone', name: 'Bone white', stat: 'ghostRaidsRepelled', count: 1 },
+    { id: 'moss', name: 'Drowned moss', stat: 'driftersBoarded', count: 1 },
+    { id: 'gilded', name: 'Gilded', stat: 'bountiesClaimed', count: 3 },
+  ],
+  lantern: [
+    { id: 'amber', name: 'Amber' },
+    { id: 'candle', name: 'Candlelight' },
+    { id: 'pumpkin', name: 'Pumpkin orange', stat: 'treasuresDug', count: 1 },
+    { id: 'witch', name: 'Witch violet', stat: 'ghostShipsSunk', count: 10 },
+  ],
+} as const;

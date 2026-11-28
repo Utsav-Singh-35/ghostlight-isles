@@ -8,6 +8,10 @@ import './capture';
 import './ghosts';
 import './locker';
 import './raids';
+import './captain';
+import './sea';
+import './kraken';
+import { refreshBounties } from '../sim/bounties';
 import { authenticate } from './players';
 import { HttpError, findRoute, type ServerContext } from './router';
 
@@ -15,6 +19,9 @@ export type { ServerContext, Store } from './router';
 
 /** Largest request body accepted, bytes. */
 export const MAX_BODY_BYTES = 256 * 1024;
+
+/** Routes that change the stats bounties count, or read the bounty board. */
+const COUNTS_STATS = /^\/((captures|raids|ghosts|sea|kraken|visits)\/finish|sea\/board|visits\/(treat|refuse)|bounties(\/claim)?)$/;
 
 const HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 
@@ -45,7 +52,9 @@ export async function handle(request: Request, ctx: ServerContext): Promise<Resp
     const found = findRoute(request.method, path);
     if (!found) return json(404, { error: 'There is nothing here.' });
     const body = await readBody(request);
-    const profile = found.route.auth ? await authenticate(ctx, request.headers.get('authorization')) : (null as never);
+    const captain = found.route.auth ? await authenticate(ctx, request.headers.get('authorization')) : (null as never);
+    // A new day starts a new bounty board, counted from the stats as they stand before a request that changes them.
+    const profile = found.route.auth && COUNTS_STATS.test(path) ? refreshBounties(captain, ctx.now()) : captain;
     const data = await found.route.handler({ ctx, body, params: found.params, profile });
     return json(200, data);
   } catch (error) {

@@ -2,7 +2,18 @@ import * as THREE from 'three';
 import { FLEET } from '../sim/balance';
 import type { ShipClass } from '../sim/fleet';
 import { MeshBuilder, placed, vertexColorMaterial, type Vec3 } from './meshBuilder';
-import { PALETTE } from './palette';
+import { COSTUME_LOOK, PALETTE } from './palette';
+import type { Costume } from '../sim/profile';
+
+/** The look a hull is built in: paint colours and a figurehead. */
+interface HullLook {
+  readonly dark: string;
+  readonly trim: string;
+  readonly tar: string;
+  readonly figurehead: string;
+}
+
+const PLAIN_HULL: HullLook = { dark: PALETTE.hullDark, trim: PALETTE.hullTrim, tar: PALETTE.hullTar, figurehead: 'none' };
 
 /** A cross-section of the hull. The model faces +Z; port is +X, starboard is −X. */
 interface Station {
@@ -72,7 +83,39 @@ function addFigure(b: MeshBuilder, at: Vec3, coat: string, facing: number): void
   b.add(new THREE.ConeGeometry(0.24, 0.3, 6).translate(0, 1.58, 0), PALETTE.crewHat, placed([x, y, z]));
 }
 
-function hullGeometry(shipClass: ShipClass = 'brig'): THREE.BufferGeometry {
+/** A carved figure under the bowsprit, merged into the hull so it costs no draw call. */
+function addFigurehead(b: MeshBuilder, kind: string): void {
+  const at: Vec3 = [0, 1.3, 6.25];
+  const [x, y, z] = at;
+  const tilt = placed([x, y, z], [-0.5, 0, 0]);
+  if (kind === 'skull') {
+    b.add(new THREE.SphereGeometry(0.5, 7, 5).translate(0, 0.35, 0.15), '#E8E2D0', tilt);
+    b.add(new THREE.BoxGeometry(0.5, 0.22, 0.3).translate(0, -0.05, 0.3), '#D8D0BC', tilt);
+    for (const s of [-1, 1]) b.add(new THREE.SphereGeometry(0.12, 5, 4).translate(s * 0.18, 0.42, 0.58), '#141414', tilt);
+  } else if (kind === 'raven') {
+    b.add(new THREE.SphereGeometry(0.42, 6, 5).scale(0.8, 0.9, 1.3).translate(0, 0.2, 0.2), '#16161C', tilt);
+    b.add(new THREE.ConeGeometry(0.12, 0.55, 5).rotateX(Math.PI / 2).translate(0, 0.35, 0.85), '#3A3428', tilt);
+    for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(0.9, 0.06, 0.55).translate(s * 0.55, 0.25, 0.1).rotateZ(s * 0.35), '#1C1C24', tilt);
+  } else if (kind === 'pumpkin') {
+    b.add(new THREE.SphereGeometry(0.55, 8, 6).scale(1.15, 0.9, 1).translate(0, 0.3, 0.25), '#E8741E', tilt);
+    b.add(new THREE.BoxGeometry(0.42, 0.1, 0.05).translate(0, 0.15, 0.8), '#FFD060', tilt, 1.4);
+    for (const s of [-1, 1]) b.add(new THREE.ConeGeometry(0.1, 0.16, 3).rotateX(-Math.PI / 2).translate(s * 0.2, 0.45, 0.78), '#FFD060', tilt, 1.4);
+    b.add(new THREE.CylinderGeometry(0.05, 0.07, 0.22, 5).translate(0, 0.8, 0.25), '#3E5A28', tilt);
+  } else if (kind === 'maiden') {
+    b.add(new THREE.CylinderGeometry(0.2, 0.35, 1.3, 6).translate(0, 0.1, 0.2), '#7A8A90', tilt);
+    b.add(new THREE.SphereGeometry(0.22, 6, 5).translate(0, 0.95, 0.25), '#9AA8AC', tilt);
+    b.add(new THREE.ConeGeometry(0.3, 0.9, 6).translate(0, 0.65, 0.05), '#2A3A3C', tilt);
+  } else if (kind === 'kraken') {
+    b.add(new THREE.SphereGeometry(0.5, 7, 5).scale(1, 1.2, 1).translate(0, 0.5, 0.2), PALETTE.krakenFlesh, tilt);
+    for (let k = 0; k < 4; k++) {
+      const a = -0.9 + k * 0.6;
+      b.add(new THREE.CylinderGeometry(0.05, 0.13, 1.1, 5).translate(0, -0.5, 0).rotateZ(a * 0.5).translate(Math.sin(a) * 0.3, 0.2, 0.45), PALETTE.krakenBelly, tilt);
+    }
+    for (const s of [-1, 1]) b.add(new THREE.SphereGeometry(0.09, 5, 4).translate(s * 0.22, 0.6, 0.66), '#FFD060', tilt, 1.4);
+  }
+}
+
+function hullGeometry(shipClass: ShipClass = 'brig', look: HullLook = PLAIN_HULL): THREE.BufferGeometry {
   const b = new MeshBuilder();
   const loops = STATIONS.map(sectionLoop);
   const last = loops[0]!.length - 1;
@@ -82,22 +125,22 @@ function hullGeometry(shipClass: ShipClass = 'brig'): THREE.BufferGeometry {
     const c = loops[s + 1]!;
     for (let k = 0; k < last; k++) {
       const y = (a[k]![1] + a[k + 1]![1] + c[k]![1] + c[k + 1]![1]) / 4;
-      const color = k === 0 || k === last - 1 ? PALETTE.hullTrim : y < -0.2 ? PALETTE.hullTar : PALETTE.hullDark;
+      const color = k === 0 || k === last - 1 ? look.trim : y < -0.2 ? look.tar : look.dark;
       b.quad(a[k]!, a[k + 1]!, c[k + 1]!, c[k]!, color, k % 2 ? 0.92 : 1);
     }
     // Deck and bulwarks.
     b.quad(a[0]!, a[last]!, c[last]!, c[0]!, PALETTE.deck, s % 2 ? 0.9 : 1);
     for (const k of [0, last]) {
       const lift = (v: Vec3): Vec3 => [v[0] * 0.97, v[1] + 0.5, v[2]];
-      b.quad(a[k]!, c[k]!, lift(c[k]!), lift(a[k]!), PALETTE.hullDark, 0.85);
+      b.quad(a[k]!, c[k]!, lift(c[k]!), lift(a[k]!), look.dark, 0.85);
     }
   }
 
   // Transom: a fan across the stern.
   const stern = loops[0]!;
   const centre: Vec3 = [0, (STATIONS[0]!.deck + STATIONS[0]!.keel) / 2, STATIONS[0]!.z];
-  for (let k = 0; k < last; k++) b.tri(centre, stern[k]!, stern[k + 1]!, PALETTE.hullDark, 0.8);
-  b.tri(centre, stern[last]!, stern[0]!, PALETTE.hullDark, 0.8);
+  for (let k = 0; k < last; k++) b.tri(centre, stern[k]!, stern[k + 1]!, look.dark, 0.8);
+  b.tri(centre, stern[last]!, stern[0]!, look.dark, 0.8);
   for (const x of [-0.7, 0, 0.7]) {
     b.add(new THREE.BoxGeometry(0.4, 0.35, 0.05), PALETTE.lantern, placed([x, 1.2, STATIONS[0]!.z - 0.03]), 0.55);
   }
@@ -142,6 +185,8 @@ function hullGeometry(shipClass: ShipClass = 'brig'): THREE.BufferGeometry {
   b.add(new THREE.BoxGeometry(0.1, 1.1, 0.1).translate(0, 0.55, 0), PALETTE.mast, placed([0, STATIONS[0]!.deck, -5.45]));
   b.add(new THREE.BoxGeometry(0.42, 0.06, 0.42), PALETTE.flag, placed([0, STATIONS[0]!.deck + 1.6, -5.45]));
 
+  addFigurehead(b, look.figurehead);
+
   // The two crew: a helmsman at the wheel and a lookout at the bow.
   addFigure(b, [0, deckHeight(-3.7), -3.7], PALETTE.crewCoatBlue, 0);
   addFigure(b, [0.55, deckHeight(3.9), 3.9], PALETTE.crewCoatRed, 0.4);
@@ -149,8 +194,17 @@ function hullGeometry(shipClass: ShipClass = 'brig'): THREE.BufferGeometry {
   return b.build();
 }
 
+/** Which cells of a 4 by 4 sail wear the mark colour, by sail pattern. */
+function marked(pattern: string, i: number, j: number, main: boolean): boolean {
+  if (pattern === 'skull') return main && (i === 1 || i === 2) && (j === 1 || j === 2);
+  if (pattern === 'patched') return (i * 7 + j * 3) % 5 === 0;
+  if (pattern === 'batwing') return j === 3 && i % 2 === 0;
+  if (pattern === 'ink') return (i + j) % 3 === 0;
+  return false;
+}
+
 /** A square sail hanging down from its yard, bellied forward by the wind from astern. */
-function sailGeometry(width: number, height: number, belly: number): THREE.BufferGeometry {
+function sailGeometry(width: number, height: number, belly: number, cloth: string = PALETTE.sailCloth, mark: string = cloth, pattern = 'canvas', main = false): THREE.BufferGeometry {
   const cols = 4;
   const rows = 4;
   const point = (i: number, j: number): Vec3 => {
@@ -162,7 +216,9 @@ function sailGeometry(width: number, height: number, belly: number): THREE.Buffe
   const b = new MeshBuilder();
   for (let i = 0; i < cols; i++) {
     for (let j = 0; j < rows; j++) {
-      b.quad(point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1), PALETTE.sailCloth, 1 - j * 0.04);
+      // Bat-wing sails are cut in scallops along the foot.
+      if (pattern === 'batwing' && j === rows - 1 && i % 2 === 1) continue;
+      b.quad(point(i, j), point(i + 1, j), point(i + 1, j + 1), point(i, j + 1), marked(pattern, i, j, main) ? mark : cloth, 1 - j * 0.04);
     }
   }
   return b.build();
@@ -224,18 +280,25 @@ export interface ShipModel {
   /** Lantern positions in the model's own space. */
   readonly sternLantern: THREE.Vector3;
   readonly bowLantern: THREE.Vector3;
+  /** The lantern colour this ship burns (its costume's). */
+  readonly lanternColor: THREE.Color;
   /** 0 furled, 1 fully set. */
   setSail(deployment: number): void;
   animate(time: number): void;
   dispose(): void;
 }
 
-export function createShipModel(shipClass: ShipClass = 'brig', escort = false): ShipModel {
+/** A captain's ship in its class and costume. Escorts sail plain, flying your blue flag. */
+export function createShipModel(shipClass: ShipClass = 'brig', escort = false, costume?: Costume): ShipModel {
+  const sailLook = COSTUME_LOOK.sail[(costume?.sail ?? 'canvas') as keyof typeof COSTUME_LOOK.sail] ?? COSTUME_LOOK.sail.canvas;
+  const paint = COSTUME_LOOK.paint[(costume?.paint ?? 'oak') as keyof typeof COSTUME_LOOK.paint] ?? COSTUME_LOOK.paint.oak;
+  const lanternHex = COSTUME_LOOK.lantern[(costume?.lantern ?? 'amber') as keyof typeof COSTUME_LOOK.lantern] ?? PALETTE.lantern;
+  const look: HullLook = { ...paint, figurehead: costume?.figurehead ?? 'none' };
   const group = new THREE.Group();
   group.name = escort ? 'escort-ship' : 'player-ship';
   group.scale.setScalar(FLEET.classes[shipClass].scale);
   const hullMaterial = vertexColorMaterial();
-  const hull = new THREE.Mesh(hullGeometry(shipClass), hullMaterial);
+  const hull = new THREE.Mesh(hullGeometry(shipClass, look), hullMaterial);
   group.add(hull);
 
   const sailMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
@@ -246,8 +309,9 @@ export function createShipModel(shipClass: ShipClass = 'brig', escort = false): 
   ];
   if (shipClass !== 'sloop') sailSpecs.push([3.2, 6.35, 5.4, 3.5, 0.75], [3.2, 8.7, 3.8, 2.1, 0.45]);
   if (shipClass === 'galleon') sailSpecs.push([-2.4, 6.15, 4.2, 3.0, 0.6]);
-  const sails = sailSpecs.map(([z, y, width, height, belly]) => {
-    const sail = new THREE.Mesh(sailGeometry(width, height, belly), sailMaterial);
+  const pattern = costume?.sail ?? 'canvas';
+  const sails = sailSpecs.map(([z, y, width, height, belly], i) => {
+    const sail = new THREE.Mesh(sailGeometry(width, height, belly, sailLook.cloth, sailLook.mark, pattern, i === 0), sailMaterial);
     sail.position.set(0, y, z + 0.25);
     group.add(sail);
     return sail;
@@ -261,7 +325,8 @@ export function createShipModel(shipClass: ShipClass = 'brig', escort = false): 
   flag.position.set(0, deckHeight(-0.6) + 10.0, -0.6);
   group.add(flag);
 
-  const glassMaterial = new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.lantern).multiplyScalar(1.4) });
+  const lanternColor = new THREE.Color(lanternHex);
+  const glassMaterial = new THREE.MeshBasicMaterial({ color: lanternColor.clone().multiplyScalar(1.4) });
   const glassGeometry = new THREE.BoxGeometry(0.3, 0.42, 0.3);
   const sternLantern = new THREE.Vector3(0, STATIONS[0]!.deck + 1.35, -5.45);
   const bowLantern = new THREE.Vector3(0.95, deckHeight(3.9) + 0.95, 4.1);
@@ -275,6 +340,7 @@ export function createShipModel(shipClass: ShipClass = 'brig', escort = false): 
     group,
     sternLantern,
     bowLantern,
+    lanternColor,
     setSail(deployment) {
       const d = Math.min(1, Math.max(0, deployment));
       for (const sail of sails) sail.scale.set(1, 0.07 + 0.93 * d, 0.05 + 0.95 * d);

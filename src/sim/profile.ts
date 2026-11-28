@@ -5,6 +5,8 @@ import { capsFor, earn, tributeDue, type Resources } from './economy';
 import type { DefenseLevel, PlacedDefense } from './layout';
 import { clamp } from './math';
 import type { TroopCounts } from './troops';
+import { abilityOf, type AbilityId } from './abilities';
+import type { BargainId } from './bargains';
 
 export interface CrewSlot {
   readonly state: CrewState;
@@ -42,7 +44,8 @@ export interface Report {
   readonly from?: { readonly id: string; readonly name: string };
 }
 
-export type BattleKind = 'capture' | 'raid' | 'ghost';
+/** Captures, raids, ghost sieges, ambushes at sea (fog, drifter traps, treasure guardians), the kraken, and trick-or-treat tricks. */
+export type BattleKind = 'capture' | 'raid' | 'ghost' | 'ambush' | 'kraken' | 'trick';
 
 /** A battle or puzzle the server has handed out and is waiting to see finished. */
 export interface PendingBattle {
@@ -63,6 +66,36 @@ export interface Stats {
   readonly ghostRaidsRepelled: number;
   readonly ghostShipsSunk: number;
   readonly timesSunk: number;
+  /** Counts added with sea events; missing on older captains, which means 0. */
+  readonly driftersBoarded?: number;
+  readonly treasuresDug?: number;
+  readonly ambushesWon?: number;
+  readonly krakenSlain?: number;
+  readonly visitsAnswered?: number;
+  readonly bountiesClaimed?: number;
+}
+
+/** A torn treasure map: which island the chest is buried on, and where round its shore. */
+export interface TreasureMap {
+  readonly id: string;
+  readonly islandId: number;
+  /** Direction from the island's centre to the spot, radians (heading convention). */
+  readonly angle: number;
+}
+
+/** The ship's look: one choice per part. Ids are checked against `COSTUMES` in balance.ts. */
+export interface Costume {
+  readonly sail: string;
+  readonly figurehead: string;
+  readonly paint: string;
+  readonly lantern: string;
+}
+
+/** Today's bounties: the day, each stat's count when the day began, and the ones paid. */
+export interface BountyBoard {
+  readonly day: number;
+  readonly base: Readonly<Record<string, number>>;
+  readonly claimed: readonly string[];
 }
 
 /** A registered captain's login: kept on the server, never sent to the client. */
@@ -121,6 +154,38 @@ export interface Profile {
   readonly troops?: Crew;
   /** The captain's ships. Missing on captains saved before fleets, which means one brig. */
   readonly fleet?: Fleet;
+  /** The captain's power in battle. Missing means the Black Spot. */
+  readonly ability?: AbilityId;
+  /** The ship's look. Missing means the plain canvas, oak and amber. */
+  readonly costume?: Costume;
+  /** Treasure maps held, at most SEA.maxMaps. */
+  readonly maps?: readonly TreasureMap[];
+  /** Sea events already taken (drifters, fog ambushes, kraken windows, callers), newest last. */
+  readonly claimed?: readonly string[];
+  /** The bargain struck for one Blood Moon (`moonKey`). */
+  readonly bargain?: { readonly moon: string; readonly choice: BargainId };
+  /** Captures or raids left that start with a cursed hull (the veil bargain). */
+  readonly cursed?: number;
+  readonly bounties?: BountyBoard;
+}
+
+/** Most sea events remembered as taken; older ones have long since drifted away. */
+export const MAX_CLAIMED = 60;
+
+/** True once this sea event has been taken. */
+export function hasClaimed(profile: Pick<Profile, 'claimed'>, id: string): boolean {
+  return (profile.claimed ?? []).includes(id);
+}
+
+/** Marks a sea event as taken, keeping the newest MAX_CLAIMED. */
+export function claim(profile: Profile, id: string): Profile {
+  if (hasClaimed(profile, id)) return profile;
+  return { ...profile, claimed: [...(profile.claimed ?? []), id].slice(-MAX_CLAIMED) };
+}
+
+/** Adds to one of the counts that came with sea events. */
+export function bumpStat(profile: Profile, key: 'driftersBoarded' | 'treasuresDug' | 'ambushesWon' | 'krakenSlain' | 'visitsAnswered' | 'bountiesClaimed', by = 1): Profile {
+  return { ...profile, stats: { ...profile.stats, [key]: (profile.stats[key] ?? 0) + by } };
 }
 
 /** A profile without its secrets: safe to send to the client. */
@@ -194,6 +259,7 @@ export function loadoutOf(profile: Profile): Loadout {
     boats: clamp(profile.weapons.boats ?? 0, 0, TROOPS.maxBoats),
     gunner: profile.crew.gunner.state,
     navigator: profile.crew.navigator.state,
+    ability: abilityOf(profile),
   };
 }
 

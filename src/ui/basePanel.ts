@@ -1,3 +1,6 @@
+import { ABILITIES } from '../sim/balance';
+import { ABILITY_IDS, ABILITY_NAMES, ABILITY_TEXT, abilityOf, type AbilityId } from '../sim/abilities';
+import { COSTUME_SLOTS, COSTUME_SLOT_NAMES, costumeOf, costumeOptions, type CostumeSlot } from '../sim/costumes';
 import { BLOOD_MOON, COSTS, CREW, ECONOMY, FLEET, TROOPS, WEAPONS, type Cost } from '../sim/balance';
 import { fleetFor } from '../sim/bloodMoon';
 import { CREW_NAMES, CREW_ROLES, crewEffect, type CrewRole } from '../sim/crew';
@@ -24,6 +27,8 @@ export interface BasePanelHandlers {
   buyShip(shipClass: ShipClass): void;
   setFlagship(index: number): void;
   setEscort(index: number, sail: boolean): void;
+  setAbility(ability: AbilityId): void;
+  setCostume(slot: CostumeSlot, id: string): void;
   close(): void;
 }
 
@@ -90,7 +95,7 @@ function classDetail(shipClass: ShipClass): string {
 /** Last Light's defenses and the shipwright, side by side with the island in view. */
 export class BasePanel {
   private readonly root: HTMLElement;
-  private tab: 'defenses' | 'ship' | 'tavern' = 'defenses';
+  private tab: 'defenses' | 'ship' | 'tavern' | 'captain' = 'defenses';
   private profile: PublicProfile | null = null;
   private now = Date.now();
 
@@ -147,7 +152,7 @@ export class BasePanel {
 
     const tabs = el('div', 'bp-tabs');
     tabs.setAttribute('role', 'tablist');
-    for (const [id, label] of [['defenses', 'Defenses'], ['ship', 'Shipwright'], ['tavern', 'Tavern']] as const) {
+    for (const [id, label] of [['defenses', 'Defenses'], ['ship', 'Shipwright'], ['tavern', 'Tavern'], ['captain', 'Captain']] as const) {
       const t = el('button', `bp-tab${this.tab === id ? ' bp-tab-on' : ''}`, label);
       t.type = 'button';
       t.setAttribute('role', 'tab');
@@ -168,6 +173,8 @@ export class BasePanel {
       for (let slot = 0; slot < slots.mines; slot++) body.append(this.slotRow(profile, slot, true));
     } else if (this.tab === 'tavern') {
       this.tavern(profile, body);
+    } else if (this.tab === 'captain') {
+      this.captain(profile, body);
     } else {
       const trial = profile.trialBattles ?? 0;
     if (trial > 0) body.append(el('p', 'bp-note', `Your trial: every weapon sails with you at level 1 for ${trial} more ${trial === 1 ? 'battle' : 'battles'}. Refit a weapon here to keep it after that.`));
@@ -182,6 +189,42 @@ export class BasePanel {
     close.addEventListener('click', () => this.handlers.close());
     this.root.replaceChildren(head, tabs, body, close);
   }
+
+
+  /** The captain's power in battle, and the wardrobe: how the ship looks. */
+  private captain(profile: PublicProfile, body: HTMLElement): void {
+    const chosen = abilityOf(profile);
+    body.append(el('h3', 'bp-section', "Captain's power (X in battle)"));
+    body.append(el('p', 'bp-note', `One power, used with X, then ${ABILITIES.cooldownSeconds} s to recharge. Changing it is free.`));
+    for (const id of ABILITY_IDS) {
+      const row = el('div', `bp-slot${id === chosen ? ' bp-slot-on' : ''}`);
+      row.append(el('div', 'bp-slot-name', `${ABILITY_NAMES[id]}${id === chosen ? ' (chosen)' : ''}`), el('p', 'bp-role', ABILITY_TEXT[id]));
+      if (id !== chosen) row.append(this.button(`Take ${ABILITY_NAMES[id]}`, '', null, () => this.handlers.setAbility(id)));
+      body.append(row);
+    }
+    body.append(el('h3', 'bp-section', 'Wardrobe'));
+    body.append(el('p', 'bp-note', 'Dress your ship for the night. Looks only: no costume changes a battle. Play more to unlock more.'));
+    const worn = costumeOf(profile);
+    for (const slot of COSTUME_SLOTS) {
+      const row = el('div', 'bp-slot bp-wardrobe');
+      row.append(el('div', 'bp-slot-name', COSTUME_SLOT_NAMES[slot]));
+      const options = el('div', 'bp-swatches');
+      for (const o of costumeOptions(profile, slot)) {
+        const on = o.id === worn[slot];
+        const b = el('button', `bp-swatch${on ? ' bp-swatch-on' : ''}${o.unlocked ? '' : ' bp-swatch-locked'}`, o.unlocked ? o.name : `${o.name} (locked)`);
+        b.type = 'button';
+        b.title = o.unlocked ? `Wear ${o.name}` : o.hint;
+        b.disabled = !o.unlocked || on;
+        b.setAttribute('aria-pressed', String(on));
+        b.addEventListener('click', () => this.handlers.setCostume(slot, o.id));
+        options.append(b);
+        if (!o.unlocked) options.append(el('span', 'bp-swatch-hint', o.hint));
+      }
+      row.append(options);
+      body.append(row);
+    }
+  }
+
 
   /** The Tavern: who is aboard and ashore, and recruits for either. */
   private tavern(profile: PublicProfile, body: HTMLElement): void {

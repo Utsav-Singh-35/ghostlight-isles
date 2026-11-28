@@ -16,10 +16,13 @@ import { GLOW_HEIGHT, StructureSet, createKeepMesh, type StructureView } from '.
 import { TroopSet, gunboatGeometry, portcullisGeometry, rowboatGeometry, type Team, type TroopView } from './troopMeshes';
 
 import { sampleWaveHeight } from './waves';
+import { TentacleSet } from './tentacles';
 import { GHOST_TROOPS, TROOP_TYPES, type Troop, type TroopType } from '../sim/troops';
 
 /** Whose a troop is, as the player sees it: the dead are ghosts; in a siege the garrison is yours, in an assault the attackers are. */
 export function teamOf(t: Troop, siege: boolean): Team {
+  // The dead raised by Dead Man's Call fight on as ghosts.
+  if (t.risenUntil !== undefined && !t.dead) return 'ghost';
   if ((GHOST_TROOPS as readonly string[]).includes(t.type) || t.side === 'ghost') return 'ghost';
   if (siege) return t.side === 'island' ? 'mine' : 'foe';
   return t.side === 'player' ? 'mine' : 'foe';
@@ -136,6 +139,14 @@ export class BattleLayer {
     new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.lantern).multiplyScalar(1.6), transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }),
   );
 
+  /** The kraken's tentacles, the Will-o'-Wisp's false light and the Black Spot's mark. */
+  private readonly tentacles: TentacleSet | null;
+  private readonly wispGlow = new THREE.Mesh(new THREE.SphereGeometry(0.9, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(PALETTE.lantern).multiplyScalar(2.2), toneMapped: false }));
+  private readonly spot = new THREE.Mesh(
+    new THREE.RingGeometry(1.2, 2.6, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: '#0A0A0A', transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }),
+  );
+
   /** `fortLevel` (1 to 5) draws a haunted fort's walls; 0 draws none, as on living islands. */
   constructor(state: BattleState, quality: 'high' | 'low', fortLevel = 0) {
     this.group.name = 'battle';
@@ -218,6 +229,14 @@ export class BattleLayer {
     this.lockRing.visible = false;
     this.lockRing.renderOrder = 2;
     this.group.add(this.lockRing);
+    // An ambush at sea has no keep: a bare reef or a treasure beach.
+    this.keep.mesh.visible = state.structures.some((s) => s.type === 'keep');
+    this.tentacles = state.tentacles.length > 0 ? new TentacleSet(state.tentacles.length) : null;
+    if (this.tentacles) this.group.add(this.tentacles.mesh);
+    this.wispGlow.visible = false;
+    this.spot.visible = false;
+    this.spot.renderOrder = 2;
+    this.group.add(this.wispGlow, this.spot);
 
     state.ghosts.forEach((g, i) => {
       const model = createGhostShipModel(i);
@@ -485,6 +504,32 @@ export class BattleLayer {
       this.lockRing.rotation.y = time * 0.8;
     }
 
+    // The kraken's tentacles curl over what they squeeze.
+    if (this.tentacles) {
+      this.tentacles.update(current.tentacles, current.tick, time, (id) => {
+        const s = current.structures.find((st) => st.id === id);
+        if (!s) return null;
+        return s.type === 'keep' ? { x: 0, y: this.keepLantern.y - 4, z: 0 } : { x: s.x, y: this.groundOf(s.id) + 3, z: s.z };
+      });
+    }
+    // The Will-o'-Wisp burns warm out at sea; the Black Spot hangs over its mark.
+    this.wispGlow.visible = current.wisp !== null;
+    if (current.wisp) {
+      this.wispGlow.position.set(current.wisp.x, 3 + Math.sin(time * 3) * 0.6, current.wisp.z);
+      this.wispGlow.scale.setScalar(1 + 0.25 * Math.sin(time * 11));
+      if (Math.floor(time * 8) !== Math.floor((time - dt) * 8)) this.bursts.spawn('sparks', current.wisp.x, 3, current.wisp.z, 0.5, 0.5);
+    }
+    this.spot.visible = false;
+    if (current.marked) {
+      const at = this.markAnchor(current, current.marked, this.anchor);
+      if (at) {
+        this.spot.visible = true;
+        this.spot.position.copy(at);
+        this.spot.rotation.y = -time * 1.5;
+        this.spot.scale.setScalar(1 + 0.1 * Math.sin(time * 5));
+      }
+    }
+
     // The fort's braziers flicker and throw off green sparks.
     if (this.flamePoints.length > 0) {
       this.flameMaterial.color.copy(this.flameColor).multiplyScalar(1.35 + 0.25 * Math.sin(time * 9) + 0.12 * Math.sin(time * 23));
@@ -613,6 +658,22 @@ export class BattleLayer {
         b.spawn('smoke', e.x, 1.2, e.z, 0.5, 0.5);
         b.spawn('sparks', e.toX, this.heightAt(e.toX, e.toZ) + 1, e.toZ, 0.6, 0.4);
         break;
+      case 'tentacle':
+        b.spawn('splash', e.x, 0.3, e.z, 2.6, 1.8);
+        break;
+      case 'slap':
+        b.spawn('splash', e.toX, 0.4, e.toZ, 2.2, 1.4);
+        b.spawn('blast', e.toX, 2, e.toZ, 1.2, 0.8);
+        break;
+      case 'cut':
+        b.spawn('blast', e.x, 6, e.z, 2, 1.4);
+        b.spawn('splash', e.x, 0.3, e.z, 3, 2);
+        break;
+      case 'ability':
+        if (e.ability === 'deadMansCall') b.spawn('spirit', e.x, 3, e.z, 2.2, 1.6);
+        else if (e.ability === 'wisp') b.spawn('sparks', e.x, 3, e.z, 2, 1.4);
+        else b.spawn('smoke', e.x, 4, e.z, 1.4, 1.2);
+        break;
     }
   }
 
@@ -639,6 +700,23 @@ export class BattleLayer {
       }
     });
     return best;
+  }
+
+  /** Where the Black Spot hangs over its mark: a structure, a ghost ship or a tentacle. */
+  private markAnchor(state: BattleState, id: number, out: THREE.Vector3): THREE.Vector3 | null {
+    const s = state.structures.find((st) => st.id === id && !st.destroyed);
+    if (s) return this.structureAnchor(state, id, out).setY(this.structureAnchor(state, id, out).y + 1.5);
+    const g = state.ghosts.findIndex((gh) => gh.id === id && !gh.sunk);
+    if (g >= 0) return this.ghostAnchor(g, out).setY(out.y + 2);
+    const k = state.tentacles.findIndex((tn) => tn.id === id && !tn.cut);
+    if (k >= 0) return this.tentacleAnchor(state, k, out);
+    return null;
+  }
+
+  /** Where a tentacle's health bar floats. */
+  tentacleAnchor(state: BattleState, index: number, out: THREE.Vector3): THREE.Vector3 {
+    const t = state.tentacles[index];
+    return t && this.tentacles ? this.tentacles.tipOf(t, state.tick, out).setY(out.y + 4) : out.set(0, -1000, 0);
   }
 
   /** Where a ghost's health bar floats. */
@@ -670,5 +748,10 @@ export class BattleLayer {
     this.barrels.geometry.dispose();
     for (const m of this.shotMaterials) m.dispose();
     this.bursts.dispose();
+    this.tentacles?.dispose();
+    this.wispGlow.geometry.dispose();
+    (this.wispGlow.material as THREE.Material).dispose();
+    this.spot.geometry.dispose();
+    (this.spot.material as THREE.Material).dispose();
   }
 }

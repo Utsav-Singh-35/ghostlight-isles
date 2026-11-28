@@ -165,7 +165,41 @@ A captain owns up to **4 ships**, sails one as the **flagship** and up to **2 as
 - **Pay the Ferryman:** **30 ectoplasm** and you go at once.
 - The server issues each escape puzzle as a single-use ticket and checks the answer itself.
 
+## Blood Moon bargains (code)
+When the ghost fleet is sighted, the captain may strike **one bargain** for that Blood Moon:
+- **The Drowned King's Plunder:** ghost shots hit **2x** as hard this siege, and the wrecks pay **2x** cursed gold and ectoplasm.
+- **Dry Powder:** pay **10%** of your gold now (cursed gold first); your towers reload in **65%** of their time this siege.
+- **The Veil:** the fleet passes Last Light by this Blood Moon; your next capture or raid starts with **70%** of the hull.
+
+## Captain's powers (code)
+Pick one at Last Light (base panel, Captain tab), free to change; press **X** in battle. Every power recharges in **40 s** and is spent only when it does something.
+- **Dead Man's Call:** your fallen troops (never Deckhands) rise as ghosts at **60%** health for **12 s**, once each. They still count as lost.
+- **Will-o'-Wisp:** a false light **30 m** out to sea; for **7 s** towers and ghost ships aim at it instead of your ship.
+- **Black Spot:** the locked target (or the nearest enemy within **110 m**) takes **2x** damage for **10 s**. Captains from before powers have this one.
+
+## The open sea (code)
+- **Fog banks:** **6** banks, **70 to 120 m** across, drift round Last Light at **1.5 to 3.5 m/s**, 300 to 880 m out. Inside one the fog thickens. In each **5-minute round** half of them hide a **ghost ambush** that rises when you sail **60%** of the way to the heart. Faint green ghost-lights give an armed bank away within 120 m of its edge.
+- **Flare (F at sea):** lights **260 m** of sea for **8 s**, every **20 s**: armed banks glow bright, and drifters and treasure marks show.
+- **Ambushes** are fought round a bare reef (16 m): **2 to 3** ghost ships at level **1 to 3** by how far out the sea is. No keep, no towers, no landing; the ghosts hunt you anywhere. Each wreck pays the usual loot; sinking them all adds **60 gold**. Retreat sails clear. Time limit 2:00.
+- **Mary Celeste drifters:** **3** a round, circling slowly on 40 m loops at least 90 m off any island; seen within 120 m or under a flare. Board within **24 m** (press 1), once each: **50%** loot (80 to 220 gold, 6 to 18 ectoplasm), **25%** a treasure map, **25%** a ghost crew (an ambush). Each shows its captain's last log entry.
+- **Treasure maps:** hold up to **3**. From drifters, captured forts (**40%**), raids with stars (**25%**) and treats (**30%**). A map reads as a riddle: a compass bearing and rough distance from Last Light, the island's name with letters torn out, and which shore. Within **30 m** of the spot press **2** to dig: **1 to 3** guardian ghosts (level 1 to 3 by fort level) rise. Win for the chest: **250 / 350 / 480 / 650 / 900** gold and **15 / 20 / 30 / 40 / 55** ectoplasm by fort level. Lose and the map stays.
+
+## The kraken (code)
+- A shared clock: an **11-minute** period, shifted **5 minutes** from the Blood Moon's, with a kraken in **70%** of windows, up for **2:30**. One fight per captain per window; the title screen has a practice fight.
+- Level = home level + 1 per 2 krakens slain (at most 5). Tentacles: **4 / 5 / 6 / 7 / 8**, health **90 / 120 / 150 / 185 / 220**. The first rises after 3 s, then one every **7 s**, just off the shore beside a tower.
+- A risen tentacle squeezes the nearest standing structure (**5 to 13** damage a second; the keep only once nothing else stands) and slaps the nearest of your ships within **16 m** every 3 s (**10 to 22**). Your guns and towers hurt it as living flesh; the mortar and rockets aim at tentacles by themselves.
+- Win by cutting every tentacle: **250 / 350 / 450 / 600 / 800** gold and **30 to 80** ectoplasm, 25 infamy, and the kraken costumes. Lose when the lighthouse falls. Time limit 3:00.
+
+## Trick or Treat (code)
+- In **60%** of 6-minute rounds a rival captain anchors off Last Light demanding **8%** of your gold (60 to 400, in tens).
+- **Treat:** pay it, gain **3** infamy, and **30%** of the time they leave a treasure map.
+- **Refuse:** their haunted crew raids Last Light: **2** ghost ships at your home level with 1 boarder each, 2:00. Sink both for **1.5x** the demand; lose the lighthouse and they take the demand.
+
+## Ship costumes (code)
+Looks only. Sails: canvas, black (free), patched (1 capture), skull and bones (1 raid won), bat-wing (5 ghost ships), kraken ink (1 kraken). Figureheads: none, skull (free), raven (3 captures), jack-o'-lantern (1 caller answered), drowned maiden (1 treasure), kraken (1 kraken). Hull paint: oak, tar black (free), bone white (1 siege held), drowned moss (1 drifter), gilded (3 bounties). Lanterns: amber, candlelight (free), pumpkin orange (1 treasure), witch violet (10 ghost ships). Lanterns stay warm or violet, never ghost green or enemy red.
+
+## Bounties (code)
+Three a day (UTC) from: sink 5 ghost ships, capture a fort, win a raid, hold a siege, board 2 drifters, dig up a treasure, beat a fog ambush, drive off the kraken, answer 2 callers. Each pays **120 to 300** gold and **10 to 30** ectoplasm, once. Only what happens after the day begins counts.
+
 ## If we are ahead of schedule
 - **Possession:** a ghost crew member takes over one enemy tower per battle for 5 seconds.
-- **Trick or Treat:** the defender can set out a treat chest; an attacker who takes it leaves in peace and both gain reputation.
-- **Mary Celeste drifters:** empty ships drift across the map; board one and follow the captain's log to buried treasure. The real Mary Celeste was found adrift and empty on 4 December 1872.

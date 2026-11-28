@@ -7,6 +7,9 @@ import type { DefenseLevel, PlacedDefense } from '../sim/layout';
 import { addReport, loadoutOf, publicProfile, type PendingBattle, type Profile } from '../sim/profile';
 import { hashSeed } from '../sim/rng';
 import { afterBattle } from './aftermath';
+import { curseModifiers, liftCurse } from '../sim/bargains';
+import { SEA } from '../sim/balance';
+import { grantMap } from './sea';
 import { requireAfloat } from './capture';
 import { baseRating, toughnessStars } from '../sim/toughness';
 import { findByUsername, loadProfile, readIndex, saveProfile } from './players';
@@ -104,8 +107,10 @@ route('POST', '/raids/start', true, async ({ ctx, body, profile }) => {
     setup = raidSetup(defender.homeLevel, defender.defenses, hashSeed(defender.id), loadoutOf(profile), seed, crewOf(profile).ship, crewOf(defender).island);
     targetName = defender.name;
   }
+  const curse = curseModifiers(profile);
+  if (curse) setup = { ...setup, modifiers: curse };
   const battle: PendingBattle = { id, kind: 'raid', setup, puzzleSeed: 0, target: targetId, startedAt: now };
-  const next = { ...profile, battle };
+  const next = liftCurse({ ...profile, battle });
   await saveProfile(ctx, next);
   return { profile: publicProfile(next), ticket: { id, setup, targetName } };
 });
@@ -160,6 +165,13 @@ route('POST', '/raids/finish', true, async ({ ctx, body, profile }) => {
     infamy: next.infamy + REWARDS.infamyPerStar * result.stars,
     stats: { ...next.stats, raidsWon: next.stats.raidsWon + (result.stars > 0 ? 1 : 0) },
   };
+  // A good raid sometimes turns up a torn treasure map in the defender's chest.
+  let map: string[] | null = null;
+  if (result.stars > 0 && ctx.random() / 4294967296 < SEA.mapFromRaid) {
+    const granted = grantMap(ctx, next);
+    next = granted.profile;
+    map = granted.clue;
+  }
   next = addReport(next, {
     at: now,
     title: `Raid on ${targetName}`,
@@ -167,7 +179,7 @@ route('POST', '/raids/finish', true, async ({ ctx, body, profile }) => {
     tone: result.stars > 0 ? 'good' : 'neutral',
   });
   await saveProfile(ctx, next);
-  return { profile: publicProfile(next), outcome: { result, loot, targetName } };
+  return { profile: publicProfile(next), outcome: { result, loot, targetName, map } };
 });
 
 route('GET', '/leaderboard', true, async ({ ctx, profile }) => {

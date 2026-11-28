@@ -1,6 +1,6 @@
 import { Sound } from '../audio/sound';
 import type { Effect } from '../audio/synth';
-import { FLEET, SHIP, TICK_SECONDS, TROOPS, WORLD } from '../sim/balance';
+import { FLEET, KRAKEN, SEA, SHIP, TICK_SECONDS, TROOPS, WORLD } from '../sim/balance';
 import { angleDelta } from '../sim/math';
 import { OrdersView } from '../ui/ordersView';
 import { ORDERS, currentOrder, observe, readDone, writeDone, type OrderId } from './orders';
@@ -44,6 +44,10 @@ import { BattleRunner } from './battleRunner';
 import { Keyboard } from './input';
 import { interpolateShip } from './interpolate';
 import { createFixedLoop, type FixedLoop } from './loop';
+import { SeaEventsController } from './events';
+import { costumeOf, COSTUME_SLOT_NAMES } from '../sim/costumes';
+import { ABILITY_NAMES } from '../sim/abilities';
+import { ambushSetup } from '../sim/sea';
 
 export type Mode = 'intro' | 'sail' | 'battle';
 
@@ -126,6 +130,8 @@ export class App {
   private sawLanding = false;
   private readonly fleetNotice: Notice;
   private readonly locker: LockerView;
+  /** The open sea's events: flares, fog ambushes, drifters, maps, the kraken, callers and bargains. */
+  private readonly events: SeaEventsController;
   /** How red the night is right now, easing toward the moon's state. */
   private bloodAmount = 0;
   /** When the ghost fleet reaches Last Light (local milliseconds), or null. */
@@ -226,7 +232,35 @@ export class App {
       setFlagship: (index) => command('/fleet/flagship', { index }, 'You take command of a new flagship'),
       setEscort: (index, sail) => command('/fleet/escort', { index, sail }, sail ? 'The ship will sail with you' : 'The ship stays in port'),
       dismissTroop: (type, from) => command('/troops/dismiss', { type, from }, `A ${TROOP_NAMES[type]} leaves your crew`),
+      setAbility: (ability) => command('/captain/ability', { ability }, `${ABILITY_NAMES[ability]} is your power. Press X in battle.`, 'lit'),
+      setCostume: (slot, id) => command('/captain/costume', { slot, id }, `${COSTUME_SLOT_NAMES[slot]} changed`),
       close: () => this.toggleBase(false),
+    });
+    this.events = new SeaEventsController(
+      {
+        world: this.world,
+        session: () => this.session,
+        standardSea: options.seedText === WORLD.defaultSeed,
+        calm: options.calm,
+        free: () => this.mode === 'sail' && !this.busy && !this.puzzle.visible && !this.results.visible && !this.locker.visible && !this.basePanel.visible,
+        ship: () => this.current.ship,
+        groundAt: (id, x, z) => this.renderer.groundAt(id, x, z),
+        guarded: (action) => this.guarded(action),
+        startBattle: (ticket) => this.startBattle(ticket),
+        toast: (text, tone, seconds) => this.toasts.show(text, tone, seconds),
+        play: (effect) => this.sound.play(effect),
+        showResult: (info) => this.results.show({ ...info, actions: info.actions.length ? info.actions : [{ label: 'Back to the sea', primary: true, run: () => this.results.hide() }] }),
+        fleetComing: () => this.fleetEta !== null,
+        stopFleet: () => {
+          this.fleetEta = null;
+          this.fleetNotice.show(null);
+        },
+        battleLines: (result) => battleLines(result, this.runner?.current.setup.mode ?? 'assault'),
+      },
+      this.overlay,
+    );
+    this.keyboard.on('KeyF', () => {
+      if (this.mode === 'sail') this.events.fireFlare(this.time);
     });
     this.fleetNotice = createNotice(this.overlay, 'notice-fleet');
     this.locker = new LockerView(this.overlay, this.renderer.renderer.domElement, {
@@ -313,6 +347,7 @@ export class App {
       ? null
       : createIntro(this.overlay, () => this.setSail(), [
           { label: 'Try a fort battle', run: () => this.startScenario('practice-fort') },
+          { label: 'Fight the kraken', run: () => this.startScenario('practice-kraken') },
           {
             label: 'Summon the Blood Moon',
             run: () => {
@@ -365,7 +400,7 @@ export class App {
     this.labels.setCaptured(captured);
     this.renderer.setHomeDefenses(this.homeViews(profile));
     this.renderer.setHomeGarrison(crewOf(profile).island);
-    this.renderer.setShipClass(flagshipClass(profile));
+    this.renderer.setShip(flagshipClass(profile), costumeOf(profile));
     this.basePanel.update(profile, this.session?.now() ?? Date.now());
     this.checkLocker();
   }
@@ -625,15 +660,50 @@ export class App {
   }
 
   /** The Captain's Log: reports and the leaderboard. */
-  private async openLog(tab: 'reports' | 'leaderboard'): Promise<void> {
+  private async openLog(tab: 'reports' | 'bounties' | 'maps' | 'leaderboard'): Promise<void> {
     const session = this.session;
     if (!session || this.mode !== 'sail' || this.locker.visible) return;
     this.toggleBase(false);
     const tabs = [
       { id: 'reports', label: 'Reports' },
+      { id: 'bounties', label: 'Bounties' },
+      { id: 'maps', label: 'Maps' },
       { id: 'leaderboard', label: 'Leaderboard' },
     ];
-    const switchTab = (id: string) => void this.openLog(id === 'leaderboard' ? 'leaderboard' : 'reports');
+    const switchTab = (id: string) => void this.openLog(id === 'leaderboard' || id === 'bounties' || id === 'maps' ? id : 'reports');
+    if (tab === 'maps') {
+      const maps = this.events.maps();
+      const rows: HTMLElement[] = maps.length
+        ? maps.map((m, i) => {
+            const row = el('div', 'sp-row sp-row-good');
+            row.append(el('div', 'sp-row-title', `Treasure map ${i + 1}`), ...m.lines.map((line) => el('p', 'sp-row-detail', line)));
+            return row;
+          })
+        : [el('p', 'sp-note', 'No maps yet. Board drifting ships, capture forts, win raids or give a trick-or-treater a treat, and a torn map may turn up.')];
+      rows.push(el('p', 'sp-note', `You can hold ${SEA.maxMaps} maps. Sail to the shore the riddle names: a glowing X shows within ${SEA.sight} m, or under a flare (F). Press 2 there to dig.`));
+      this.side.show('Captain’s Log', rows, tabs, 'maps', switchTab);
+      return;
+    }
+    if (tab === 'bounties') {
+      await this.guarded(async () => {
+        const { bounties } = await session.request<{ bounties: Array<{ id: string; text: string; goal: number; progress: number; done: boolean; claimed: boolean; gold: number; ectoplasm: number }> }>('GET', '/bounties');
+        const rows: HTMLElement[] = bounties.map((b) => {
+          const row = el('div', `sp-row${b.claimed ? ' sp-row-neutral' : b.done ? ' sp-row-good' : ''}`);
+          row.append(el('div', 'sp-row-title', b.text), el('p', 'sp-row-detail', `${b.progress} of ${b.goal}. Pays ${b.gold} gold and ${b.ectoplasm} ectoplasm.`));
+          if (b.claimed) row.append(el('p', 'sp-row-detail', 'Paid.'));
+          else if (b.done) {
+            const claim = el('button', 'bp-action', `Claim ${b.gold} gold`);
+            claim.type = 'button';
+            claim.addEventListener('click', () => void this.claimBounty(b.id));
+            row.append(claim);
+          }
+          return row;
+        });
+        rows.push(el('p', 'sp-note', 'Three new bounties every day (UTC). Only what you do after the day begins counts.'));
+        this.side.show('Captain’s Log', rows, tabs, 'bounties', switchTab);
+      });
+      return;
+    }
     if (tab === 'reports') {
       const now = session.now();
       const reports = session.profile.reports;
@@ -663,6 +733,17 @@ export class App {
       rows.push(el('p', 'sp-note', `You are number ${board.you.rank} of ${board.you.of} with ${board.you.infamy} infamy. Infamy comes from captures (+${REWARDS.infamyPerCapture}), raid stars (+${REWARDS.infamyPerStar} each) and sinking ghost ships.`));
       this.side.show('Captain’s Log', rows, tabs, 'leaderboard', switchTab);
     });
+  }
+
+  private async claimBounty(id: string): Promise<void> {
+    const session = this.session;
+    if (!session) return;
+    await this.guarded(async () => {
+      const { paid } = await session.request<{ paid: { gold: number; ectoplasm: number } }>('POST', '/bounties/claim', { id });
+      this.sound.play('coin');
+      this.toasts.show(`Bounty paid: +${paid.gold} gold, +${paid.ectoplasm} ectoplasm`, 'good', 4);
+    });
+    void this.openLog('bounties');
   }
 
   /** Opens or closes the base panel. The camera flies to Last Light while it is open. */
@@ -739,8 +820,13 @@ export class App {
       this.prompt.hide();
       return;
     }
-    // A fort report the player opened by clicking a label comes first.
+    // A fort report the player opened by clicking a label comes first, then a drifter or a dig spot.
     if (this.showFortReport()) return;
+    const event = this.events.prompt();
+    if (event) {
+      this.prompt.show(event.title, event.lines, event.actions);
+      return;
+    }
     const island = this.nearbyIsland();
     const session = this.session;
     if (!island) {
@@ -961,6 +1047,7 @@ export class App {
       const home = this.world.islands[0]!;
       const base = this.basePanel.visible;
       const lineup = this.renderer.lineupSpot;
+      const sea = this.events.view(this.time);
       this.renderer.render({
         ship,
         time: this.time,
@@ -968,8 +1055,12 @@ export class App {
         mode: this.mode === 'intro' ? 'intro' : base || lineup ? 'base' : 'chase',
         ...(lineup ? { cameraTarget: { x: lineup.x, z: lineup.z, heading: 0, speed: 0 } } : base ? { cameraTarget: { x: home.x + 20, z: home.z, heading: 0, speed: 0 } } : {}),
         bloodMoon: this.bloodAmount,
+        sea: sea.sea,
+        fogBoost: sea.fogBoost,
       });
       this.watchMoon(frameSeconds);
+      if (this.mode === 'sail') this.events.frame(sea.sea);
+      else this.events.hide();
       this.sound.frame({ dt: frameSeconds, speed: ship.speed / SHIP.maxSpeed, blood: this.bloodAmount, underwater: this.locker.visible });
       this.hud.update(ship, this.keyboard.sailLevel);
       this.labels.update(ship, this.renderer, this.renderer.labelAnchors, this.selected);
@@ -1010,7 +1101,8 @@ export class App {
     this.mode = 'battle';
     this.keyboard.setEnabled(true);
     this.keyboard.sailLevel = 1;
-    this.keyboard.salt = ticket.setup.mode === 'siege' && ticket.setup.loadout.salt > 0;
+    // Salt Shot for ghost sieges; cannonballs for the kraken's living flesh.
+    this.keyboard.salt = ticket.setup.mode === 'siege' && ticket.setup.loadout.salt > 0 && !ticket.setup.kraken;
     this.keyboard.lock = 0;
     this.watchFight = false;
     this.sawLanding = false;
@@ -1019,8 +1111,10 @@ export class App {
     this.captainBar.setVisible(false);
     this.prompt.hide();
     this.aground.show(null);
+    this.events.hide();
     this.renderer.enterBattle(this.runner.current, ticket.fortLevel ?? 0);
-    this.battleHud.show({ title: ticket.title, objective: ticket.objective }, ticket.setup.mode === 'assault');
+    // Retreat is open in assaults and ambushes; Last Light is never abandoned.
+    this.battleHud.show({ title: ticket.title, objective: ticket.objective }, ticket.setup.mode !== 'siege');
   }
 
   private finishBattle(): void {
@@ -1080,6 +1174,35 @@ export class App {
     } else if (name === 'lineup') {
       // Every character in a row on Last Light's beach, for looking at the art.
       this.renderer.showLineup();
+    } else if (name === 'practice-kraken') {
+      const home = this.world.islands[0]!;
+      this.startBattle({
+        title: 'Practice: the kraken rises off Last Light',
+        objective: 'Cut every tentacle before they drag the lighthouse down. X uses your power.',
+        setup: {
+          seed: hashSeed(`kraken-${Math.floor(this.time * 1000)}`),
+          mode: 'siege',
+          island: { radius: WORLD.homeIslandRadius, living: true, level: 1, seed: home.seed, slotCount: 6, mineSlotCount: 3 },
+          defenses: [
+            { type: 'cannonTower', level: 1, slot: 0 },
+            { type: 'spiritLantern', level: 1, slot: 2 },
+            { type: 'cannonTower', level: 1, slot: 4 },
+          ],
+          loadout: { ...PRACTICE_LOADOUT, ability: 'blackSpot' },
+          fleet: { count: 0, level: 1 },
+          timeLimitSeconds: KRAKEN.timeLimitSeconds,
+          garrison: { buccaneer: 2, deckhand: 1 },
+          kraken: { level: 1 },
+        },
+        finish: (result) => this.practiceResult(result, name),
+      });
+    } else if (name === 'practice-ambush') {
+      this.startBattle({
+        title: 'Practice: ambush in the fog',
+        objective: 'Sink every ghost ship. X lights a Will-o-Wisp to draw their fire.',
+        setup: ambushSetup(hashSeed(`ambush-${Math.floor(this.time * 1000)}`), { ...PRACTICE_LOADOUT, ability: 'wisp' }, { count: 2, level: 1 }),
+        finish: (result) => this.practiceResult(result, name),
+      });
     } else if (name === 'practice-siege') {
       this.startBattle({
         title: 'Practice: the ghost fleet comes for Last Light',
@@ -1107,9 +1230,15 @@ export class App {
 
   private practiceResult(result: BattleResult, scenario: string): ResultInfo {
     const siege = scenario === 'practice-siege';
-    const lines = battleLines(result, siege ? 'siege' : 'assault');
     const again = { label: 'Try again', run: () => { this.leaveBattle(); this.startScenario(scenario); } };
     const back = { label: 'Back to the sea', primary: true, run: () => this.leaveBattle() };
+    if (scenario === 'practice-kraken' || scenario === 'practice-ambush') {
+      const kraken = scenario === 'practice-kraken';
+      const won = result.reason === 'repelled';
+      const title = kraken ? (won ? 'The kraken sinks back to the deep' : 'The kraken dragged Last Light down') : won ? 'The ghosts are sunk' : result.shipSunk ? 'Your ship went down' : 'You got away';
+      return { title, tone: won ? 'win' : 'loss', lines: battleLines(result, kraken ? 'siege' : 'ambush'), actions: [back, again] };
+    }
+    const lines = battleLines(result, siege ? 'siege' : 'assault');
     if (siege) {
       const held = !result.keepDestroyed;
       return { title: held ? 'Last Light holds' : 'Last Light has fallen', tone: held ? 'win' : 'loss', lines, actions: [back, again] };
@@ -1150,6 +1279,12 @@ export class App {
         };
       },
       resultShowing: () => this.results.visible,
+      sea: () => this.events.debug(),
+      powers: () => {
+        const s = this.runner?.current;
+        return s ? { ability: s.setup.loadout.ability ?? null, cooldown: s.abilityCooldown, wisp: s.wisp !== null, marked: s.marked, tentacles: s.tentacles.length, tentaclesUp: s.tentacles.filter((t) => s.tick >= t.riseTick && !t.cut).length, cut: s.tentacles.filter((t) => t.cut).length } : null;
+      },
+      costume: () => (this.session ? costumeOf(this.session.profile) : null),
       puzzle: () => this.puzzle.debugState(),
       moon: () => ({ red: this.bloodAmount, fleetComing: this.fleetEta !== null }),
       sound: () => this.sound.debug(),
@@ -1216,8 +1351,13 @@ export interface CaptureOutcome {
 /** Plain-words summary lines for a finished battle. */
 export function battleLines(result: BattleResult, mode: BattleMode): string[] {
   const lines: string[] = [];
-  if (mode === 'siege') {
+  if (mode === 'ambush') {
     lines.push(`Ghost ships sunk: ${result.ghostsSunk} of ${result.ghostsTotal}`);
+    if (result.reason === 'retreat') lines.push('You sailed clear.');
+    if (result.reason === 'dawn') lines.push('Dawn came and the ghosts sank back into the fog.');
+  } else if (mode === 'siege') {
+    if (result.tentaclesTotal) lines.push(`Kraken tentacles cut: ${result.tentaclesCut ?? 0} of ${result.tentaclesTotal}`);
+    if (result.ghostsTotal > 0 || !result.tentaclesTotal) lines.push(`Ghost ships sunk: ${result.ghostsSunk} of ${result.ghostsTotal}`);
     lines.push(`Your island damaged: ${Math.round(result.destruction * 100)}%`);
     if (result.reason === 'dawn') lines.push('Dawn came and the fleet withdrew.');
   } else {

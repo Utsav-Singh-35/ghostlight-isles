@@ -1,6 +1,8 @@
 import * as THREE from 'three';
-import { TICK_SECONDS, TROOPS, WEAPONS } from '../sim/balance';
-import { canLand, isRevealed, reloadTicks, revealRadius, secondsToTicks, timeLeft, type BattleState } from '../sim/battle';
+import { ABILITIES, TICK_SECONDS, TROOPS, WEAPONS } from '../sim/balance';
+import { ABILITY_NAMES } from '../sim/abilities';
+import { isUp } from '../sim/kraken';
+import { abilityActive, canLand, isRevealed, reloadTicks, revealRadius, secondsToTicks, timeLeft, type BattleState } from '../sim/battle';
 import { troopTotal } from '../sim/troops';
 import { DEFENSE_NAMES } from '../sim/base';
 import type { BattleLayer } from '../render/battleLayer';
@@ -49,6 +51,7 @@ export function targetName(state: BattleState, id: number): string | null {
     const name = s.type === 'keep' ? (state.setup.island.living ? 'Lighthouse' : 'Ghost light') : DEFENSE_NAMES[s.type];
     return `${name} (level ${s.level})`;
   }
+  if (state.tentacles.some((t) => t.id === id)) return 'Kraken tentacle';
   return state.ghosts.some((g) => g.id === id) ? 'Ghost ship' : null;
 }
 
@@ -68,6 +71,7 @@ export class BattleHud {
   private readonly mortar: Meter;
   private readonly harpoon: Meter;
   private readonly rockets: Meter;
+  private readonly power: Meter;
   private readonly target: HTMLElement;
   private readonly party: HTMLElement;
   private readonly retreat: HTMLButtonElement;
@@ -107,6 +111,7 @@ export class BattleHud {
     this.mortar = meter(weapons, 'G', 'Mortar');
     this.harpoon = meter(weapons, 'H', 'Harpoon');
     this.rockets = meter(weapons, 'V', 'Rockets');
+    this.power = meter(weapons, 'X', 'Power');
     this.ammo = el('div', 'bh-ammo');
     this.target = el('div', 'bh-target');
     this.party = el('div', 'bh-party');
@@ -193,11 +198,24 @@ export class BattleHud {
     ] as const) {
       setMeter(m, level ? 1 - cooldown / secondsToTicks(seconds_) : 0, !level ? 'Not fitted' : cooldown === 0 ? 'Ready' : seconds(cooldown), !level ? 'locked' : cooldown === 0 ? 'ready' : 'busy');
     }
+    // The captain's power.
+    const power = loadout.ability;
+    const label = this.power.root.querySelector('.bh-meter-label');
+    if (label) setText(label as HTMLElement, power ? ABILITY_NAMES[power] : 'Power');
+    const powerTotal = secondsToTicks(ABILITIES.cooldownSeconds);
+    setMeter(
+      this.power,
+      power ? 1 - state.abilityCooldown / powerTotal : 0,
+      !power ? 'None' : abilityActive(state) ? 'Working' : state.abilityCooldown === 0 ? 'Ready' : seconds(state.abilityCooldown),
+      !power ? 'locked' : state.abilityCooldown === 0 ? 'ready' : 'busy',
+    );
+
     const locked = lock ? targetName(state, lock) : null;
     if (locked) {
       const s = state.structures.find((st) => st.id === lock);
       const g = state.ghosts.find((gh) => gh.id === lock);
-      const at = s ?? g?.ship;
+      const k = state.tentacles.find((tn) => tn.id === lock);
+      const at = s ?? g?.ship ?? k;
       const d = at ? Math.round(Math.hypot(at.x - p.ship.x, at.z - p.ship.z)) : 0;
       setText(this.target, `T: locked on ${locked}, ${d} m. Broadsides and the mortar fire at it when they can.`);
     } else setText(this.target, 'T: lock a target, or click its health bar. Unlocked guns fire at the nearest.');
@@ -216,7 +234,11 @@ export class BattleHud {
     const afloat = state.ghosts.filter((g) => !g.sunk);
     const veiled = afloat.some((g) => !isRevealed(state, g));
     const seen = afloat.some((g) => isRevealed(state, g));
+    const rising = state.tentacles.filter((tn) => isUp(tn, state.tick)).length;
     if (p.sunk) tip = 'Your ship sank. The towers fight on without you.';
+    else if (state.wisp) tip = "Will-o'-Wisp: the enemy's guns aim at the false light. Strike now.";
+    else if (state.marked) tip = 'Black Spot: the marked target takes double damage. Pour fire into it.';
+    else if (rising > 0) tip = 'Kraken! Cut each tentacle before it drags a tower down. The mortar and rockets aim at tentacles by themselves.';
     else if (veiled)
       tip = `${assault ? "The fort's ghosts" : 'Faint ghosts'} hide in the fog, where your guns can't aim at them. Sail within ${revealRadius(loadout)} m to light them with your lantern; Spirit Lanterns and the Bat Swarm reveal them too.`;
     else if (seen && !saltLoaded && loadout.salt) tip = 'Ghosts take half damage from cannonballs. Press R for Salt Shot.';
@@ -244,6 +266,10 @@ export class BattleHud {
     state.ghosts.forEach((g, i) => {
       if (g.sunk || !isRevealed(state, g)) return;
       place(layer.ghostAnchor(i, this.anchor), g.hp / g.maxHp, 'ghost', g.id);
+    });
+    state.tentacles.forEach((tn, i) => {
+      if (!isUp(tn, state.tick)) return;
+      place(layer.tentacleAnchor(state, i, this.anchor), tn.hp / tn.maxHp, 'enemy', tn.id);
     });
     for (let i = n; i < this.bars.length; i++) this.bars[i]!.hit.hidden = true;
   }

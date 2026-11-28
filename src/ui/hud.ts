@@ -68,6 +68,7 @@ export function createHud(parent: HTMLElement, quality: 'high' | 'low', onToggle
   for (const [key, action] of [
     ['W/S', 'Sails'],
     ['A/D', 'Steer'],
+    ['F', 'Flare'],
     ['Drag', 'Look'],
     ['Scroll', 'Zoom'],
     ['M', 'Sound'],

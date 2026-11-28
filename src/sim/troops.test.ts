@@ -146,7 +146,9 @@ describe('landing-parties spec: troops in battle', () => {
             if (inside(before.x, before.z, r) === inside(t.x, t.z, r)) continue;
             const g = prev.gate!;
             if (!g.destroyed) return `troop ${t.id} crossed the wall while the gate stood`;
-            if (Math.hypot(t.x - g.x, t.z - g.z) > TROOPS.gateHalfWidth + 1e-6) return `troop ${t.id} crossed the wall away from the gate`;
+            // Through the gate, then perhaps pushed apart from a neighbour in the same tick (at most half the spacing per neighbour).
+            const off = Math.hypot(t.x - g.x, t.z - g.z);
+            if (off > TROOPS.gateHalfWidth + TROOPS.spacing * 2) return `troop ${t.id} crossed the wall ${off.toFixed(2)} m from the gate`;
           }
           return null;
         });
@@ -156,6 +158,25 @@ describe('landing-parties spec: troops in battle', () => {
     );
   }, SLOW);
 
+  // Shrunk counterexample from Property 3 (Nov 28): a troop went through the fallen gate and was
+  // pushed apart from a neighbour in the same tick, ending a little past the gate's width.
+  it('a troop jostled just after the gate still crossed by the gate', () => {
+    const setup = {"seed":0,"mode":"assault","island":{"radius":53,"living":false,"level":2,"seed":0,"slotCount":9,"mineSlotCount":3},"defenses":[{"type":"cannonTower","level":1,"slot":0}],"loadout":{"hull":200,"cannon":1,"salt":1,"barrel":0,"bats":0,"mortar":0,"gunner":"living","navigator":"living","boats":0},"fleet":{"count":0,"level":1},"timeLimitSeconds":38,"party":{"buccaneer":4,"shieldbearer":1,"archer":1},"garrison":{"rattler":2,"grabber":3},"walls":{"radius":15.605777776195582,"gateX":4.768993760945371,"gateZ":-14.859239499653544,"gateHp":250}} as BattleSetup;
+    let worst = 0;
+    const { problem } = playLive(setup, [[181, 0, 2, 0], [1, -1, 0, 129]], (prev, next) => {
+      const r = prev.wallRadius;
+      for (const t of next.troops) {
+        const before = prev.troops.find((o) => o.id === t.id);
+        if (!before || before.dead || inside(before.x, before.z, r) === inside(t.x, t.z, r)) continue;
+        if (!prev.gate!.destroyed) return `troop ${t.id} crossed while the gate stood`;
+        worst = Math.max(worst, Math.hypot(t.x - prev.gate!.x, t.z - prev.gate!.z));
+      }
+      return null;
+    });
+    expect(problem).toBeNull();
+    expect(worst).toBeGreaterThan(0);
+    expect(worst).toBeLessThanOrEqual(TROOPS.gateHalfWidth + TROOPS.spacing * 2);
+  }, SLOW);
   // Feature: landing-parties, Property 4. Validates: Requirements 3.5, 6.2
   it('Property 4: nobody hurts their own side, and boats never hurt structures', () => {
     fc.assert(

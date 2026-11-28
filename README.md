@@ -15,7 +15,7 @@ Built solo with [Kiro](https://kiro.dev) for [Kiroween 2026](https://kiroween.de
 3. Press **Summon the Blood Moon**. The night turns red, a bell tolls, and the ghost fleet comes for Last Light. Salt Shot is loaded for you: sail close to light the ghosts with your lantern, then sink them with **Q** and **E**.
 4. Press **R** at sea to raid a rival captain's island, then **L** to read the Captain's Log and the leaderboard.
 
-Short on time? The title screen also has **Try a fort battle** and **Summon the Blood Moon**.
+Short on time? The title screen also has **Try a fort battle**, **Fight the kraken** and **Summon the Blood Moon**.
 
 | | |
 |---|---|
@@ -33,7 +33,16 @@ Short on time? The title screen also has **Try a fort battle** and **Summon the 
 - **Forts get harder the further you sail:** five fort levels, set by distance from Last Light. Harder islands are bigger, with taller walls, more and stronger towers, mines, a bigger keep and ghost ships that rise from the island to hunt you. A new ship takes the level-1 forts; level 5 needs a fully refitted ship.
 - **Base building on Last Light:** Cannon Towers, Spirit Lanterns (they reveal ghosts), Bone Catapults and Jack-o'-lantern Mines, three levels each, plus home upgrades for more slots and storage. The shipwright refits your hull, cannons, Salt Shot, Witchfire barrels, the Bat Swarm and the Pumpkin Mortar.
 - **Raids (asynchronous multiplayer):** attack a saved copy of another captain's island while they're away. The server replays your battle from its seed and your inputs and pays loot only for what really happened. Raided islands get 4 hours of protection and a report. Ten rival captains keep the sea busy from the first minute, and a leaderboard ranks everyone by infamy.
-- **The Blood Moon and the ghost fleet:** every 20 minutes the moon turns red for every player at once, and the fleet sails for your island. Its size grows with the cursed gold you hoard and the strength of your home.
+- **The Blood Moon and the ghost fleet:** every 8 minutes the moon turns red for every player at once, and the fleet sails for your island. Its size grows with the cursed gold you hoard and the strength of your home.
+- **Blood Moon bargains:** when the fleet is sighted, strike one bargain: double loot but ghosts hit twice as hard, faster towers for a tenth of your gold, or let the fleet pass and start your next attack with a cursed hull.
+- **Fog banks and flares:** six fog banks drift round the sea; some hide a ghost ambush that rises when you sail deep in. Faint green ghost-lights warn you up close, and a flare (F) lights 260 m of sea for 8 seconds so you can scout a way round.
+- **Mary Celeste drifters:** abandoned ships drift through the fog with their captain's last log entry. Board one for loot, a treasure map, or a ghost crew that never left.
+- **Buried treasure:** torn maps from drifters, forts, raids and trick-or-treaters read as riddles (a bearing, a torn island name, a shore). Find the glowing X, dig, and sink the chest's ghost guardians.
+- **The kraken:** on a shared clock a kraken rises off Last Light. Its tentacles break the surface one at a time, curl over your towers and squeeze them down. Cut them all before the lighthouse falls.
+- **Trick or Treat:** rival captains drop anchor at Last Light with a demand. A treat buys peace and sometimes a map; refuse, and beat their haunted crew's trick for half as much again.
+- **Captain's powers (X):** pick one at Last Light. Dead Man's Call raises your fallen troops as ghosts, the Will-o'-Wisp makes every enemy gun aim at a false light, and the Black Spot doubles the damage a target takes.
+- **Ship costumes:** sails (black, patched, skull and bones, bat-wing, kraken ink), figureheads (skull, raven, jack-o'-lantern, drowned maiden, kraken), hull paint and lantern colour, unlocked by playing. Looks only, never stats.
+- **Daily bounties:** three tasks a day in the Captain's Log, each paid once.
 - **Cursed gold:** ghost loot spends like gold but draws bigger fleets until the chapel cleanses it.
 - **Davy Jones' Locker:** when your ship sinks you wake on the seabed. Solve a timed Lantern Lines escape or pay the Ferryman in ectoplasm. One crew member drowns and returns as a ghost, stronger for three battles.
 - **Sound made in code:** the sea, wind, cannons, ghostly wails, the fleet's bell and the Blood Moon's heartbeat, all synthesized with Web Audio. No audio files.
@@ -57,7 +66,8 @@ Short on time? The title screen also has **Try a fort battle** and **Summon the 
 | A / D | Steer | Same |
 | Q / E | | Fire the port or starboard broadside |
 | R | Open the raid list | Switch between cannonballs and Salt Shot |
-| F | | Throw a Witchfire barrel (once the shipwright fits one) |
+| F | Fire a flare: lights the fog and shows which banks hide ghosts | Throw a Witchfire barrel (once the shipwright fits one) |
+| X | | Use your captain's power |
 | B | | Release the Bat Swarm (once the shipwright fits it) |
 | G | | Fire the Pumpkin Mortar (once the shipwright fits it) |
 | L | | Land your party when you're near the shore |
@@ -65,14 +75,15 @@ Short on time? The title screen also has **Try a fort battle** and **Summon the 
 | C | | Watch the fight ashore, or follow your ship again |
 | T | | Lock your guns on the next target; click a health bar to lock that one |
 | Click an island's name | Read its fort report | |
-| 1 | Island actions (attack the fort, open your base) | |
+| 1 | Island actions (attack the fort, open your base), board a drifter | |
+| 2 | Dig at a treasure map's X | |
 | Tab | Open or close your base | |
 | L | Captain's Log and leaderboard | |
 | M | Sound on or off | Same |
 | Esc | Close panels | |
 | Mouse drag / scroll | Look around / zoom | Same |
 
-URL options: `?seed=any-text` for a different archipelago (for exploring; progress only counts in the standard sea), `?quality=low` for Low graphics, `?skipIntro` to skip the title screen, `?scenario=practice-fort` or `?scenario=practice-siege` for a practice battle, `?offline` to play without the server, and `?calm` to stop automatic Blood Moon sieges (for recording).
+URL options: `?seed=any-text` for a different archipelago (for exploring; progress only counts in the standard sea), `?quality=low` for Low graphics, `?skipIntro` to skip the title screen, `?scenario=practice-fort`, `practice-siege`, `practice-kraken` or `practice-ambush` for a practice battle, `?offline` to play without the server, and `?calm` to stop automatic Blood Moon sieges (for recording).
 
 ## Run it locally
 
@@ -106,7 +117,7 @@ npm run dev        # http://localhost:5173, with the game server at /api
 
 Everything Kiro uses lives in [`.kiro/`](.kiro), and a running log of what each feature caught is in [Documents/kiro-usage-log.md](Documents/kiro-usage-log.md).
 
-- **Specs:** [fourteen specs](.kiro/specs), one per game system, each written before its code: EARS requirements, a design with numbered correctness properties (93 in all), and tasks.
+- **Specs:** [twenty-one specs](.kiro/specs), one per game system, each written before its code: EARS requirements, a design with numbered correctness properties (118 in all), and tasks.
 - **Property-based tests:** every correctness property is a fast-check test with the same number and name. They found a floating-point bug in the wave phases, and they keep the server and the rules from drifting apart. Example and balance tests from the same specs found forts whose keeps were out of reach, twice.
 - **Steering:** product, tech and structure rules always load; simulation, rendering and testing conventions load only for matching files; the game design loads automatically for gameplay work, so balance numbers are always at hand.
 - **Hooks:** a session brief with the time left and the next feature; a commit gate that blocks commits unless tests, types and asset credits pass (it caught a test runner that only worked from some terminals); a simulation test run after every change to the game rules; and a credit check for new assets.

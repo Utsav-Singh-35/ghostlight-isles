@@ -7,6 +7,9 @@ import { captureRewards, type RewardLine } from '../sim/captureRewards';
 import { addReport, collectTribute, loadoutOf, publicProfile, type PendingBattle, type Profile } from '../sim/profile';
 import { hashSeed } from '../sim/rng';
 import { generateWorld } from '../sim/world';
+import { curseModifiers, liftCurse } from '../sim/bargains';
+import { SEA } from '../sim/balance';
+import { mapClue, newMap, addMap } from '../sim/sea';
 import { afterBattle } from './aftermath';
 import { saveProfile } from './players';
 import { HttpError, intField, randomHex, route, stringField } from './router';
@@ -27,9 +30,12 @@ route('POST', '/captures/start', true, async ({ ctx, body, profile }) => {
   requireAfloat(profile);
   const island = STANDARD_WORLD.islands[islandId]!;
   const id = randomHex(ctx, 8);
-  const setup = fortSetup(island, loadoutOf(profile), ctx.random(), crewOf(profile).ship);
+  // A captain cursed by the Veil starts this one short of hull, and the curse is spent.
+  const curse = curseModifiers(profile);
+  const fort = fortSetup(island, loadoutOf(profile), ctx.random(), crewOf(profile).ship);
+  const setup = curse ? { ...fort, modifiers: curse } : fort;
   const battle: PendingBattle = { id, kind: 'capture', setup, puzzleSeed: 0, target: String(islandId), startedAt: ctx.now() };
-  const next = { ...profile, battle };
+  const next = liftCurse({ ...profile, battle });
   await saveProfile(ctx, next);
   return { profile: publicProfile(next), ticket: { id, setup, islandId } };
 });
@@ -48,7 +54,7 @@ route('POST', '/captures/finish', true, async ({ ctx, body, profile }) => {
   const won = result.keepDestroyed;
 
   let next: Profile = afterBattle({ ...profile, battle: null }, result, pending.setup.seed);
-  const rewards: { gold: number; ectoplasm: number; lines: readonly RewardLine[]; full: boolean } = { gold: 0, ectoplasm: 0, lines: [], full: false };
+  const rewards: { gold: number; ectoplasm: number; lines: readonly RewardLine[]; full: boolean; map?: string[] } = { gold: 0, ectoplasm: 0, lines: [], full: false };
   if (won && !next.captured.includes(islandId)) {
     const level = fortDifficulty(island);
     // Settle tribute for the islands already held before the new one starts paying.
@@ -69,6 +75,12 @@ route('POST', '/captures/finish', true, async ({ ctx, body, profile }) => {
       infamy: next.infamy + REWARDS.infamyPerCapture,
       stats: { ...next.stats, captures: next.stats.captures + 1 },
     };
+    // Sometimes the fort's vault holds a torn treasure map.
+    if (ctx.random() / 4294967296 < SEA.mapFromCapture && (next.maps ?? []).length < SEA.maxMaps) {
+      const map = newMap(STANDARD_WORLD, randomHex(ctx, 6), ctx.random() / 4294967296, ctx.random() / 4294967296);
+      next = addMap(next, map);
+      rewards.map = mapClue(STANDARD_WORLD, map);
+    }
     next = addReport(next, {
       at: ctx.now(),
       title: `${island.name} is yours`,

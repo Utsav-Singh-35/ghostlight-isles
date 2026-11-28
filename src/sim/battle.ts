@@ -45,10 +45,13 @@ import {
   type TroopType,
 } from './troops';
 import { collisionRadius, resolveCollisions, type World } from './world';
-import { FLEET, SUPPORT_BOAT, TROOPS } from './balance';
+import { ABILITIES, FLEET, KRAKEN, SEA, SUPPORT_BOAT, TROOPS } from './balance';
 import { classStats, isShipClass, type ShipClass } from './fleet';
+import { isAbility, type AbilityId } from './abilities';
+import { isUp, spawnTentacles, stepTentacles, type KrakenEvent, type Tentacle } from './kraken';
 
-export type BattleMode = 'assault' | 'siege';
+/** Assault: your ship against an island. Siege: the ghost fleet (or the kraken) against Last Light. Ambush: ghost ships against your ship at sea. */
+export type BattleMode = 'assault' | 'siege' | 'ambush';
 export type CrewState = 'none' | 'living' | 'ghost';
 export type Side = 'player' | 'island' | 'ghost';
 export type ShotType = ShotKind | 'barrel';
@@ -73,6 +76,18 @@ export interface Loadout {
   /** The Harpoon Gun and the Rocket Volley, 0 (not fitted) to 3. */
   readonly harpoon?: number;
   readonly rockets?: number;
+  /** The captain's power, used with X. None on older setups. */
+  readonly ability?: AbilityId;
+}
+
+/** Changes a Blood Moon bargain (or a curse) makes to one battle. Missing fields change nothing. */
+export interface BattleModifiers {
+  /** Ghost ships' shots do this many times their damage. */
+  readonly ghostDamage?: number;
+  /** The island's towers reload in this share of their time. */
+  readonly towerReload?: number;
+  /** The player's ship starts with this share of its hull. */
+  readonly startHull?: number;
 }
 
 /** A haunted fort's wall ring and gate, from `fortWalls`. */
@@ -112,11 +127,16 @@ export interface BattleSetup {
   readonly walls?: BattleWalls;
   /** Ghost troops each ghost ship lands in a siege. */
   readonly boarders?: number;
+  readonly modifiers?: BattleModifiers;
+  /** A kraken rises off the island (sieges only), at this level. */
+  readonly kraken?: { readonly level: number };
 }
 
 /** Input flag bits. */
-export const FLAG = { port: 1, starboard: 2, barrel: 4, bats: 8, salt: 16, retreat: 32, mortar: 64, land: 128, harpoon: 256, rockets: 512 } as const;
-const ALL_FLAGS = 1023;
+export const FLAG = { port: 1, starboard: 2, barrel: 4, bats: 8, salt: 16, retreat: 32, mortar: 64, land: 128, harpoon: 256, rockets: 512, ability: 1024 } as const;
+const ALL_FLAGS = 2047;
+/** The Will-o'-Wisp's decoy, as a target id no entity uses. */
+export const DECOY_ID = -1;
 /** Highest structure or ship id a lock can name. */
 const MAX_TARGET_ID = 1000;
 
@@ -203,7 +223,9 @@ export type BattleEvent =
   | TroopEvent
   | { readonly type: 'mine'; readonly id: number; readonly x: number; readonly z: number }
   | { readonly type: 'powder'; readonly id: number; readonly x: number; readonly z: number }
-  | { readonly type: 'bats' };
+  | { readonly type: 'bats' }
+  | KrakenEvent
+  | { readonly type: 'ability'; readonly ability: AbilityId; readonly x: number; readonly z: number; readonly targetId: number | null; readonly count: number };
 
 export type BattleEndReason = 'destroyed' | 'sunk' | 'retreat' | 'time' | 'repelled' | 'overrun' | 'dawn';
 
@@ -221,6 +243,9 @@ export interface BattleResult {
   readonly maxHull: number;
   /** The captain's troops that died: from the party, and from the garrison when it is theirs (sieges). */
   readonly lost?: { readonly ship: TroopCounts; readonly island: TroopCounts };
+  /** Kraken battles only: tentacles cut, of all of them. */
+  readonly tentaclesCut?: number;
+  readonly tentaclesTotal?: number;
 }
 
 /** A support boat. */
@@ -292,6 +317,15 @@ export interface BattleState {
   readonly boarded: readonly number[];
   /** Random number state for troop spawns, kept apart from the ships'. */
   readonly troopRng: number;
+  /** The kraken's tentacles, if one rises. */
+  readonly tentacles: readonly Tentacle[];
+  /** Ticks until the captain's power is ready, and the tick its effect ends. */
+  readonly abilityCooldown: number;
+  readonly abilityUntil: number;
+  /** Where the Will-o'-Wisp's decoy burns, while it does. */
+  readonly wisp: { readonly x: number; readonly z: number } | null;
+  /** The Black Spot's mark, or 0. */
+  readonly marked: number;
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -333,6 +367,25 @@ function troopFields(raw: BattleSetup): Pick<BattleSetup, 'party' | 'garrison' |
     out.walls = { radius: wallRadius, gateX: gx, gateZ: gz, gateHp: clamp(finiteOr(w.gateHp, 300), 1, 5000) };
   }
   if (raw.boarders !== undefined && raw.mode === 'siege') out.boarders = clamp(Math.round(finiteOr(raw.boarders, 0)), 0, 6);
+  // An ambush at sea has no troops and no walls.
+  if (raw.mode === 'ambush') return {};
+  return out;
+}
+
+const MODES: readonly BattleMode[] = ['assault', 'siege', 'ambush'];
+
+/** Bargain modifiers and the kraken, cleaned. Left out when the setup has none, so older setups play as before. */
+function eventFields(raw: BattleSetup, mode: BattleMode): Pick<BattleSetup, 'modifiers' | 'kraken'> {
+  const out: { modifiers?: BattleModifiers; kraken?: { level: number } } = {};
+  const m = raw.modifiers;
+  if (m && typeof m === 'object') {
+    const mods: { ghostDamage?: number; towerReload?: number; startHull?: number } = {};
+    if (m.ghostDamage !== undefined) mods.ghostDamage = clamp(finiteOr(m.ghostDamage, 1), 0.5, 3);
+    if (m.towerReload !== undefined) mods.towerReload = clamp(finiteOr(m.towerReload, 1), 0.3, 2);
+    if (m.startHull !== undefined) mods.startHull = clamp(finiteOr(m.startHull, 1), 0.2, 1);
+    out.modifiers = mods;
+  }
+  if (raw.kraken && mode === 'siege') out.kraken = { level: clamp(Math.round(finiteOr(raw.kraken.level, 1)), 1, KRAKEN.tentacles.length) };
   return out;
 }
 
@@ -341,9 +394,11 @@ export function sanitizeSetup(raw: BattleSetup): BattleSetup {
   const island = raw.island;
   const slotCount = clamp(Math.round(finiteOr(island.slotCount, 6)), 1, 16);
   const mineSlotCount = clamp(Math.round(finiteOr(island.mineSlotCount, 3)), 0, 8);
+  const mode: BattleMode = MODES.includes(raw.mode) ? raw.mode : 'assault';
+  const ambush = mode === 'ambush';
   return {
     seed: Math.floor(finiteOr(raw.seed, 0)) >>> 0,
-    mode: raw.mode === 'siege' ? 'siege' : 'assault',
+    mode,
     island: {
       radius: clamp(finiteOr(island.radius, 40), 15, 80),
       living: island.living === true,
@@ -352,7 +407,7 @@ export function sanitizeSetup(raw: BattleSetup): BattleSetup {
       slotCount,
       mineSlotCount,
     },
-    defenses: cleanDefenses(raw.defenses ?? [], slotCount, mineSlotCount),
+    defenses: ambush ? [] : cleanDefenses(raw.defenses ?? [], slotCount, mineSlotCount),
     loadout: {
       hull: clamp(finiteOr(raw.loadout.hull, 160), 1, 1000),
       cannon: clamp(weaponLevel(raw.loadout.cannon), 1, 3),
@@ -367,15 +422,17 @@ export function sanitizeSetup(raw: BattleSetup): BattleSetup {
       ...(raw.loadout.escorts !== undefined ? { escorts: (Array.isArray(raw.loadout.escorts) ? raw.loadout.escorts : []).filter(isShipClass).slice(0, FLEET.maxEscorts) } : {}),
       ...(raw.loadout.harpoon !== undefined ? { harpoon: weaponLevel(raw.loadout.harpoon) } : {}),
       ...(raw.loadout.rockets !== undefined ? { rockets: weaponLevel(raw.loadout.rockets) } : {}),
+      ...(raw.loadout.ability !== undefined && isAbility(raw.loadout.ability) ? { ability: raw.loadout.ability } : {}),
     },
     ...troopFields(raw),
+    ...eventFields(raw, mode),
     fleet: {
       count: clamp(Math.round(finiteOr(raw.fleet.count, 0)), 0, GHOSTS.maxFleet),
       level: clamp(Math.round(finiteOr(raw.fleet.level, 1)), 1, GHOSTS.maxLevel),
     },
     timeLimitSeconds: clamp(finiteOr(raw.timeLimitSeconds, BATTLE.timeLimitSeconds), BATTLE.minTimeLimitSeconds, BATTLE.maxTimeLimitSeconds),
     // Only haunted forts have treasure and powder.
-    extras: raw.island.living === true ? [] : cleanExtras(Array.isArray(raw.extras) ? raw.extras : [], slotCount),
+    extras: raw.island.living === true || ambush ? [] : cleanExtras(Array.isArray(raw.extras) ? raw.extras : [], slotCount),
   };
 }
 
@@ -454,7 +511,10 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
 
   const structures: Structure[] = [];
   const keepHp = at(DEFENSES.keep.hp, island.level);
-  structures.push({ id: nextId++, type: 'keep', level: toLevel(island.level), slot: -1, x: 0, z: 0, hp: keepHp, maxHp: keepHp, cooldown: 0, destroyed: false });
+  const ambush = setup.mode === 'ambush';
+  // An ambush at sea is fought round a bare reef (or a treasure island's beach): no keep.
+  if (!ambush) structures.push({ id: nextId++, type: 'keep', level: toLevel(island.level), slot: -1, x: 0, z: 0, hp: keepHp, maxHp: keepHp, cooldown: 0, destroyed: false });
+  else nextId++;
   for (const d of setup.defenses) {
     const p = d.type === 'mine' ? mineSlotPosition(island.radius, d.slot, island.mineSlotCount) : slotPosition(island.radius, d.slot, island.slotCount);
     const hp = d.type === 'mine' ? 1 : at(DEFENSES[d.type].hp, d.level);
@@ -468,8 +528,9 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
   }
 
   const angle = rng.range(-Math.PI, Math.PI);
-  const assault = setup.mode === 'assault';
-  const spawnDistance = assault ? BATTLE.playerSpawnDistance : collisionRadius(arena.islands[0]!) + BATTLE.siegeSpawnMargin;
+  // An ambush is fought like an assault with nothing ashore: the island's ghosts come for the ship.
+  const assault = setup.mode !== 'siege';
+  const spawnDistance = ambush ? collisionRadius(arena.islands[0]!) + SEA.ambushSpawn - SEA.reefRadius : assault ? BATTLE.playerSpawnDistance : collisionRadius(arena.islands[0]!) + BATTLE.siegeSpawnMargin;
   const ship: ShipState = {
     x: Math.sin(angle) * spawnDistance,
     z: Math.cos(angle) * spawnDistance,
@@ -483,7 +544,8 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
     id: nextId++,
     kind: 'player',
     ship,
-    hp: loadout.hull,
+    // A cursed start (the veil bargain) leaves the ship short of its full hull.
+    hp: setup.modifiers?.startHull !== undefined ? Math.max(1, Math.round(loadout.hull * setup.modifiers.startHull)) : loadout.hull,
     maxHp: loadout.hull,
     reloadPort: 0,
     reloadStarboard: 0,
@@ -583,6 +645,11 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
     };
   });
 
+  // The kraken's tentacles wait under the water beside the island's towers, after every other id.
+  const towers = structures.filter((s) => s.type !== 'keep' && s.type !== 'mine' && !isBonus(s.type));
+  const tentacles = setup.kraken ? spawnTentacles(setup.kraken.level, island.radius, towers, setup.seed, nextId) : [];
+  nextId += tentacles.length;
+
   return {
     tick: 0,
     limit: secondsToTicks(setup.timeLimitSeconds),
@@ -612,7 +679,17 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
     rocketCooldown: 0,
     boarded: [],
     troopRng: troopRng.state(),
+    tentacles,
+    abilityCooldown: 0,
+    abilityUntil: 0,
+    wisp: null,
+    marked: 0,
   };
+}
+
+/** True while the captain's power is working. */
+export function abilityActive(state: Pick<BattleState, 'tick' | 'abilityUntil'>): boolean {
+  return state.tick < state.abilityUntil;
 }
 
 /** How far inland troops may stand on an island of this radius. */
@@ -656,10 +733,10 @@ function ghostSteer(ghost: Combatant, ring: number): ShipInput {
   return { rudder: clamp(-angleDelta(heading, desired) * 2.5, -1, 1), sailLevel: 2 };
 }
 
-/** A fort's own ghost: patrols the ring around its island, and hunts the attacker once it comes near. */
-function guardSteer(ghost: Combatant, player: Combatant, ring: number): ShipInput {
+/** A fort's own ghost: patrols the ring around its island, and hunts the attacker once it comes within `reach` of the ring. */
+function guardSteer(ghost: Combatant, player: Combatant, ring: number, reach: number = GHOSTS.guardReach): ShipInput {
   const p = player.ship;
-  if (player.sunk || Math.hypot(p.x, p.z) > ring + GHOSTS.guardReach) return ghostSteer(ghost, ring);
+  if (player.sunk || Math.hypot(p.x, p.z) > ring + reach) return ghostSteer(ghost, ring);
   const { x, z, heading } = ghost.ship;
   const dx = p.x - x;
   const dz = p.z - z;
@@ -764,7 +841,9 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   if (state.result) return state;
   const { setup, arena } = state;
   const { loadout } = setup;
-  const assault = setup.mode === 'assault';
+  // An ambush plays by the assault's rules with nothing ashore.
+  const assault = setup.mode !== 'siege';
+  const ambush = setup.mode === 'ambush';
   const tick = state.tick + 1;
   const input = sanitizeBattleInput(rawInput);
   const rng: Rng = createRng(state.rng);
@@ -790,7 +869,8 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   for (const g of ghosts) {
     if (g.sunk) continue;
     const stats = g.slowedUntil > tick ? SLOWED_GHOST : GHOST_SHIP;
-    const steer = assault ? guardSteer(g, player, ring) : ghostSteer(g, ring);
+    // Ambushers hunt the ship wherever it sails.
+    const steer = assault ? guardSteer(g, player, ring, ambush ? Infinity : GHOSTS.guardReach) : ghostSteer(g, ring);
     g.ship = resolveCollisions(arena, stepShip(g.ship, steer, TICK_SECONDS, stats));
   }
 
@@ -839,6 +919,14 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
       nextId += group.length;
       troops.push(...group);
       events.push({ type: 'landed', x, z, count: group.length });
+    }
+  }
+  // The dead raised by Dead Man's Call go back to their rest.
+  for (const tr of troops) {
+    if (tr.risenUntil !== undefined && !tr.dead && tick >= tr.risenUntil) {
+      tr.dead = true;
+      tr.hp = 0;
+      events.push({ type: 'fallen', id: tr.id, troop: tr.type, side: tr.side, x: tr.x, z: tr.z });
     }
   }
   if (troops.length > 0) {
@@ -891,6 +979,25 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     e.ship = resolveCollisions(arena, stepShip(e.ship, steer, TICK_SECONDS, classStats(e.shipClass)));
   }
 
+  // 1c. The kraken's tentacles rise, squeeze what stands and slap ships that come close.
+  const tentacles: Array<Mutable<Tentacle>> = state.tentacles.map((t) => ({ ...t }));
+  if (tentacles.length > 0) {
+    const squeezable = structures
+      .filter((s) => s.type !== 'mine' && !isBonus(s.type))
+      .map((s) => ({ id: s.id, x: s.x, z: s.z, hp: s.hp, destroyed: s.destroyed, keep: s.type === 'keep' }));
+    const slappable = [
+      { id: player.id, x: player.ship.x, z: player.ship.z, hp: player.hp, sunk: player.sunk },
+      ...escorts.map((e) => ({ id: e.id, x: e.ship.x, z: e.ship.z, hp: e.hp, sunk: e.sunk })),
+      ...boats.map((b) => ({ id: b.id, x: b.ship.x, z: b.ship.z, hp: b.hp, sunk: b.sunk })),
+    ];
+    events.push(...stepTentacles(tick, setup.kraken?.level ?? 1, tentacles, squeezable, slappable));
+    const byStructure = new Map(structures.map((s) => [s.id, s]));
+    for (const s of squeezable) byStructure.get(s.id)!.hp = s.hp;
+    player.hp = slappable[0]!.hp;
+    escorts.forEach((e, i) => (e.hp = slappable[1 + i]!.hp));
+    boats.forEach((b, i) => (b.hp = slappable[1 + escorts.length + i]!.hp));
+  }
+
   // Who each side can hit, after movement. In an assault the island's ghosts fight for the island.
   const boatTargets = [...boats.filter((b) => !b.sunk).map(boatTarget), ...escorts.filter((e) => !e.sunk).map(escortTarget)];
   const troopTargets = (side: TroopSide) => troops.filter((t) => !t.dead && t.hp > 0 && t.side === side).map(troopTarget);
@@ -898,9 +1005,14 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   const living = player.sunk ? boatTargets : [shipTarget(player), ...boatTargets];
   const ghostTargets = ghosts.filter((g) => !g.sunk).map(shipTarget);
   const standing = structures.filter((s) => !s.destroyed && s.type !== 'mine').map(structureTarget);
-  const hostileToPlayer = assault ? [...standing, ...ghostTargets] : ghostTargets;
+  // Tentacles are flesh: living targets for the player and, in a siege, for the towers.
+  const tentacleTargets: Target[] = tentacles
+    .filter((t) => isUp(t, tick) && t.hp > 0)
+    .map((t) => ({ id: t.id, cls: 'living', x: t.x, z: t.z, vx: 0, vz: 0, radius: KRAKEN.hitRadius, reach: 0 }));
+  const monsters = new Set(tentacleTargets.map((t) => t.id));
+  const hostileToPlayer = assault ? [...standing, ...ghostTargets] : [...ghostTargets, ...tentacleTargets];
   // Towers also fire at enemy troops ashore; nothing else aims at troops but other troops and boats.
-  const hostileToIsland = assault ? [...living, ...troopTargets('player')] : [...ghostTargets, ...troopTargets('ghost')];
+  const hostileToIsland = assault ? [...living, ...troopTargets('player')] : [...ghostTargets, ...tentacleTargets, ...troopTargets('ghost')];
   const hostileToGhosts = assault ? living : [...living, ...standing];
   const targetsOf = (side: Side): readonly Target[] => (side === 'player' ? hostileToPlayer : side === 'island' ? hostileToIsland : hostileToGhosts);
 
@@ -910,6 +1022,10 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   let batsCooldown = Math.max(0, state.batsCooldown - 1);
   let mortarCooldown = Math.max(0, state.mortarCooldown - 1);
   let revealUntil = state.revealUntil;
+  let abilityCooldown = Math.max(0, state.abilityCooldown - 1);
+  let abilityUntil = state.abilityUntil;
+  let wisp = state.wisp;
+  let marked = state.marked;
 
   const launch = (shot: Omit<Shot, 'id'>) => {
     shots.push({ ...shot, id: nextId++ });
@@ -1007,7 +1123,7 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
         const d = Math.hypot(t.x - s.x, t.z - s.z);
         return d >= minRange && d <= range;
       };
-      const target = locked && reachable(locked) ? locked : nearest(candidates, s.x, s.z, (t) => t.cls === 'structure' && reachable(t));
+      const target = locked && reachable(locked) ? locked : nearest(candidates, s.x, s.z, (t) => (t.cls === 'structure' || monsters.has(t.id)) && reachable(t));
       if (target) {
         const level = loadout.mortar;
         launch({
@@ -1062,7 +1178,7 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
         const d = Math.hypot(t.x - s.x, t.z - s.z);
         return d >= r.minRange && d <= r.range;
       };
-      const target = locked && reachable(locked) ? locked : nearest(candidates, s.x, s.z, (t) => t.cls === 'structure' && reachable(t));
+      const target = locked && reachable(locked) ? locked : nearest(candidates, s.x, s.z, (t) => (t.cls === 'structure' || monsters.has(t.id)) && reachable(t));
       if (target) {
         for (let k = 0; k < r.rockets; k++) {
           launch({
@@ -1084,6 +1200,48 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
         events.push({ type: 'fire', kind: 'rocket', side: 'player', x: s.x, z: s.z, sourceId: player.id, targetId: target.id });
       }
     }
+    // The captain's power (X). It is spent only when it does something.
+    const power = loadout.ability;
+    if (input.flags & FLAG.ability && power && abilityCooldown === 0) {
+      let used = false;
+      if (power === 'deadMansCall') {
+        // Your own fallen rise once each: the party in an assault, the garrison in a siege.
+        const mine: TroopSide = assault ? 'player' : 'island';
+        const raised = troops.filter((t) => t.dead && t.side === mine && t.risenUntil === undefined && t.type !== 'deckhand');
+        for (const t of raised) {
+          t.dead = false;
+          t.hp = Math.max(1, Math.round(t.maxHp * ABILITIES.deadMansCall.hpShare));
+          t.cooldown = 0;
+          t.risenUntil = tick + secondsToTicks(ABILITIES.deadMansCall.seconds);
+        }
+        if (raised.length > 0) {
+          used = true;
+          abilityUntil = tick + secondsToTicks(ABILITIES.deadMansCall.seconds);
+          events.push({ type: 'ability', ability: power, x: s.x, z: s.z, targetId: null, count: raised.length });
+        }
+      } else if (power === 'wisp') {
+        // A false light out to sea, away from the island, where the enemy's guns will aim.
+        const d = Math.max(1e-6, Math.hypot(s.x, s.z));
+        wisp = { x: s.x + (s.x / d) * ABILITIES.wisp.distance, z: s.z + (s.z / d) * ABILITIES.wisp.distance };
+        used = true;
+        abilityUntil = tick + secondsToTicks(ABILITIES.wisp.seconds);
+        events.push({ type: 'ability', ability: power, x: wisp.x, z: wisp.z, targetId: null, count: 1 });
+      } else {
+        const inRange = (t: Target) => Math.hypot(t.x - s.x, t.z - s.z) <= ABILITIES.blackSpot.range + t.reach;
+        const target = locked && inRange(locked) ? locked : nearest(candidates, s.x, s.z, (t) => inRange(t));
+        if (target) {
+          marked = target.id;
+          used = true;
+          abilityUntil = tick + secondsToTicks(ABILITIES.blackSpot.seconds);
+          events.push({ type: 'ability', ability: power, x: target.x, z: target.z, targetId: target.id, count: 1 });
+        }
+      }
+      if (used) abilityCooldown = secondsToTicks(ABILITIES.cooldownSeconds);
+    }
+  }
+  if (tick >= abilityUntil) {
+    wisp = null;
+    marked = 0;
   }
 
   // 2b. Escorts fire volleys at the nearest enemy structure or ghost ship they can see.
@@ -1121,8 +1279,13 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     }
   }
 
+  // While the Will-o'-Wisp burns, enemy guns aim at its false light instead of the ship.
+  const decoy: Target | null = wisp ? { id: DECOY_ID, cls: 'living', x: wisp.x, z: wisp.z, vx: 0, vz: 0, radius: BATTLE.shipHitRadius, reach: 0 } : null;
+  const fooled = (list: readonly Target[]): readonly Target[] => (decoy ? list.map((t) => (t.id === player.id ? decoy : t)) : list);
+
   // 3. The island's defenses fire.
-  const islandTargets = targetsOf('island');
+  const islandTargets = fooled(targetsOf('island'));
+  const towerReload = setup.modifiers?.towerReload ?? 1;
   for (const st of structures) {
     if (st.destroyed || st.type === 'keep' || st.type === 'mine' || isBonus(st.type)) continue;
     st.cooldown = Math.max(0, st.cooldown - 1);
@@ -1161,14 +1324,15 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
       damage = at(DEFENSES[type].damage, st.level);
     }
     launch({ kind, side: 'island', fromX: st.x, fromZ: st.z, toX, toZ, launchTick: tick, landTick, damage, splash, level: st.level, pierce: false });
-    st.cooldown = secondsToTicks(type === 'boneCatapult' ? DEFENSES.boneCatapult.reloadSeconds : DEFENSES[type].reloadSeconds);
+    st.cooldown = secondsToTicks((type === 'boneCatapult' ? DEFENSES.boneCatapult.reloadSeconds : DEFENSES[type].reloadSeconds) * towerReload);
     events.push({ type: 'fire', kind, side: 'island', x: st.x, z: st.z, sourceId: st.id, targetId: target.id });
   }
 
   // 4. Ghost ships fire: at structures and the ship in a siege, at the attacker in an assault.
   {
     const level = setup.fleet.level;
-    const prey = targetsOf('ghost');
+    const prey = fooled(targetsOf('ghost'));
+    const ghostDamage = setup.modifiers?.ghostDamage ?? 1;
     for (const g of ghosts) {
       if (g.sunk) continue;
       g.cooldown = Math.max(0, g.cooldown - 1);
@@ -1187,7 +1351,7 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
         toZ,
         launchTick: tick,
         landTick: tick + flightTicks(Math.hypot(toX - g.ship.x, toZ - g.ship.z), GHOSTS.shotSpeed),
-        damage: at(GHOSTS.damage, level),
+        damage: at(GHOSTS.damage, level) * ghostDamage,
         splash: 0,
         level,
         pierce: false,
@@ -1205,11 +1369,13 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   for (const tr of troops) byId.set(tr.id, tr);
   for (const bt of boats) byId.set(bt.id, bt);
   for (const es of escorts) byId.set(es.id, es);
+  for (const tn of tentacles) byId.set(tn.id, tn as unknown as Mutable<SupportBoat>);
   const hurt = (t: Target, kind: ShotKind, base: number, pierce: boolean, level: number) => {
     const entity = byId.get(t.id);
     if (!entity) return;
-    // Guns are made for ships: a troop takes a share of a shot's damage.
-    const amount = shotDamage(kind, base, t.cls, pierce) * ('side' in entity ? TROOPS.shotDamageShare : 1);
+    // Guns are made for ships: a troop takes a share of a shot's damage. The Black Spot's mark takes more.
+    const spot = marked !== 0 && t.id === marked ? ABILITIES.blackSpot.damage : 1;
+    const amount = shotDamage(kind, base, t.cls, pierce) * ('side' in entity ? TROOPS.shotDamageShare : 1) * spot;
     if (amount <= 0) return;
     entity.hp = Math.max(0, entity.hp - amount);
     if (kind === 'salt' && t.cls === 'ghost' && 'slowedUntil' in entity) {
@@ -1321,6 +1487,13 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
       events.push({ type: 'fallen', id: tr.id, troop: tr.type, side: tr.side, x: tr.x, z: tr.z });
     }
   }
+  // Tentacles cut this tick sink back for good.
+  for (const tn of tentacles) {
+    if (!tn.cut && tn.hp <= 0 && tick >= tn.riseTick) {
+      tn.cut = true;
+      events.push({ type: 'cut', id: tn.id, x: tn.x, z: tn.z });
+    }
+  }
 
   const next: BattleState = {
     ...state,
@@ -1348,17 +1521,26 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     rocketCooldown,
     boarded,
     troopRng: troopRng.state(),
+    tentacles,
+    abilityCooldown,
+    abilityUntil,
+    wisp,
+    marked,
   };
 
   // 9. Has the battle ended? Treasure vaults and powder stores don't count.
   let reason: BattleEndReason | null = null;
-  if (assault) {
+  if (ambush) {
+    if (player.sunk) reason = 'sunk';
+    else if (ghosts.every((g) => g.sunk)) reason = 'repelled';
+    else if (tick >= state.limit) reason = 'dawn';
+  } else if (assault) {
     if (structures.every((s) => s.type === 'mine' || isBonus(s.type) || s.destroyed)) reason = 'destroyed';
     else if (player.sunk) reason = 'sunk';
     else if (tick >= state.limit) reason = 'time';
   } else if (structures.some((s) => s.type === 'keep' && s.destroyed)) {
     reason = 'overrun';
-  } else if (ghosts.every((g) => g.sunk)) {
+  } else if (ghosts.every((g) => g.sunk) && tentacles.every((t) => t.cut)) {
     reason = 'repelled';
   } else if (tick >= state.limit) {
     reason = 'dawn';
@@ -1401,6 +1583,7 @@ function finish(state: BattleState, reason: BattleEndReason): BattleState {
       hull: state.player.hp,
       maxHull: state.player.maxHp,
       lost: troopLosses(state),
+      ...(state.tentacles.length > 0 ? { tentaclesCut: state.tentacles.filter((t) => t.cut).length, tentaclesTotal: state.tentacles.length } : {}),
     },
   };
 }
@@ -1410,7 +1593,8 @@ function troopLosses(state: BattleState): { ship: TroopCounts; island: TroopCoun
   const ship: TroopCounts = {};
   const island: TroopCounts = {};
   for (const t of state.troops) {
-    if (!t.dead) continue;
+    // A troop raised by Dead Man's Call is still one of the dead.
+    if (!t.dead && t.risenUntil === undefined) continue;
     if (t.side === 'player') ship[t.type] = (ship[t.type] ?? 0) + 1;
     else if (t.side === 'island' && state.setup.mode === 'siege') island[t.type] = (island[t.type] ?? 0) + 1;
   }

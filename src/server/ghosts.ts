@@ -1,4 +1,5 @@
-import { BATTLE, BLOOD_MOON, REWARDS, TROOPS } from '../sim/balance';
+import { BARGAINS, BATTLE, BLOOD_MOON, REWARDS, TROOPS } from '../sim/balance';
+import { bargainFor, siegeModifiers } from '../sim/bargains';
 import { crewOf, slotsFor } from '../sim/base';
 import { runBattle, type BattleSetup } from '../sim/battle';
 import { fleetCanSail, fleetFor, moonIsUp } from '../sim/bloodMoon';
@@ -41,7 +42,8 @@ route('POST', '/ghosts/defend', true, async ({ ctx, profile }) => {
   if (!moonIsUp(profile, now)) throw new HttpError(409, 'The ghost fleet only sails under a Blood Moon.');
   if (!fleetCanSail(profile, now)) throw new HttpError(409, 'The fleet has already come this Blood Moon. Last Light rests.');
   const id = randomHex(ctx, 8);
-  const setup = siegeSetup(profile, ctx.random());
+  const modifiers = siegeModifiers(bargainFor(profile, now));
+  const setup: BattleSetup = { ...siegeSetup(profile, ctx.random()), ...(modifiers ? { modifiers } : {}) };
   const battle: PendingBattle = { id, kind: 'ghost', setup, puzzleSeed: 0, target: 'home', startedAt: now };
   const next = { ...profile, battle };
   await saveProfile(ctx, next);
@@ -59,7 +61,9 @@ route('POST', '/ghosts/finish', true, async ({ ctx, body, profile }) => {
   // The ghosts take their share of what was there, cursed gold first; then the sunk ships pay out.
   const { left, taken } = takeShare(next.resources, REWARDS.raidShare * result.destruction);
   const sunk = result.ghostsSunk;
-  const resources = earn(left, { cursedGold: sunk * REWARDS.ghostShipCursedGold, ectoplasm: sunk * REWARDS.ghostShipEctoplasm }, capsFor(next.homeLevel));
+  // The Plunder bargain doubles the wrecks' loot (its siege carries the doubled ghost damage).
+  const loot = pending.setup.modifiers?.ghostDamage !== undefined ? BARGAINS.plunder.loot : 1;
+  const resources = earn(left, { cursedGold: sunk * REWARDS.ghostShipCursedGold * loot, ectoplasm: sunk * REWARDS.ghostShipEctoplasm * loot }, capsFor(next.homeLevel));
   const rewards = { cursedGold: resources.cursedGold - left.cursedGold, ectoplasm: resources.ectoplasm - left.ectoplasm };
   const held = !result.keepDestroyed;
   next = {

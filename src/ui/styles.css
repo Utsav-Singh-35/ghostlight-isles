@@ -1666,3 +1666,134 @@ kbd {
 .bh-party[hidden] {
   display: none;
 }
+
+/* ---- Sea events: the kraken notice, choice cards, the wardrobe ---- */
+.notice-kraken {
+  top: 10.4rem;
+  border-color: rgba(184, 64, 74, 0.8);
+  color: #ffe0e4;
+  background: rgba(28, 8, 24, 0.85);
+  box-shadow: 0 0 24px rgba(184, 64, 74, 0.45);
+}
+
+.choice-card {
+  position: absolute;
+  left: 50%;
+  bottom: 9rem;
+  transform: translateX(-50%);
+  width: min(34rem, 92vw);
+  padding: 0.9rem 1.1rem 1rem;
+  border: 1px solid var(--panel-edge);
+  border-radius: 0.8rem;
+  background: rgba(5, 10, 20, 0.88);
+  box-shadow: 0 0 30px rgba(0, 0, 0, 0.55);
+  pointer-events: auto;
+}
+
+.choice-card[hidden] {
+  display: none;
+}
+
+.cc-bargain {
+  border-color: rgba(200, 16, 46, 0.7);
+  box-shadow: 0 0 30px rgba(200, 16, 46, 0.35);
+}
+
+.cc-visit {
+  left: 1.2rem;
+  bottom: auto;
+  top: 17rem;
+  transform: none;
+  width: min(24rem, 92vw);
+  border-color: rgba(255, 138, 42, 0.6);
+}
+
+.cc-title {
+  font: 400 1.15rem var(--title-font);
+  color: var(--bone);
+}
+
+.cc-line {
+  margin: 0.35rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  color: rgba(227, 217, 194, 0.85);
+}
+
+.cc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.cc-choice {
+  flex: 1 1 9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--panel-edge);
+  border-radius: 0.5rem;
+  font: 600 0.85rem var(--ui-font);
+  text-align: left;
+  color: var(--bone);
+  background: rgba(20, 28, 40, 0.85);
+  cursor: pointer;
+}
+
+.cc-choice:hover,
+.cc-choice:focus-visible {
+  border-color: var(--lantern);
+  outline: none;
+}
+
+.cc-primary {
+  border-color: var(--lantern);
+}
+
+.cc-detail {
+  font-weight: 400;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: rgba(227, 217, 194, 0.7);
+}
+
+.bp-slot-on {
+  border-color: var(--lantern);
+}
+
+.bp-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  align-items: center;
+  margin-top: 0.35rem;
+}
+
+.bp-swatch {
+  padding: 0.25rem 0.6rem;
+  border: 1px solid var(--panel-edge);
+  border-radius: 999px;
+  font: 500 0.75rem var(--ui-font);
+  color: var(--bone);
+  background: rgba(20, 28, 40, 0.8);
+  cursor: pointer;
+}
+
+.bp-swatch-on {
+  border-color: var(--lantern);
+  color: #1a1208;
+  background: var(--lantern);
+}
+
+.bp-swatch-locked {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.bp-swatch-hint {
+  width: 100%;
+  font-size: 0.7rem;
+  color: rgba(227, 217, 194, 0.55);
+}

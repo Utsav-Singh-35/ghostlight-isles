@@ -17,6 +17,8 @@ import { TroopSet } from './troopMeshes';
 import type { ShipClass } from '../sim/fleet';
 import type { TroopCounts } from '../sim/troops';
 import { sampleWaveHeight } from './waves';
+import { SeaEvents, type SeaView } from './seaEvents';
+import type { Costume } from '../sim/profile';
 
 export type Quality = 'high' | 'low';
 
@@ -49,6 +51,10 @@ export interface Frame {
   readonly battle?: BattleFrame;
   /** How red the night is, 0 to 1. */
   readonly bloodMoon: number;
+  /** The open sea's events, outside battles. */
+  readonly sea?: SeaView;
+  /** How deep in a fog bank the ship is, 0 to 1: the fog thickens. */
+  readonly fogBoost?: number;
 }
 
 export interface ScreenPoint {
@@ -61,6 +67,8 @@ export interface ScreenPoint {
 const MOON_DIRECTION = new THREE.Vector3(-0.35, 0.25, 1.0).normalize();
 const FOG_DENSITY = 0.0032;
 const BLOOD_FOG_DENSITY = 0.0046;
+/** Extra fog at the heart of a fog bank. */
+const BANK_FOG_DENSITY = 0.009;
 
 /** Builds the 3D scene once and draws one frame at a time. Reads simulation state, never writes it. */
 export class GameRenderer {
@@ -80,7 +88,10 @@ export class GameRenderer {
   private readonly fortViews: ReturnType<typeof fortDefenseViews>;
   private readonly garrisons: IslandGarrisons;
   private ship: ShipModel;
-  private shipClass: ShipClass = 'brig';
+  private shipLook = 'brig';
+  private readonly seaEvents = new SeaEvents();
+  private fogDensity = FOG_DENSITY;
+  private fogBoost = 0;
   private readonly glows: Glows;
   private readonly wisps: Wisps;
   private readonly wake: Wake;
@@ -190,7 +201,7 @@ export class GameRenderer {
     if (lighthouse) this.lighthousePosition.copy(lighthouse.position).add(new THREE.Vector3(0, -1.5, 0));
     this.lighthouseLight.position.copy(this.lighthousePosition);
     this.spectralAnchors = this.islands.lights.filter((anchor) => anchor.kind === 'spectral');
-    this.scene.add(this.shipLight, this.lighthouseLight, this.ghostLight);
+    this.scene.add(this.shipLight, this.lighthouseLight, this.ghostLight, this.seaEvents.group);
     let lights = 0;
     this.scene.traverse((object) => {
       if ((object as THREE.PointLight).isPointLight) lights++;
@@ -253,13 +264,15 @@ export class GameRenderer {
     return this.lineup;
   }
 
-  /** Rebuilds the player's ship for the flagship's class: sloop, brig or galleon. */
-  setShipClass(shipClass: ShipClass): void {
-    if (shipClass === this.shipClass) return;
-    this.shipClass = shipClass;
+  /** Rebuilds the player's ship for the flagship's class (sloop, brig or galleon) and its costume. */
+  setShip(shipClass: ShipClass, costume?: Costume): void {
+    const look = `${shipClass}|${costume ? Object.values(costume).join(',') : ''}`;
+    if (look === this.shipLook) return;
+    this.shipLook = look;
     this.scene.remove(this.ship.group);
     this.ship.dispose();
-    this.ship = createShipModel(shipClass);
+    this.ship = createShipModel(shipClass, false, costume);
+    this.shipLight.color.copy(this.ship.lanternColor);
     this.scene.add(this.ship.group);
   }
 
@@ -320,10 +333,15 @@ export class GameRenderer {
     const sternLantern = this.ship.group.localToWorld(this.tmp.copy(this.ship.sternLantern));
     this.shipLight.position.copy(sternLantern);
     this.glows.setMovable(0, sternLantern);
-    this.ocean.setLight(0, sternLantern, 13, this.lanternColor, sunk ? 0 : 0.4);
+    this.ocean.setLight(0, sternLantern, 13, this.ship.lanternColor, sunk ? 0 : 0.4);
     const bowLantern = this.ship.group.localToWorld(this.tmp.copy(this.ship.bowLantern));
     this.glows.setMovable(1, bowLantern);
-    this.ocean.setLight(3, bowLantern, 9, this.lanternColor, sunk ? 0 : 0.4);
+    this.ocean.setLight(3, bowLantern, 9, this.ship.lanternColor, sunk ? 0 : 0.4);
+    // Deep in a fog bank the night closes in; it lifts gently as the ship sails out.
+    this.fogBoost += ((frame.battle ? 0 : (frame.fogBoost ?? 0)) - this.fogBoost) * Math.min(1, dt * 1.5);
+    this.fog.density = this.fogDensity + this.fogBoost * BANK_FOG_DENSITY;
+    this.seaEvents.group.visible = !this.battle && frame.sea !== undefined;
+    if (frame.sea && !this.battle) this.seaEvents.update(frame.sea, time, this.rig.camera);
 
     if (this.battle && frame.battle) {
       const b = this.battle;
@@ -405,7 +423,7 @@ export class GameRenderer {
     this.sky.setColors(mix.top, mix.horizon, mix.moon);
     this.ocean.setColors(mix.moon, mix.horizon, mix.top);
     this.fog.color.copy(mix.horizon);
-    this.fog.density = FOG_DENSITY + (BLOOD_FOG_DENSITY - FOG_DENSITY) * t;
+    this.fogDensity = FOG_DENSITY + (BLOOD_FOG_DENSITY - FOG_DENSITY) * t;
     this.moon.color.copy(mix.moon);
     this.hemisphere.color.copy(mix.sky);
   }
@@ -462,6 +480,7 @@ export class GameRenderer {
     this.lineup?.set.dispose();
     this.garrisons.dispose();
     this.ship.dispose();
+    this.seaEvents.dispose();
     this.glows.dispose();
     this.wisps.dispose();
     this.wake.dispose();

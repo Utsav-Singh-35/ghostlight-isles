@@ -425,6 +425,68 @@ async function main() {
     check(siegeStats.drawCalls <= BUDGET.drawCalls, `Siege: ${siegeStats.drawCalls} draw calls (budget ${BUDGET.drawCalls})`);
     await siege.close();
 
+    // The kraken: tentacles rise one at a time, and X puts the Black Spot on one.
+    const kraken = await openGame(browser, base, '?seed=smoke-test&scenario=practice-kraken', errors);
+    await sleep(12000);
+    await kraken.keyboard.down('KeyX');
+    await sleep(400);
+    await kraken.keyboard.up('KeyX');
+    const krakenPowers = await kraken.evaluate(() => window.__ghostlight.powers());
+    const krakenStats = await kraken.evaluate(() => window.__ghostlight.stats());
+    report.kraken = { ...krakenStats, powers: krakenPowers };
+    await kraken.screenshot({ path: join(SHOTS, '19-kraken.png') });
+    check(krakenPowers && krakenPowers.tentacles === 4 && krakenPowers.tentaclesUp >= 2, `the kraken's tentacles rise in turn (${krakenPowers?.tentaclesUp} of ${krakenPowers?.tentacles} up)`);
+    check(krakenPowers && krakenPowers.ability === 'blackSpot' && krakenPowers.marked > 0 && krakenPowers.cooldown > 0, 'X puts the Black Spot on a tentacle and the power recharges');
+    check(krakenStats.drawCalls <= BUDGET.drawCalls && krakenStats.pointLights <= BUDGET.pointLights, `Kraken: ${krakenStats.drawCalls} draw calls, ${krakenStats.pointLights} point lights`);
+    await kraken.close();
+
+    // An ambush at sea: no keep, ghosts hunting the ship, and the Will-o'-Wisp drawing their fire.
+    const ambush = await openGame(browser, base, '?seed=smoke-test&scenario=practice-ambush', errors);
+    await ambush.keyboard.press('KeyW');
+    await sleep(4000);
+    await ambush.keyboard.down('KeyX');
+    await sleep(400);
+    await ambush.keyboard.up('KeyX');
+    const ambushBattle = await ambush.evaluate(() => window.__ghostlight.battle());
+    const ambushPowers = await ambush.evaluate(() => window.__ghostlight.powers());
+    await ambush.screenshot({ path: join(SHOTS, '20-ambush.png') });
+    check(ambushBattle && ambushBattle.mode === 'ambush' && ambushBattle.structuresStanding === 0 && ambushBattle.ghosts === 2, `the ambush is fought round a bare reef against ${ambushBattle?.ghosts} ghost ships`);
+    check(ambushPowers && ambushPowers.wisp, "X lights the Will-o'-Wisp");
+    await ambush.getByRole('button', { name: 'Retreat' }).click();
+    await ambush.waitForFunction(() => window.__ghostlight.resultShowing(), null, { timeout: 10000 }).catch(() => {});
+    check(await ambush.locator('.result-title').textContent().then((t) => t === 'You got away'), 'retreating from an ambush sails clear');
+    await ambush.close();
+
+    // The open sea: fog banks and drifters, the flare, the wardrobe and the day's bounties.
+    const sea = await openGame(browser, base, '?skipIntro', errors);
+    await sleep(1500);
+    await sea.keyboard.press('KeyF');
+    await sleep(1200);
+    const seaState = await sea.evaluate(() => window.__ghostlight.sea());
+    const seaStats = await sea.evaluate(() => window.__ghostlight.stats());
+    check(seaState.banks === 6 && seaState.drifters === 3, `the sea holds ${seaState.banks} fog banks and ${seaState.drifters} drifters`);
+    check(seaState.flare, 'F fires a flare at sea');
+    check(seaStats.drawCalls <= BUDGET.drawCalls && seaStats.pointLights <= BUDGET.pointLights, `Sea with a flare: ${seaStats.drawCalls} draw calls, ${seaStats.pointLights} point lights`);
+    await sea.keyboard.press('Tab');
+    await sleep(600);
+    await sea.getByRole('tab', { name: 'Captain' }).click();
+    await sea.locator('.bp-swatch', { hasText: /^Black sails$/ }).first().click();
+    await sleep(800);
+    await sea.locator('.bp-swatch', { hasText: /^Skull$/ }).first().click();
+    await sleep(800);
+    const worn = await sea.evaluate(() => window.__ghostlight.costume());
+    check(worn && worn.sail === 'black' && worn.figurehead === 'skull', 'the wardrobe dresses the ship in black sails and a skull figurehead');
+    check((await sea.locator('.bp-swatch-locked').count()) > 0, 'locked costumes say what unlocks them');
+    await sea.screenshot({ path: join(SHOTS, '21-wardrobe.png') });
+    await sea.keyboard.press('Tab');
+    await sleep(500);
+    await sea.keyboard.press('KeyL');
+    await sleep(500);
+    await sea.getByRole('tab', { name: 'Bounties' }).click();
+    await sleep(800);
+    check((await sea.locator('.side-panel .sp-row').count()) === 3, "the Captain's Log shows today's three bounties");
+    await sea.close();
+
     // Every character in a row, for the art.
     const crew = await openGame(browser, base, '?scenario=lineup', errors);
     await sleep(3500);

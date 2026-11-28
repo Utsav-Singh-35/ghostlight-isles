@@ -53,6 +53,8 @@ export interface Troop {
   readonly facing: number;
   readonly struckAt: number;
   readonly dead: boolean;
+  /** Raised by Dead Man's Call: it fights on as a ghost until this tick, then falls again. */
+  readonly risenUntil?: number;
 }
 
 export interface Gate {
