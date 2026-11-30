@@ -7,6 +7,12 @@ The Blood Moon and the ghost fleet. On a shared clock, the moon turns red for ev
 - **Blood Moon window**: `BLOOD_MOON.durationSeconds` out of every `BLOOD_MOON.periodSeconds`, counted from the Unix epoch, the same for everyone.
 - **Summoned moon**: a personal Blood Moon a player can call up, at most once per `BLOOD_MOON.summonCooldownSeconds` (for judges and the impatient).
 - **Rest**: after a ghost raid the fleet leaves the island alone for `BLOOD_MOON.restMinutes`, unless summoned.
+- **Ghost fleet**: the ghost ships that sail for the captain's own Last Light. `fleetFor(profile)` sets how many there are and their level.
+- **Siege** (also **ghost raid**): the battle in `siege` mode at Last Light, the ghost fleet against the captain's defenses, ship and garrison.
+- **Fleet level**: 1 to `GHOSTS.maxLevel`. It sets each ghost ship's health and damage (`GHOSTS.hp`, `GHOSTS.damage`).
+- **Ghost raid repelled**: a siege that ends with every ghost ship sunk before the keep falls (`reason: 'repelled'`). Holding out until dawn doesn't count.
+- **Cursed gold**: the loot ghost ships pay (`resources.cursedGold`). It shares the gold cap with plain gold and buys the same things.
+- **Cleansing**: the chapel in the base panel takes all of a captain's cursed gold and gives it back as plain gold later.
 
 ## Requirements
 
@@ -35,6 +41,7 @@ The Blood Moon and the ghost fleet. On a shared clock, the moon turns red for ev
 1. WHEN a siege finishes, THE Handler SHALL replay it and pay `REWARDS.ghostShipCursedGold` cursed gold and `REWARDS.ghostShipEctoplasm` ectoplasm per ghost ship sunk, up to the storage cap, and `REWARDS.infamyPerGhostShip` infamy each.
 2. WHEN the ghosts destroyed part of the island, THE Handler SHALL take `REWARDS.raidShare × destruction` of storage, cursed gold first.
 3. WHEN a siege finishes, THE Handler SHALL rest the island for `restMinutes` and end any summoned moon.
+4. IF a finish names a siege that is not the captain's pending siege, THEN THE Handler SHALL refuse it and change nothing, so each siege is settled once.
 
 ### Requirement 4: Cursed gold
 **User Story:** As a captain, I want to decide what to do with cursed gold, so that greed has a cost.
@@ -43,3 +50,12 @@ The Blood Moon and the ghost fleet. On a shared clock, the moon turns red for ev
 1. THE Economy SHALL spend cursed gold before plain gold.
 2. WHEN the captain cleanses at the chapel, THE Handler SHALL take all their cursed gold and return it as plain gold after `BLOOD_MOON.cleanseSeconds`, once, up to the storage cap.
 3. THE base panel SHALL show the next fleet's size and how cursed gold changes it.
+4. IF the captain holds no cursed gold, or the chapel is already cleansing, THEN THE Handler SHALL refuse the cleanse and change nothing.
+
+## Out of scope
+- Blood Moon bargains, the kraken and ghost boarders. They change sieges, but each has its own spec: `blood-moon-bargains`, `kraken` and `landing-parties`.
+- Fleets that attack other captains' islands, sail the open sea or fight several captains at once. Raids between players don't use the Blood Moon.
+- Retreating from a siege. Last Light is never abandoned: a siege has no Retreat button, and the battle ignores the retreat flag.
+- A Blood Moon in a custom `?seed` sea. There the game never turns the moon red, sends no fleet and won't summon one.
+- Cleansing part of the cursed gold, or calling a cleanse off.
+- The `practice-siege` scenario (`?scenario=practice-siege`). It is a fixed siege for tests and screenshots: it needs no Blood Moon and saves nothing.

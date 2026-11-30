@@ -10,9 +10,9 @@
     - **Validates: Requirements 3.1 to 3.4, 4.1, 4.2**
 
 - [x] 2. The handler
-  - [x] 2.1 `server/api.ts`: router, JSON and size checks, tokens and hashes, guest, profile, rename, collect
+  - [x] 2.1 The handler: JSON and size checks (`server/api.ts`), the router (`router.ts`), tokens, hashes and saving (`players.ts`), guest, profile, rename and collect (`account.ts`)
     - _Requirements: 1.1 to 1.4, 2.1 to 2.4_
-  - [x] 2.2 Stores: memory, localStorage, Netlify Blobs; the Netlify Function; the Vite dev and preview middleware
+  - [x] 2.2 Stores: memory, localStorage, Netlify Blobs (replaced by MongoDB on Nov 28: accounts spec, task 1.1); the Netlify Function; the Vite dev and preview middleware
     - _Requirements: 5.2, 5.3_
   - [x]* 2.3 Property tests
     - **Property 4: Profiles round-trip**

@@ -9,7 +9,13 @@ Real accounts for Ghostlight Isles. A player can pick a unique username and a pa
 - **Registered captain**: a captain with a username and a password.
 - **Token**: a JSON Web Token signed with HMAC-SHA256 (`HS256`) using the server's `JWT_SECRET`. Its subject is the player id; it also carries the captain's token version and an expiry.
 - **Password hash**: `pbkdf2-sha256$<iterations>$<salt>$<hash>`, from PBKDF2 with SHA-256 and a random 16-byte salt.
-- **Store**: where records are kept: MongoDB online, localStorage offline, memory in tests and the preview server.
+- **Store**: where records are kept: MongoDB online, localStorage offline, memory in tests, in the preview server and in the dev server when `MONGODB_URI` isn't set.
+- **Handler**: the game server's request handler, `handle()` in `src/server/api.ts` (persistence spec).
+- **Token version**: a number kept for each captain. A token works only while it carries the captain's current version; registering raises it.
+- **Old guest token**: `<player id>.<secret>`, the guest token used before accounts. The server keeps only a SHA-256 hash of its secret, the **token hash**.
+- **Leaderboard entry**: a captain's public record, `index:<id>`: name, username (registered captains only), infamy, home level, protection and base rating.
+- **Account panel**: the panel the account button opens. A guest sees two tabs, Sign up and Log in, each with its own form; a registered captain sees their username and Log out.
+- **Captain bar**: the strip that shows the captain's name, resources and where progress is saved.
 
 ## Requirements
 
@@ -17,7 +23,7 @@ Real accounts for Ghostlight Isles. A player can pick a unique username and a pa
 **User Story:** As a player, I want a unique username, so that other captains can find me and know who I am.
 
 #### Acceptance Criteria
-1. WHEN a guest picks a username and password, THE Handler SHALL accept usernames of 3 to 16 letters, digits or underscores starting with a letter, and passwords of 8 to 72 characters, and reject anything else with 400.
+1. WHEN a guest picks a username and password, THE Handler SHALL accept usernames of 3 to 16 letters, digits or underscores starting with a letter, and passwords of 8 to 72 characters of valid text, and reject anything else with 400.
 2. THE Handler SHALL never give one username to two captains, ignoring case, even when two players ask for it at the same moment.
 3. IF a username is taken, THEN THE Handler SHALL answer 409 and change nothing.
 4. WHEN a guest registers, THE Handler SHALL keep every part of their progress, and their captain's name SHALL become their username.
@@ -41,7 +47,7 @@ Real accounts for Ghostlight Isles. A player can pick a unique username and a pa
 2. THE Handler SHALL never return a password hash, a token hash or a token version in any response.
 3. WHEN a request carries a token that is malformed, signed with another key, altered, expired, for another algorithm, or from an older token version, THE Handler SHALL answer 401 and change nothing.
 4. WHEN a guest registers, THE Handler SHALL raise their token version, so tokens issued before the password was set stop working.
-5. THE Server SHALL read `MONGODB_URI`, `MONGODB_DB` and `JWT_SECRET` from environment variables only. IF `MONGODB_URI` or `JWT_SECRET` is missing online, THEN the health check SHALL fail and the game SHALL play offline on the device, rather than run with an unsafe default.
+5. THE Server SHALL read `MONGODB_URI`, `MONGODB_DB` and `JWT_SECRET` from environment variables only. IF `MONGODB_URI` is missing, or `JWT_SECRET` is missing or shorter than 32 characters, online, THEN the health check SHALL fail and the game SHALL play offline on the device, rather than run with an unsafe default.
 6. THE Handler SHALL keep accepting guest tokens issued before this change (`<id>.<secret>`), so no guest loses their captain.
 
 ### Requirement 4: Storage
@@ -59,7 +65,15 @@ Real accounts for Ghostlight Isles. A player can pick a unique username and a pa
 
 #### Acceptance Criteria
 1. THE Game SHALL show an account button. For a guest it SHALL read "Sign up / Log in" and open a panel with two tabs, Sign up (keeping their progress, with the password typed twice) and Log in; for a registered captain it SHALL show the username and offer to log out.
-6. THE Title screen SHALL say whether the player is a guest or signed in, and offer Sign up and Log in to a guest; THE Captain bar SHALL tell a guest their captain lives only in this browser, with a button to sign up.
 2. THE Captain bar SHALL show "Guest" next to a guest's name.
 3. WHEN a login or logout switches captains, THE Game SHALL reload, so nothing from the previous captain stays on screen.
 4. THE Form SHALL say why a username or password was refused, in plain words.
+6. THE Title screen SHALL say whether the player is a guest or signed in, and offer Sign up and Log in to a guest; THE Captain bar SHALL tell a guest their captain lives only in this browser, with a button to sign up.
+
+## Out of scope
+- Password reset or recovery. The game asks for no email, so a forgotten password can't be recovered.
+- Changing a username or a password after registering, and deleting an account.
+- Email, social logins and two-factor sign-in.
+- Logging out other devices. A token lasts `ACCOUNTS.tokenDays` (30 days); only registering retires older tokens.
+- Taking an offline account online. An account made while offline lives in that browser only.
+- Merging captains. Logging in switches to the account's captain and leaves the guest on the device, unmerged.

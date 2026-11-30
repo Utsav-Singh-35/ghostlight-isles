@@ -250,6 +250,7 @@ export class BasePanel {
         const to = from === 'ship' ? 'island' : 'ship';
         const full = space[to] - used[to] < stats.space ? 'No room there' : null;
         row.append(this.button(from === 'ship' ? 'Send one ashore' : 'Take one aboard', '', full, () => this.handlers.moveTroop(type, from)));
+        row.append(this.button(from === 'ship' ? 'Dismiss one from aboard' : 'Dismiss one from ashore', 'No refund', null, () => this.handlers.dismissTroop(type, from), 'bp-remove'));
       }
       body.append(row);
     }
@@ -370,7 +371,10 @@ export class BasePanel {
     // Captains saved before a part existed don't have it yet.
     const level = profile.weapons[part] ?? 0;
     const row = el('div', 'bp-slot');
-    row.append(el('div', 'bp-slot-name', `${SHIP_PART_NAMES[part]}: ${level === 0 ? 'locked' : `level ${level} of 3`}`), el('p', 'bp-role', partDetail(part, level)));
+    // Support boats stop at two; every other part has three levels.
+    const most = part === 'boats' ? TROOPS.maxBoats : 3;
+    const status = level === 0 ? 'locked' : part === 'boats' ? `${level} of ${most}` : `level ${level} of ${most}`;
+    row.append(el('div', 'bp-slot-name', `${SHIP_PART_NAMES[part]}: ${status}`), el('p', 'bp-role', partDetail(part, level)));
     const cost = shipUpgradeCost(profile, part);
     if (cost) {
       const verb = level === 0 ? 'Unlock' : 'Upgrade';

@@ -25,3 +25,4 @@
   - [x] 5.2 Search by username; the raider named on the defender's report, with a Raid back button
   - _Requirements: 5.1 to 5.4_
   - [x]* 5.3 Properties 5 and 6, a search example, smoke checks for the stars
+    - **Validates: Requirements 5.1 to 5.4**

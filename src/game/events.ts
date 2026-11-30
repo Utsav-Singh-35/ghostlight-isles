@@ -58,12 +58,14 @@ export class SeaEventsController {
   /** The Blood Moon whose bargain the captain waved away. */
   private declined: string | null = null;
 
+  /** `column` is the captain's column on the left: the caller's card stacks under the orders there. */
   constructor(
     private readonly host: EventHost,
     overlay: HTMLElement,
+    column: HTMLElement,
   ) {
     this.bargainCard = new ChoiceCard(overlay, 'cc-bargain');
-    this.visitCard = new ChoiceCard(overlay, 'cc-visit');
+    this.visitCard = new ChoiceCard(column, 'cc-visit');
     this.krakenNotice = createNotice(overlay, 'notice-kraken');
   }
 
@@ -144,7 +146,7 @@ export class SeaEventsController {
     const visitor = visitorAt(profile, now);
     if (visitor && free && !fleet && !krakenUp) {
       const bounty = Math.round(visitor.demand * VISITS.trickBounty);
-      this.visitCard.show(`${visitor.name} drops anchor at Last Light`, [`"Trick or treat!" They want ${visitor.demand} gold.`, `A treat buys peace, and sometimes they leave a treasure map. Refuse, and their haunted crew plays a trick on Last Light: beat it for ${bounty} gold, lose and they take ${visitor.demand}.`], [
+      this.visitCard.show(`${visitor.name} drops anchor at Last Light`, [`"Trick or treat!" They want ${visitor.demand} gold. A treat buys peace, and sometimes a treasure map.`, `Refuse, and their haunted crew attacks Last Light: win ${bounty} gold, or lose ${visitor.demand}.`], [
         { label: `Give a treat (${visitor.demand} gold)`, run: () => void this.treat() },
         { label: 'Refuse', detail: 'Fight their trick at Last Light', primary: true, run: () => void this.refuse() },
       ]);

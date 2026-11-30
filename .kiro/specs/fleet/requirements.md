@@ -8,6 +8,11 @@ A captain's fleet: three classes of ship (sloop, brig and galleon), a choice of 
 - **Flagship**: the ship the captain sails and steers.
 - **Escort**: another of the captain's ships that sails with the flagship and fights by itself.
 - **Fleet**: every ship the captain owns, at most `FLEET.maxShips`.
+- **Room aboard**: the space for the landing party on the flagship (`spaceFor(profile).ship`, landing-parties spec).
+- **Shipwright**: the base panel's tab for the ship's parts, the fleet and the crew.
+- **Locked target**: the structure or revealed ghost the captain chose with T or a click (fort-assault spec).
+- **Revealed ghost ship**: a ghost ship that can be seen and aimed at: near the flagship's stern lantern or a standing Spirit Lantern, or while the Bat Swarm is out (`isRevealed`).
+- **Trial**: a new captain's first `ECONOMY.trialBattles` battles, in which every ship weapon is lent at level 1 or more (base-building spec).
 
 ## Requirements
 
@@ -45,3 +50,12 @@ A captain's fleet: three classes of ship (sloop, brig and galleon), a choice of 
 1. WHEN the captain presses H with a Harpoon Gun fitted and ready, THE Ship SHALL fire one heavy bolt at the locked target, or the nearest target within range in any direction, and do nothing when none is in range.
 2. WHEN the captain presses V with a Rocket Volley fitted and ready, THE Ship SHALL fire a spread of rockets at the locked target or the nearest structure within range, hurting structures, ships and enemy troops where each lands, never its own side.
 3. THE Shipwright SHALL sell both in three levels, and a new captain's trial SHALL lend both.
+
+## Out of scope
+- Selling, scrapping or losing a ship for good. A captain keeps every ship bought, and a sunk escort sails again in the next battle.
+- Upgrading one ship on its own. The captain's hull, cannon and weapon levels apply to the flagship only; an escort has a fixed health by class and fires level-1 cannonballs.
+- Steering escorts or giving them orders.
+- Escorts in the open sea. They appear only in battles.
+- Escorts with Salt Shot, Witchfire, the Bat Swarm, the mortar, the harpoon, rockets or troops aboard.
+- Ship-to-ship battles between players. Live multiplayer waits until after the hackathon.
+

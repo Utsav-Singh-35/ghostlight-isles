@@ -21,6 +21,12 @@ async function free(ctx: ServerContext, profile: Profile, title: string, detail:
 
 route('POST', '/locker/escape', true, async ({ ctx, profile }) => {
   requireSunk(profile);
+  // An escape already under way keeps its puzzle and its clock: asking again can't reroll a hard one.
+  const open = profile.battle;
+  if (open && open.kind === 'locker') {
+    const left = Math.max(0, Math.ceil(LOCKER.puzzleSeconds - (ctx.now() - open.startedAt) / 1000));
+    return { profile: publicProfile(profile), ticket: { id: open.id, puzzleSeed: open.puzzleSeed, seconds: left } };
+  }
   const id = randomHex(ctx, 8);
   const battle: PendingBattle = { id, kind: 'locker', setup: null, puzzleSeed: ctx.random(), target: 'locker', startedAt: ctx.now() };
   const next = { ...profile, battle };

@@ -16,7 +16,7 @@ import {
   type InputEvent,
 } from './battle';
 import { fortWalls, type DefenseType } from './layout';
-import { troopTotal, type TroopCounts } from './troops';
+import { stepTroops, troopTotal, type Troop, type TroopCounts } from './troops';
 
 const SLOW = 60_000;
 const RUNS = { numRuns: 40 };
@@ -383,5 +383,23 @@ describe('landing-parties spec: examples', () => {
     expect(end.gate?.destroyed).toBe(true);
     expect(end.troops.find((t) => t.type === 'powderMonkey')!.dead).toBe(true);
     for (const t of end.troops) if (t.type === 'buccaneer') expect(t.hp).toBe(t.maxHp);
+  });
+});
+
+describe('landing-parties spec: siege-breakers in a garrison', () => {
+  // Found by the spec review (Nov 28): a garrison's Anchor Brutes and Powder Monkeys stood idle
+  // against ghost boarders, because they only ever went for structures and the gate.
+  it('a garrison Anchor Brute and Powder Monkey turn on ghost boarders when nothing needs smashing', () => {
+    const troop = (id: number, type: Troop['type'], side: Troop['side'], x: number): Troop => {
+      const hp = TROOPS.types[type].hp;
+      return { id, type, side, x, z: 0, hp, maxHp: hp, cooldown: 0, slowedUntil: 0, postX: x, postZ: 0, facing: 0, struckAt: -100, dead: false };
+    };
+    const troops = [troop(1, 'brute', 'island', 0), troop(2, 'powderMonkey', 'island', 0.5), troop(3, 'bosun', 'ghost', 2), troop(4, 'bosun', 'ghost', -2)] as Array<{ -readonly [K in keyof Troop]: Troop[K] }>;
+    for (let tick = 1; tick <= 120; tick++) stepTroops({ tick, siege: true, beachRadius: 40, wallRadius: 0, structures: [] }, troops, null);
+    const bosuns = troops.filter((t) => t.type === 'bosun');
+    // Before the fix the Brute never struck; now it swings at a boarder, and the Powder Monkey's blast lands.
+    expect(troops.find((t) => t.type === 'brute')!.struckAt).toBeGreaterThan(0);
+    expect(bosuns.some((b) => b.hp < b.maxHp)).toBe(true);
+    expect(troops.find((t) => t.type === 'powderMonkey')!.hp).toBe(0);
   });
 });

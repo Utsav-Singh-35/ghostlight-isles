@@ -462,11 +462,18 @@ export const BLOOD_MOON = {
   durationSeconds: 180,
   /** A player may summon their own Blood Moon this often. */
   summonCooldownSeconds: 120,
+  /** The warning before the fleet reaches Last Light: under the shared moon, and after a summon (long enough to read the bargains). */
+  warningSeconds: 20,
+  summonWarningSeconds: 15,
   /** Ghost fleet size: this many ships, plus one per this much cursed gold held. */
   baseFleet: 2,
   cursedGoldPerExtraShip: 150,
-  /** After a ghost raid the fleet leaves the island alone this long, unless summoned. */
-  restMinutes: 10,
+  /**
+   * After a ghost raid the fleet leaves the island alone this long, unless summoned. At least the
+   * moon's 3 minutes, so one Blood Moon brings one siege; at most the 5 minutes between moons, so a
+   * siege never swallows the next Blood Moon.
+   */
+  restMinutes: 5,
   /** Cleansing cursed gold at the chapel takes this long. */
   cleanseSeconds: 600,
 } as const;

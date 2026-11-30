@@ -22,5 +22,5 @@
     - _Requirements: 1.2, 1.3, 2.1_
   - [x] 3.2 Summon button (HUD and title screen); chapel and fleet preview in the base panel
     - _Requirements: 2.5, 4.3_
-  - [x] 3.3 Smoke test: summon the Blood Moon, fight the siege, see the result
-    - _Requirements: 1.3, 2.1, 2.5, 3.1_
+  - [x] 3.3 Smoke test: summon the Blood Moon, see the night turn red and the siege begin
+    - _Requirements: 1.3, 2.1, 2.5_

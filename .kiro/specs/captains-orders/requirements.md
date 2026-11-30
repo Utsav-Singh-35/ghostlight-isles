@@ -6,6 +6,9 @@ A first-minute tutorial for new captains and hackathon judges. A small "Captain'
 ## Glossary
 - **Order**: one step of the tutorial, with a plain-English instruction.
 - **Done set**: the orders the player has carried out, saved on this device.
+- **Card**: the "Captain's orders" panel under the captain bar.
+- **Standard sea**: the world from the default seed, where progress counts. A sea opened with `?seed=` is for exploring.
+- **In reach**: the nearest island whose shore is within 140 m is haunted and not yet the captain's. 140 m is the distance at which the game offers to attack it.
 
 ## Requirements
 
@@ -28,3 +31,11 @@ A first-minute tutorial for new captains and hackathon judges. A small "Captain'
 3. WHEN the player builds a defense, starts a siege or starts a raid, THE Game SHALL mark the matching order done.
 4. THE Game SHALL never mark a done order as not done, and SHALL save the done set on this device.
 5. WHEN an order is done during play, THE Game SHALL play a soft chime.
+
+## Out of scope
+- Keeping the done set with the account. It lives on this device, so on another device the orders start again, though the profile still ticks off capture, build, moon and raid.
+- Bringing the card back after "Hide" or after the last order.
+- Orders for the later systems: the Tavern, the fleet, sea events, the kraken and bounties.
+- Rewards for carrying out an order.
+- Orders in a sea opened with `?seed=`.
+

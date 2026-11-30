@@ -59,8 +59,9 @@ export function stepShip(ship: ShipState, input: ShipInput, dtIn: number, stats:
 
   const targetSpeed = stats.maxSpeed * sail * (1 - stats.turnDrag * Math.abs(rudder));
   const rate = ship.speed < targetSpeed ? stats.accel : stats.decel;
-  // A ship faster than its current top speed (a slowed ghost) sheds speed at `decel`.
-  const speed = clamp(moveToward(ship.speed, targetSpeed, rate * dt), 0, SHIP.maxSpeed);
+  // A ship faster than its current top speed (a slowed ghost) sheds speed at `decel`. Faster hulls
+  // (a sloop, a support boat) may reach their own top speed; nothing goes faster than the fastest.
+  const speed = clamp(moveToward(ship.speed, targetSpeed, rate * dt), 0, Math.max(SHIP.maxSpeed, stats.maxSpeed));
 
   const steerage =
     stats.minSteerage + (1 - stats.minSteerage) * clamp(speed / stats.steerageSpeed, 0, 1);

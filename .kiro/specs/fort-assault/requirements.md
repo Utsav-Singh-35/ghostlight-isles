@@ -9,6 +9,16 @@ Richer fort battles. The captain can select a haunted island from afar and read 
 - **Treasure vault**: a fort structure that fires nothing; destroying it adds its gold to the capture reward.
 - **Powder store**: a fort structure that fires nothing; when destroyed it explodes and damages every structure and the player's ship nearby.
 - **Bonus target**: a treasure vault or powder store. Bonus targets don't count toward destruction, stars or the end of the battle.
+- **Game**, **Simulation**: the client glue and HUD, and the pure battle rules, as in the combat spec.
+- **Handler**: the server route that finishes a capture, `POST /captures/finish`.
+- **Shipwright**: the base panel's tab where the captain refits the ship.
+- **Fort generator**: `fortLayout` in `src/sim/layout.ts`, which builds a haunted island's fort from its seed and level.
+- **Result card**: the panel that shows how a battle ended.
+- **Label range**: 350 m from the ship to an island's shore (`LABEL_RANGE`).
+- **Dawn clock**: the fort's time limit, `FORTS.timeLimitSeconds` for its level.
+- **Island ghosts**: a haunted fort's own ghost ships (combat spec, Requirement 3.5).
+- **Tower**: a Cannon Tower, Spirit Lantern or Bone Catapult.
+- **Base reward**: `REWARDS.captureGold` and `REWARDS.captureEctoplasm` for the fort's level.
 
 ## Requirements
 
@@ -18,8 +28,8 @@ Richer fort battles. The captain can select a haunted island from afar and read 
 #### Acceptance Criteria
 1. WHEN the player clicks a haunted island's label, THE Game SHALL select that island and show its fort report while it is within label range.
 2. THE fort report SHALL list the fort's level, its towers by type, mines, island ghosts, bonus targets, dawn clock and every part of its reward, in words.
-3. WHILE the selected island is within 140 m of the ship, THE fort report SHALL offer to attack it (key 1); otherwise it SHALL say how far to sail.
-4. WHEN no island is selected, THE Game SHALL report the nearest island within 140 m, as before.
+3. WHILE the selected island's shore is within 140 m of the ship, THE fort report SHALL offer to attack it (key 1); otherwise it SHALL say how far to sail.
+4. WHEN no island is selected, THE Game SHALL report the nearest island whose shore is within 140 m, as before.
 
 ### Requirement 2: Targeting
 **User Story:** As a captain in battle, I want to choose what my guns shoot, so that I can take out the most dangerous tower or the powder store first.
@@ -53,3 +63,10 @@ Richer fort battles. The captain can select a haunted island from afar and read 
 1. WHEN a fort is captured, THE Handler SHALL pay the fort's base reward plus: `REWARDS.towerBounty` gold per level of every tower destroyed, up to `REWARDS.speedBonus` of the base gold by the share of the dawn clock left, `REWARDS.ghostShipEctoplasm` ectoplasm and `REWARDS.islandGhostGold` gold per island ghost sunk, and `FORTS.vaultGold` per treasure vault destroyed, all from the server's replay.
 2. THE result card SHALL show each part of the reward on its own line.
 3. A battle that doesn't capture the fort SHALL pay nothing.
+
+## Out of scope
+- A server check on distance. The 140 m attack range and the label range are the client's; the server doesn't know where the ship is.
+- Locks for anything but the player's own guns. Towers, ghosts, escorts and support boats ignore the lock.
+- Locking mines, or ghosts hidden in the fog. T never picks either; a locked ghost that slips into the fog stays locked, but nothing aims at it until it is revealed again.
+- Treasure and powder on living islands, in sieges and in ambushes. Only haunted forts have bonus targets.
+- Selecting a fort by clicking the island itself. Only its label is a button.

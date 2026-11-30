@@ -108,7 +108,7 @@ async function main() {
       const ext = gl?.getExtension('WEBGL_debug_renderer_info');
       return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : 'unknown';
     });
-    await sleep(2500);
+    await page.waitForFunction(() => window.__ghostlight.captain() !== null, null, { timeout: 15000 }).catch(() => {});
     const captain = await page.evaluate(() => window.__ghostlight.captain());
     check(captain && captain.online === true && captain.name.length > 1, `a guest captain is created online (${captain?.name})`);
     check(captain && captain.resources.gold === 600, 'a new captain starts with 600 gold');
@@ -331,6 +331,8 @@ async function main() {
     await sleep(3000);
     const red = await moon.evaluate(() => window.__ghostlight.moon());
     check(red.red > 0.5 && red.fleetComing, `summoning turns the night red and the fleet sets out (red ${red.red.toFixed(2)})`);
+    const bargains = await moon.locator('.cc-bargain:not([hidden]) .cc-choice').count();
+    check(bargains === 4, `while the fleet sails, the Blood Moon offers its three bargains and "No bargain" (${bargains} choices)`);
     await moon.screenshot({ path: join(SHOTS, '13-blood-moon.png') });
     await moon.waitForFunction(() => window.__ghostlight.mode === 'battle', null, { timeout: 15000 }).catch(() => {});
     await sleep(10000);

@@ -6,7 +6,9 @@ Sound for Ghostlight Isles, made entirely in code with the Web Audio API, so the
 ## Glossary
 - **Cue**: one battle sound to start this frame, with a loudness and a stereo position.
 - **Listener**: the player's ship, with the camera's right-hand direction on the sea plane.
-- **Critical cue**: a cue that carries news the player needs: a structure destroyed, the keep falling, a mine, the player's ship sinking or a ghost ship sinking.
+- **Critical cue**: a cue that carries news the player needs (`CRITICAL_CUES`): an explosion (a structure destroyed, a powder store going up, a support boat or escort sinking, a Powder Monkey's blast or the gate falling), the keep falling, a mine, the player's ship sinking or a ghost ship sinking.
+- **Ambience**: the sounds that play all the time: the sea, the rush of water along the hull, the wind and, under the Blood Moon, a drone.
+- **Result card**: the card that shows how a battle, the Locker's escape or a sea event turned out.
 
 ## Requirements
 
@@ -45,3 +47,12 @@ Sound for Ghostlight Isles, made entirely in code with the Web Audio API, so the
 2. THE Sound system SHALL not start audio before the player's first click or key press, as browsers require.
 3. WHILE sound is off or the tab is hidden, THE Sound system SHALL suspend audio processing.
 4. IF the browser has no Web Audio, THEN THE Game SHALL run silently without errors.
+
+## Out of scope
+- Music. The only tones that last are the ambience and the Blood Moon's drone.
+- Sound files, recorded voices and speech.
+- A volume slider, or separate volumes for effects and ambience. Sound is on or off.
+- Height and true 3D sound. Cues use only distance and a left-right pan on the sea plane.
+- A sound for every battle event. Heals, fallen troops, the kraken's tentacles and captain's powers make none.
+- Keeping the on/off choice with the account. It is saved on this device.
+

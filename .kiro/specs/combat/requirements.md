@@ -7,9 +7,17 @@ Ship battles for Ghostlight Isles. One deterministic battle simulation serves th
 - **Battle**: one fight at an island at the centre of a round arena.
 - **Assault**: the player's ship attacks an island's defenses (fort captures and raids).
 - **Siege**: ghost ships attack the player's island; its defenses and the player's ship fight back.
-- **Structure**: a defense or the island's keep (the lighthouse on a living island, the ghost light on a haunted one).
+- **Structure**: a defense or the island's keep (the lighthouse on a living island, the ghost light on a haunted one). Mines are defenses, but they never count toward destruction, stars or the end of a battle.
 - **Veiled**: a ghost ship that is not revealed. Only Spirit Lanterns can aim at veiled ghosts.
-- **Input events**: the player's input recorded as `[tick, rudder, sailLevel, flags]` whenever it changes.
+- **Input events**: the player's input recorded as `[tick, rudder, sailLevel, flags]` whenever it changes. The fort-assault spec adds a fifth number, the locked target.
+- **Simulation**: the pure battle rules in `src/sim/battle.ts`.
+- **Renderer**: the battle view in `src/render/battleLayer.ts`.
+- **Game**: the battle runner, keyboard and battle HUD in `src/game/` and `src/ui/`.
+- **Arena**: the circle of radius `BATTLE.arenaRadius` around the island that a battle is fought in.
+- **Ring**: the circle ghost ships sail round the island, `GHOSTS.orbitMargin` outside its collision circle.
+- **Ghost fleet**: the ghost ships that attack Last Light in a siege.
+- **Lantern light**: the circle round the player's ship in which ghosts are revealed: 20 m, 30 m with a living Navigator, 45 m with a ghost one (`BATTLE.navigatorRevealRadius`).
+- **Gunner**: a crew member who shortens the reload (`WEAPONS.gunnerReload`). A ghost Gunner's cannonballs hit ghosts at full strength.
 
 ## Requirements
 
@@ -71,3 +79,11 @@ Ship battles for Ghostlight Isles. One deterministic battle simulation serves th
 2. THE Renderer SHALL draw veiled ghosts faintly and revealed ghosts clearly, and hide unrevealed mines beyond 18 metres.
 3. THE Game SHALL show health bars, the time left, both broadsides' reload, the loaded ammo and each ability's cooldown, in words as well as bars.
 4. WHEN a battle ends, THE Game SHALL show the outcome, stars, destruction and rewards.
+
+## Out of scope
+- Battles between two live players. A raid is fought against a saved copy of the defender's island (raids spec), and live ship-to-ship play is out until after the hackathon.
+- Ships hitting each other. Only the island and the arena's edge are solid; ships pass through each other.
+- Boarding or capturing ships.
+- Line of sight. Guns fire over the island at anything in range; only the reveal rules hide ghosts.
+- Wind and waves. Neither changes a ship's speed or a shot's flight.
+- Resuming a battle. A battle left unfinished, because the page was closed or reloaded, is lost; the server keeps only the latest battle it handed out.

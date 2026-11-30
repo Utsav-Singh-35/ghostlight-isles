@@ -1965,3 +1965,22 @@ kbd {
   border-radius: 1.2rem;
   background: radial-gradient(ellipse at center, rgba(5, 10, 20, 0.62) 0%, rgba(5, 10, 20, 0.42) 55%, rgba(5, 10, 20, 0) 100%);
 }
+
+/* The caller's card stacks under the captain's orders in the left column. */
+.captain-bar .cc-visit {
+  position: static;
+  left: auto;
+  top: auto;
+  bottom: auto;
+  transform: none;
+  width: min(24rem, calc(100vw - 2.4rem));
+  margin-top: 0.5rem;
+  padding: 0.7rem 0.9rem 0.8rem;
+  text-shadow: none;
+}
+.captain-bar .cc-visit .cc-title {
+  font-size: 1rem;
+}
+.captain-bar .cc-visit .cc-line {
+  font-size: 0.8rem;
+}

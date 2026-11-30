@@ -44,7 +44,7 @@
 - [x] 4. Draw the night sea
   - [x] 4.1 Palette, renderer setup, fog, lights, sky dome with moon, stars
     - _Requirements: 6.1_
-  - [x] 4.2 `waves.ts` and the faceted ocean shader
+  - [x] 4.2 `waves.ts` and the ocean shader (first faceted; task 4.8 replaced the lighting)
     - _Requirements: 6.1, 6.2_
   - [x]* 4.3 Property test for wave heights
     - **Property 13: Wave heights are bounded**
@@ -57,6 +57,11 @@
     - _Requirements: 6.3, 6.4_
   - [x] 4.7 Camera rig: intro orbit, chase, mouse orbit, zoom
     - _Requirements: 7.1, 7.2, 7.3_
+  - [x] 4.8 Smooth sea lighting from the waves' own slopes, light-only ripples, a reflected sky, the moon's road, foam and surf
+    - _Requirements: 6.1, 6.6_
+  - [x]* 4.9 Property test for the sea's slope
+    - **Property 15: The sea's slope matches its height**
+    - **Validates: Requirement 6.6**
 
 - [x] 5. Build the HUD and the first minute
   - [x] 5.1 Intro screen, HUD, island labels, aground notice

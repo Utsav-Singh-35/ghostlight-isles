@@ -1,6 +1,6 @@
 import { Sound } from '../audio/sound';
 import type { Effect } from '../audio/synth';
-import { FLEET, KRAKEN, SEA, SHIP, TICK_SECONDS, TROOPS, WORLD } from '../sim/balance';
+import { BLOOD_MOON, FLEET, KRAKEN, SEA, SHIP, TICK_SECONDS, TROOPS, WORLD } from '../sim/balance';
 import { angleDelta } from '../sim/math';
 import { OrdersView } from '../ui/ordersView';
 import { ORDERS, currentOrder, observe, readDone, writeDone, type OrderId } from './orders';
@@ -259,6 +259,7 @@ export class App {
         battleLines: (result) => battleLines(result, this.runner?.current.setup.mode ?? 'assault'),
       },
       this.overlay,
+      this.captainBar.column,
     );
     this.keyboard.on('KeyF', () => {
       if (this.mode === 'sail') this.events.fireFlare(this.time);
@@ -499,7 +500,7 @@ export class App {
     await this.guarded(async () => {
       await session.request('POST', '/ghosts/summon');
       this.toasts.show('The moon turns red. The ghost fleet is coming for Last Light!', 'bad', 5);
-      this.fleetEta = Date.now() + 5000;
+      this.fleetEta = Date.now() + BLOOD_MOON.summonWarningSeconds * 1000;
       this.sound.play('bell');
     });
   }
@@ -532,7 +533,7 @@ export class App {
     }
     if (this.mode !== 'sail' || this.puzzle.visible || this.results.visible || this.busy) return;
     if (this.fleetEta === null) {
-      this.fleetEta = Date.now() + 20_000;
+      this.fleetEta = Date.now() + BLOOD_MOON.warningSeconds * 1000;
       this.sound.play('bell');
     }
     const left = this.fleetEta - Date.now();
@@ -804,12 +805,17 @@ export class App {
 
   private async collectTribute(): Promise<void> {
     const session = this.session;
-    if (!session || session.profile.captured.length === 0 || this.busy) return;
+    const due = session?.profile.cleanse && session.profile.cleanse.readyAt <= session.now();
+    if (!session || (session.profile.captured.length === 0 && !due) || this.busy) return;
     try {
-      const { gold } = await session.request<{ gold: number }>('POST', '/collect');
+      const { gold, cleansed } = await session.request<{ gold: number; cleansed: number }>('POST', '/collect');
       if (gold > 0) {
         this.sound.play('coin');
         this.toasts.show(`+${gold} gold in tribute from your islands`, 'good');
+      }
+      if (cleansed > 0) {
+        this.sound.play('coin');
+        this.toasts.show(`The chapel returns ${cleansed} gold, cleansed of its curse`, 'good', 4);
       }
     } catch {
       // Tribute waits for the next minute.

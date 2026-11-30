@@ -13,6 +13,10 @@ The first playable slice of Ghostlight Isles: the player sails a small pirate sh
 - **Heading**: the ship's direction in radians, in (−π, π]. Heading 0 faces +Z (south).
 - **Bearing**: the compass direction shown to the player, 0° to 360°, with north at −Z.
 - **Collision circle**: an island's radius × `WORLD.collisionScale`, plus the ship's radius.
+- **Tick**: one step of the Simulation, `TICK_SECONDS` (1/30 s) long. A step's length in seconds is its **dt**.
+- **Last Light**: the player's home island, at the centre of the world.
+- **Haunted island**: every island except Last Light.
+- **High and Low**: the two graphics settings.
 
 ## Requirements
 
@@ -70,11 +74,11 @@ The first playable slice of Ghostlight Isles: the player sails a small pirate sh
 
 #### Acceptance Criteria
 1. THE Renderer SHALL draw an animated sea with smooth wave lighting, fine ripples that catch the moon and lanterns, a reflected night sky, foam on the highest crests and surf along island shores, plus a night sky with stars and a moon, and fog that hides islands beyond about 300 metres.
-6. THE Renderer SHALL light the sea with the same slopes the waves have, so the light on the water matches the waves the ship rides.
 2. THE Renderer SHALL float the ship on the same waves the player sees, with bobbing, pitching, rolling and leaning into turns, without changing the simulation.
 3. THE Renderer SHALL show lantern glows through the fog: warm (`#FFB347`) on the player's island and ship, spectral green (`#5CFFB0`) on haunted islands.
 4. THE Renderer SHALL show a foam wake behind the ship that grows with speed, and green ghost lights drifting over haunted islands.
 5. THE Renderer SHALL interpolate between the last two simulation ticks, so motion is smooth at any frame rate.
+6. THE Renderer SHALL light the sea with the same slopes the waves have, so the light on the water matches the waves the ship rides.
 
 ### Requirement 7: Camera
 **User Story:** As a player, I want the camera to follow my ship and let me look around, so that I can see where I'm going.
@@ -91,7 +95,7 @@ The first playable slice of Ghostlight Isles: the player sails a small pirate sh
 1. WHEN the game loads, THE Game SHALL show the title, a one-line story, the controls and a Set sail button, while the camera circles the ship.
 2. WHEN the player clicks Set sail or presses a sail or steering key, THE Game SHALL hide the title and give control to the player.
 3. THE Game SHALL show the compass bearing, the sail setting, the speed in knots and the controls.
-4. WHEN an island is within 350 metres and in view, THE Game SHALL label it with its name, whether it is haunted or yours (in words, not only color), and its distance.
+4. WHEN an island's shore is within 350 metres of the ship and in view, THE Game SHALL label it with its name, whether it is haunted or yours (in words, not only color), and its distance.
 5. WHEN the ship has run aground, THE Game SHALL tell the player to turn away.
 6. IF the browser does not support WebGL 2, THEN THE Game SHALL explain that a WebGL 2 browser is needed instead of showing a blank page.
 7. IF the WebGL context is lost, THEN THE Game SHALL show a message with a Reload button.
@@ -104,3 +108,12 @@ The first playable slice of Ghostlight Isles: the player sails a small pirate sh
 2. THE Game SHALL offer High and Low graphics, and Low SHALL use pixel ratio 1, no antialiasing, a coarser sea and fewer particles.
 3. WHEN the average frame rate stays under 40 fps for 5 seconds on High, THE Game SHALL suggest switching to Low.
 4. THE Game SHALL expose read-only stats (draw calls, point lights, frame rate and the ship's state) on `window.__ghostlight` for the smoke test.
+
+## Out of scope
+- Wind. The sails drive the ship the same way on every heading.
+- Waves moving the ship. Bobbing, pitching and rolling are drawn by the Renderer and never change the Simulation.
+- Ships hitting each other. Only islands and the world's edge are solid.
+- Saving the voyage. Every visit starts at the spawn beside Last Light, and the server never sees or checks where the ship sails.
+- Other players' ships at sea. Live multiplayer sailing is out until after the hackathon.
+- Touch and gamepad steering. The sails and rudder need a keyboard; dragging the camera works with any pointer.
+- Day and weather. It is always night; the Blood Moon belongs to the ghost-fleet spec.

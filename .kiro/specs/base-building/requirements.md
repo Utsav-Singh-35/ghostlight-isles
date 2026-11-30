@@ -4,8 +4,13 @@
 Building up Last Light and the ship. The captain places defenses on the home island's tower and mine slots, upgrades them, raises the island's level for more slots and storage, and refits the ship at the shipwright. Every change goes through the server, which checks costs, slots and unlock levels.
 
 ## Glossary
-- **Tower slot / mine slot**: fixed places on Last Light, from `slotPosition` and `mineSlotPosition`. Their number grows with the home level (`LAYOUT.homeSlots`, `LAYOUT.homeMineSlots`).
+- **Tower slot / mine slot**: places spread evenly round Last Light by `slotPosition` (towers ashore) and `mineSlotPosition` (mines in the water). Their number grows with the home level (`LAYOUT.homeSlots`, `LAYOUT.homeMineSlots`). Towers and mines are numbered apart, so a tower and a mine can share a slot number.
 - **Spent**: everything paid for a defense so far (building plus upgrades).
+- **Home level**: Last Light's level, 1 to 3 (`profile.homeLevel`). It sets the slots, the storage caps and the defenses that can be built.
+- **Storage cap**: the most gold (plain and cursed together) and ectoplasm a captain can hold at their home level (`ECONOMY.goldCap`, `ECONOMY.ectoplasmCap`).
+- **Shipwright**: the base panel's tab for the ship's parts, the fleet and the crew.
+- **Trial battle**: one of a new captain's first battles, in which every ship weapon is lent at level 1 or more.
+- **Handler**: the game server's request handler (`handle` in `src/server/api.ts`). It runs the same online and offline.
 
 ## Requirements
 
@@ -41,6 +46,17 @@ Building up Last Light and the ship. The captain places defenses on the home isl
 
 #### Acceptance Criteria
 1. WHEN a captain is created, THE Profile SHALL hold `ECONOMY.trialBattles` (3) trial battles.
-2. WHILE a captain has trial battles left, THE Loadout SHALL carry every ship weapon at level 1 or more (cannons, Salt Shot, Witchfire, Bat Swarm, Pumpkin Mortar), and never below the levels they own.
+2. WHILE a captain has trial battles left, THE Loadout SHALL carry every ship weapon at level 1 or more (cannons, Salt Shot, Witchfire, Bat Swarm, Pumpkin Mortar, Harpoon Gun, Rocket Volley), and never below the levels they own.
 3. WHEN a battle finishes, THE Server SHALL use up one trial battle. Captains saved before trials existed have none.
 4. THE Shipwright and the captain bar SHALL say how many trial battles are left, and the battle HUD SHALL show lent weapons as ready.
+
+## Out of scope
+- The other rows of the Shipwright and the other tabs of the base panel. The Pumpkin Mortar is in the fort-assault spec, the Harpoon Gun, the Rocket Volley and the fleet in the fleet spec, support boats and the Tavern in the landing-parties spec, the crew in the davy-jones-locker spec, the chapel and the next fleet in the ghost-fleet spec, and the Captain tab in the captain-powers and costumes specs. They share `upgradeShip`, the panel and `src/server/base.ts`.
+- Moving a defense to another slot. The captain removes it, gets half of what it cost back, and builds again.
+- Choosing where slots stand. Raising the home level spreads the same slot numbers round a bigger ring, so existing defenses move.
+- Defenses on captured islands. Only Last Light has a base.
+- Damage that lasts between battles, and repairs. Every battle starts with every defense whole.
+- Build or upgrade timers. Every change is instant.
+- Lowering a level, or selling a ship part.
+- Lending the hull, support boats or escorts during the trial. Only weapons are lent.
+

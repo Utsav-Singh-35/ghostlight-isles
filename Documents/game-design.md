@@ -150,10 +150,10 @@ A captain owns up to **4 ships**, sails one as the **flagship** and up to **2 as
 
 ## The ghost fleet and the Blood Moon (code)
 - Every **8 minutes** (counted from the Unix epoch) the moon turns red for **3 minutes**, for every player at once. The sky, sea and fog turn red and the fog thickens.
-- When the Blood Moon rises, the fleet sails for **your** Last Light: a warning and a **20 s** countdown, then the siege (or press "Defend now"). After a siege the island **rests for 10 minutes**, so each Blood Moon brings one siege.
+- When the Blood Moon rises, the fleet sails for **your** Last Light: a warning and a **20 s** countdown, then the siege (or press "Defend now"). After a siege the island **rests for 5 minutes**, so each Blood Moon brings one siege and the next one still comes.
 - Fleet size: **2** ships, **+1 per 150 cursed gold** you hold, **+1 per home level above 1**, up to 8. Fleet level: your home level, **+1 per 3 sieges repelled**, up to 5.
 - Each ghost ship sunk pays **40 cursed gold and 8 ectoplasm** and 5 infamy. If the ghosts destroy part of the island they take up to 30% of storage by destruction, cursed gold first.
-- **"Summon the Blood Moon"** (HUD and title screen) raises a personal Blood Moon at once, for judges and the impatient; the fleet arrives 5 s later. Once every 2 minutes.
+- **"Summon the Blood Moon"** (HUD and title screen) raises a personal Blood Moon at once, for judges and the impatient; the fleet arrives **15 s** later (time to read the bargains; "Defend now" skips the wait). Once every 2 minutes.
 
 ## Cursed gold (code)
 - Ghost loot is cursed gold. It counts as gold for building and is spent first, but every 150 held adds a ship to the next fleet.

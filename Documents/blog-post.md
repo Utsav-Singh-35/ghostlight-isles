@@ -33,7 +33,7 @@ The same server code runs in three places: as a Netlify Function that saves capt
 
 ## Spec first, with Kiro
 
-I built the game with Kiro, the AI IDE, and the most useful habit was writing each system down before any code. Every system, from sailing to the Locker, got a spec: requirements, a design with numbered "correctness properties", and tasks. Each property is a sentence like "a sunk ship can't capture, raid or fight a siege", and each one became a property-based test with the same number. The game has 93 of them.
+I built the game with Kiro, the AI IDE, and the most useful habit was writing each system down before any code. Every system, from sailing to the Locker, got a spec: requirements, a design with numbered "correctness properties", and tasks. Each property is a sentence like "a sunk ship can't capture, raid or fight a siege", and each one became a property-based test with the same number. The game has 123 of them, across 22 specs, and a script fails the build if any property loses its test.
 
 Property-based tests run a rule over hundreds of random inputs, and they found things I would never have written examples for. My favorite: the wave math returned exactly 2π instead of something just below it when the time was 5e-324 seconds, the smallest number a double can hold, because subtracting it from 2π rounds back to 2π. The test shrank its failure down to that one value, and it's now a regression test.
 
@@ -41,12 +41,14 @@ Not every bug needs randomness. A test of a scripted captain attacking the first
 
 ## Hooks that remember for me
 
-Kiro's agent hooks run on events, and I set up four:
+Kiro's agent hooks run on events, and by the end I had nine:
 
-- a **session brief** that starts each session with the time left and the next feature;
-- a **commit gate** that blocks a commit unless the tests, the type check and the asset-credit check pass;
+- a **session brief** that starts each session with the time left, what the submission still needs and the spec counts;
+- a **secret guard** that stops a chat message containing a password or token before the agent sees it (I added it after pasting real credentials into a chat early on);
+- a **commit gate** that blocks a commit if a secret or a `.env` file is staged, or if the tests, the type check, the spec check or the asset-credit check fail;
+- a **push gate** that builds the game and plays it in Chrome before anything reaches GitHub;
 - a **test run after every change to the game rules**, which asks the agent to read any failing property's counterexample and decide whether the code, the property or the requirement is wrong;
-- a **credit check** for any new art or sound file.
+- agent hooks that keep the design doc in step with the numbers, check the art budget after rendering changes, ask for a spec before any new module, and check credits for new assets.
 
 The commit gate paid for itself on the first feature. Every test failed when the test runner started from a path with a lowercase drive letter, `c:\` instead of `C:\`, because the runner loaded itself twice under two spellings. The tests had passed in my own terminal, so I would have committed a suite that only worked on some machines.
 
@@ -55,6 +57,10 @@ The commit gate paid for itself on the first feature. Every test failed when the
 The last task of every spec is a smoke test that plays the real build in Chrome and saves screenshots. It found bugs that unit tests can't see: the glowing beam in the Lantern Lines puzzle was drawn on top of the mirrors and swallowed clicks, and the full-screen Davy Jones' Locker layer covered its own escape puzzle. Looking at its screenshots, I also found an island label left floating over a battle.
 
 [Screenshot: `15-davy-jones-locker.png`, the Ferryman's offer]
+
+## A film look that can't lie
+
+Late in the week I gave the High setting a cinematic night: bloom on the lanterns, a film grade with cool shadows and warm highlights, a vignette, grain, soft moon shadows, clouds and bats crossing the moon. A colour grade is exactly the kind of change that quietly breaks a game's colour code, and mine depends on warm meaning living and green meaning dead. So the grade's maths has a copy in TypeScript, and property tests run it over every brightness a light is drawn at and every Blood Moon amount. They check that lanterns stay amber, ghosts stay green and the two stay at least 90 degrees of hue apart. Another property checks that only solid, lit things cast moon shadows, so the dead cast none.
 
 ## Sound with no sound files
 

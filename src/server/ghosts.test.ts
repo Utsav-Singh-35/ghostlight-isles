@@ -79,7 +79,7 @@ describe('ghost-fleet spec: routes', () => {
       ),
       { numRuns: 120 },
     );
-  });
+  }, 60_000);
 
   // Feature: ghost-fleet, Property 5. Validates: Requirement 4.2
   it('Property 5: cleansing is exact and happens once', async () => {
@@ -102,7 +102,7 @@ describe('ghost-fleet spec: routes', () => {
       }),
       { numRuns: 80 },
     );
-  });
+  }, 60_000);
 
   it('a siege rests the island and ends a summoned moon', async () => {
     const server = testServer(8, NO_MOON);

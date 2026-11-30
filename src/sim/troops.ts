@@ -252,11 +252,13 @@ export function stepTroops(world: TroopWorld, troops: Array<Mutable<Troop>>, gat
     if (gateFoe) structureFoes.push(gateFoe);
     let foes: Foe[];
     switch (t.type) {
+      // Siege-breakers go for walls and towers; with none to break (a garrison against boarders),
+      // they turn on the enemy's troops rather than stand idle.
       case 'brute':
-        foes = structureFoes;
+        foes = structureFoes.length > 0 ? structureFoes : troopFoes;
         break;
       case 'powderMonkey':
-        foes = gateFoe ? [gateFoe] : structureFoes;
+        foes = gateFoe ? [gateFoe] : structureFoes.length > 0 ? structureFoes : troopFoes;
         break;
       case 'shieldbearer':
       case 'archer':

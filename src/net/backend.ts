@@ -91,7 +91,8 @@ class OfflineBackend implements Backend {
 export async function connectBackend(forceOffline = false): Promise<Backend> {
   if (!forceOffline) {
     const controller = new AbortController();
-    const timer = window.setTimeout(() => controller.abort(), 2500);
+    // A cold serverless start can take a few seconds; the title screen hides the wait.
+  const timer = window.setTimeout(() => controller.abort(), 6000);
     try {
       const response = await fetch('/api/health', { signal: controller.signal, cache: 'no-store' });
       const data = (await response.json()) as { ok?: boolean };

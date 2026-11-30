@@ -4,34 +4,87 @@
 Troops are a new part of `BattleState`, stepped by `stepTroops` in `src/sim/troops.ts` from inside `stepBattle`, after ships move and before towers fire, so towers can aim at troops on the tick they arrive. Everything is pure and deterministic. Troop spawns draw from their own random stream (`setup.seed ^ 0x7f00d`), so adding a garrison never changes the ship battle's random numbers; the troop step itself uses no randomness.
 
 ## Data
+- `TROOPS` in `balance.ts`: each troop type's health, damage, reach, seconds between hits, speed, space, price and the home level it needs; space aboard by hull level (`shipSpace`) and ashore by home level (`islandSpace`); the starting crew; the landing, repair, healing, taunt, gate and grapeshot numbers; and each fort level's garrison (`fortGarrison`) and boarders per ghost ship (`boarders`). Support boats steer with `SUPPORT_BOAT`.
 - `Profile.troops?: { ship: TroopCounts; island: TroopCounts }`, counts of living troop types. Missing on old saves, which means the starting crew is not given retroactively (an empty crew).
-- `Profile.weapons.boats?: number`, 0 to `TROOPS.maxBoats`.
-- `BattleSetup` gains `party?` (living counts, aboard), `garrison?` (any troop counts, on the island), `walls?` (`{ radius, gateX, gateZ, gateHp }`, forts only), `boarders?` (ghost troops each ghost ship lands, sieges only) and `loadout.boats`.
-- `BattleState` gains `troops`, `aboard` (counts still aboard), `landing` (`{ tick, x, z }` or null), `gate` (or null), `boats` and `boarded` (ghost ids that have landed boarders).
+- `Profile.weapons.boats?: number`, 0 to `TROOPS.maxBoats`. Missing means none.
+- `BattleSetup` gains `party?` (living counts, aboard), `garrison?` (on the island: any troop types on a haunted island, living types only on a living one), `walls?` (`{ radius, gateX, gateZ, gateHp }`, haunted forts only), `boarders?` (ghost troops each ghost ship lands, sieges only) and `loadout.boats`.
+- `BattleState` gains `troops`, `aboard` (counts still aboard), `landing` (`{ tick, x, z, done }` or null), `gate` (`{ x, z, hp, maxHp, destroyed }` or null), `wallRadius` (0 without walls), `boats`, `boarded` (ghost ids that have landed boarders) and `troopRng` (the troops' random number state).
+- A `Troop` has an `id`, a `type`, a `side` (`player`, `island` or `ghost`), a position, `hp` and `maxHp`, a `cooldown`, `slowedUntil` (a Drowned Grabber's grip), its post, `facing` and `struckAt` (for drawing), `dead`, and `risenUntil` (Dead Man's Call, captain-powers spec).
 - `BattleResult` gains `lost: { ship: TroopCounts; island: TroopCounts }`: dead party troops, and dead garrison troops when the garrison is the captain's own (sieges).
 
 Old setups have none of the new fields, so they play exactly as before.
 
-## Walls
-`fortWalls(islandRadius, level, seed)` in `src/sim/layout.ts` decides the fort's style, its ring of corners and which wall carries the gate. The renderer builds the walls from the same function, so the gate the troops use is the gate you see. The wall ring's radius is the gate's distance from the centre. A troop step that would cross the ring is undone unless the troop is within `TROOPS.gateHalfWidth` of the gate and the gate is down. Troops whose target is on the other side head for the gate, walking around the ring when the gate is far round it.
+## Rules
 
-## Targets
+### Each tick, inside `stepBattle`
+1. **Landing.** L lands the party when `canLand` holds: an assault, no landing yet, the ship afloat, someone aboard besides Deckhands, and the ship within `TROOPS.landReach` of the shore (`TROOPS.boatLandReach` while a support boat is afloat). The landing point is on the beach, on the ship's side of the island. The party comes ashore `TROOPS.rowSeconds` later, as many as fit under `TROOPS.maxTroops`. Deckhands stay aboard.
+2. **Boarders.** In a siege, the first time a ghost ship comes within its ring's radius plus 6 m of the centre, it lands `setup.boarders` Bone Rattlers on the beach nearest it.
+3. **Dead Man's Call.** Troops it raised fall again when their time is up (captain-powers spec).
+4. **`stepTroops`.** Each living troop, in id order, counts down its cooldown, then:
+   - A Surgeon heals the most hurt ally within its reach by `TROOPS.surgeonHeal` per second, never past full. With nobody hurt, it follows the nearest ally.
+   - A Deckhand ashore walks to the nearest damaged tower of its side and repairs it by `TROOPS.deckhandTowerRepair` per second, never past full and never the keep or treasure. With nothing to mend, it goes back to its post.
+   - Any other troop picks a target by its habits (see Targets), walks to it, and strikes when it is in reach and ready. A Powder Monkey's strike deals `TROOPS.powderGateDamage` to the gate (or its damage to a structure) and `TROOPS.powderTroopDamage` to enemy troops within `TROOPS.powderSplash`, and then it dies. Anchor Brutes and Headless Bosuns also hit enemy troops within `TROOPS.heavySplash` of the target for half damage. A Drowned Grabber slows what it hits to `TROOPS.grabSlow` of its speed for `TROOPS.grabSeconds`.
+   - Troops are then pushed apart to `TROOPS.spacing`, never off the beach or through a standing wall. Troops at 0 health fall, and a gate at 0 health opens.
+5. **Support boats** move and fire grapeshot (see Support boats).
+6. **Later in the tick** (combat spec): towers fire at enemy troops too, and a shot that hits a troop deals `TROOPS.shotDamageShare` of its damage. Deckhands still aboard patch the hull by `TROOPS.deckhandShipRepair` per second each, never past full. Troops struck down by shots fall.
+7. **At the end**, `lost` counts the dead: the party's, and in a siege the garrison's. A troop raised by Dead Man's Call still counts as dead.
+
+### Walls
+`fortWalls(islandRadius, level, seed)` in `src/sim/layout.ts` decides the fort's style, its ring of corners and which wall carries the gate. The renderer builds the walls from the same function, so the gate the troops use is the gate you see. The wall stands `fortWallRadius` from the keep: 0.34 of the island's radius, kept between 8.5 m and 21 m (numbers in `layout.ts`). The wall ring's radius is the gate's distance from the centre. A troop step that would cross the ring is undone unless the troop is within `TROOPS.gateHalfWidth` of the gate and the gate is down. Troops whose target is on the other side head for the gate, walking around the ring when the gate is far round it. A fort's garrison stands guard on a ring halfway between the keep and the wall.
+
+### Targets
 | Troop | Goes for |
 |---|---|
 | Buccaneer, Rattler, Drowned Grabber, Headless Bosun | nearest enemy troop or structure (gate included) |
 | Shieldbearer | nearest enemy troop, else structure |
-| Lantern Archer, Wraith Archer | nearest enemy troop in sight, else structure |
-| Powder Monkey | the gate while it stands, else the nearest structure |
-| Anchor Brute | nearest structure or gate; never troops |
+| Lantern Archer, Wraith Archer | nearest enemy troop anywhere on the island, else structure, shooting from range and over walls |
+| Powder Monkey | the gate while it stands, else the nearest structure, else the nearest enemy troop (its blast hurts every enemy troop within `TROOPS.powderSplash`) |
+| Anchor Brute | nearest structure or gate; enemy troops only when there is neither (a garrison against boarders) |
 | Surgeon | heals the most hurt ally within reach; otherwise follows the nearest ally |
 | Deckhand (ashore) | the nearest damaged friendly structure, to repair it |
 
-Any troop that targets troops switches to an enemy Shieldbearer within `TROOPS.tauntRadius`. Defenders (the garrison in an assault) only leave their posts for enemy troops within `TROOPS.sight` of the post, and walk back otherwise.
+Every fighting troop except Anchor Brutes and Powder Monkeys switches to the nearest enemy Shieldbearer within `TROOPS.tauntRadius`. A melee troop whose target is on the other side of a standing wall goes for the gate instead, if the gate is its enemy's.
+
+Defenders (the garrison in an assault) go only for enemy troops within `TROOPS.sight` of their post or of themselves, whatever their type, and walk back to their post otherwise. So a defending Anchor Brute or Powder Monkey fights troops. In a siege there are no walls and the structures are the garrison's own, so a garrison's Anchor Brutes and Powder Monkeys have nothing to attack and stand still.
 
 Towers add enemy troops to their targets. Troops are always visible: they stand on land, in lantern light.
 
-## Support boats
-Boats steer like ships with `BOAT` stats: in formation behind the ship, then on a station `TROOPS.boatStation` metres off the shore nearest the landing (or the ship). They fire `TROOPS.grapeshot` at enemy troops only. They are targets of class `living` for towers and ghost ships.
+### Support boats
+Boats steer like ships with the `SUPPORT_BOAT` stats, but `stepShip` caps every ship's speed at `SHIP.maxSpeed`, so a boat is no faster than the brig. They sail in formation 12 m behind the ship and 7 m to a side. Once the party is on its way, or the ship is within 70 m of the shore, they take station `TROOPS.boatStation` metres off the shore nearest the landing (or the ship), spread to either side. Every `TROOPS.grapeshot.reloadSeconds` a boat fires its pellets (`TROOPS.grapeshot`) at the nearest enemy troop within range and the troops within 3 m of it: never at a structure or a ship. Boats are targets of class `living` for towers, ghost ships and mines, and the kraken slaps them. A sunk boat is back at the next battle, because each battle's loadout comes from the profile.
+
+## Server and client
+- `POST /troops/recruit { type, post }`, `POST /troops/move { type, from }` and `POST /troops/dismiss { type, from }` run `recruitTroop`, `moveTroop` and `dismissTroop` from `sim/base.ts`. A refused command answers 400 with its reason and saves nothing. Space aboard is `TROOPS.shipSpace` for the hull level plus the flagship class's `space` (at least 2); ashore it is `TROOPS.islandSpace` for the home level.
+- `POST /ship/upgrade { part: 'boats' }` buys the next support boat for `COSTS.boats`.
+- `createProfile` gives a new captain `TROOPS.start`.
+- **Setups.** A capture's `fortSetup` takes the crew aboard as the party, `TROOPS.fortGarrison` for the fort's level as the garrison, and walls from `fortWalls` with `TROOPS.gateHp`. A raid's `raidSetup` takes the crew aboard and, as the garrison, the defender's crew ashore, or `rivalGarrison` by home level for a rival. A siege's `siegeSetup` takes the crew aboard (it can't land), the crew ashore as the garrison, and `TROOPS.boarders` for the fleet's level.
+- **After every battle**, `afterBattle` takes `result.lost` off the captain's crew with `subtractCounts`, never below zero. A profile without `troops` stays without. A raided captain's profile gets new resources, protection and a report, never a change of crew.
+- **Client.** The Tavern tab shows each type's count aboard and ashore, the space used, "Recruit aboard" and "Recruit ashore" buttons with the price, and "Send one ashore" or "Take one aboard". In battle, the party line says what L will do, L or the Land button lands the party, and C follows the fight ashore; the camera goes ashore by itself once, when the party rows off. The result card adds "Crew lost: … Recruit more at the Tavern."
+- The Tavern has no Dismiss button yet, so `/troops/dismiss` is reachable only through the API.
+
+## Error handling
+| Case | What the player sees |
+|---|---|
+| Recruiting an unknown type | 400 "Nobody of that kind drinks at this tavern." |
+| A post other than aboard or ashore | 400 "Post them aboard or ashore." (recruit), "Move them from aboard or ashore." (move) or "Dismiss them from aboard or ashore." (dismiss) |
+| An Anchor Brute below home level 2 | The Tavern's buttons say "Needs Last Light at level 2". The server answers 400 "An Anchor Brute needs Last Light at level 2." |
+| No room | The button says "No room aboard" or "No room ashore". The server answers 400 "There is no room aboard. A bigger hull holds more." or "There is no room ashore. Upgrade Last Light for more." |
+| The captain can't pay | The button says what is missing, such as "Needs 20 more gold". The server answers 400 with the price, such as "You need 120 gold." |
+| Moving or dismissing an unknown type | 400 "There is nobody like that in your crew." |
+| Moving or dismissing a troop the captain doesn't have there | 400 "You have no Cutlass Buccaneer aboard." (or ashore) |
+| Moving with no room at the other end | The button says "No room there". The server answers 400 "There is no room aboard." or "There is no room ashore." |
+| A third support boat | The shipwright offers none. The server answers 400 "Support boats is already at the highest level." |
+| L too far out | Nothing happens. The party line says "Party of N aboard: sail within 25 m of the shore, then press L." (60 m with a support boat afloat) |
+| L with nobody but Deckhands aboard | Nothing happens. The party line says "No landing party aboard. Recruit fighters at the Tavern (base panel) and post them aboard before you sail." |
+| L in a siege, or a second time | Nothing happens. |
+| A landing or boarders beyond `TROOPS.maxTroops` | Only as many as fit come ashore; the rest take no part and aren't lost. |
+| Untrusted troop fields in a setup | `cleanCounts` keeps known types only (living only for a party, and for a garrison on a living island), whole numbers, and at most `TROOPS.maxTroops` in all; the garrison gets what the party leaves. Walls are kept only on haunted islands outside sieges: the radius is clamped to 4 m to 0.6 of the island's radius, the gate is moved onto the ring, and its health is clamped to 1 to 5000 (300 if not a number). Boarders are kept only in sieges, 0 to 6. An ambush drops every troop field. `loadout.boats` is clamped to 0 to `TROOPS.maxBoats`. |
+
+## Replays
+- Troop spawns draw from their own stream, `createRng(setup.seed ^ 0x7f00d)`, stored as `troopRng`. `stepTroops` uses no randomness: ties go to the lower id, and troops are pushed apart in id order. So a garrison or a landing never changes the ships' random numbers.
+- Garrison troops take ids after the ghosts, and support boats after them. A landed party and boarders take the next free ids when they arrive.
+- A landing is part of the recorded input (`FLAG.land`, 128). The keyboard keeps a quick tap of L until the next battle tick, so the live battle and the replay land on the same tick.
+- A setup without `party`, `garrison`, `walls`, `boarders` or `loadout.boats` has no troops, no gate and no boats, and plays exactly as before.
+- Property 7 checks a live battle against the server's replay with every troop feature on.
 
 ## Correctness properties
 **Property 1: Space is never exceeded and every cost is exact.** *For any* sequence of recruit, move and dismiss commands, the ship's and the island's space never exceed their caps, each accepted recruit costs exactly its price, and every refused command changes nothing. Validates Requirements 1.2, 1.3.
@@ -51,6 +104,7 @@ Boats steer like ships with `BOAT` stats: in formation behind the ship, then on 
 **Property 8: Losses are exact.** *For any* finished battle, the captain's crew afterwards equals their crew before minus `result.lost`, never below zero, and a raided captain's crew is unchanged. Validates Requirements 7.1, 7.2.
 
 ## Testing strategy
-- Properties 2 to 7 on random setups and random input plans, with the existing battle-plan generators; the autopilot plus a landing for the "sail in and land" case.
-- Property 1 through the handler; Property 8 through the handler for captures, raids and sieges.
-- Examples: a Powder Monkey opens a gate; an Archer shoots over a standing wall; a Shieldbearer draws Rattlers; boarders land once per ghost ship.
+- **`src/sim/troops.test.ts`:** fast-check generates three kinds of battle: fort assaults with walls from `fortWalls` and a ghost garrison, raids on living islands with a living garrison, and sieges with boarders. Each has an island of radius 28 to 60 m, up to 7 random defenses, a random party (up to 5 Buccaneers, 2 Shieldbearers, 3 Archers, 2 Powder Monkeys, a Brute, a Surgeon and 2 Deckhands), 0 to 2 support boats, 0 to 3 ghost ships and a 25 to 60 s clock. Each input plan sails in at full sail for 120 to 420 ticks, then plays up to 8 stretches that steer, fire both broadsides and press L. Properties 2, 3, 5, 6 and 7 run 40 times and Property 4 25 times, each checked on every tick, with a 60 s timeout.
+- **`src/server/troops.test.ts`:** Property 1 runs 120 random sequences of up to 25 recruit, move and dismiss commands through the handler, including unknown types and posts, from 0 to 3,000 gold at home levels 1 to 3. Property 8 runs 30 times: a capture or a raid through the handler, with or without a landing, or a siege through `siegeSetup` and `afterBattle`, because a siege needs a Blood Moon to start through the handler. It also checks that the raided captain's crew is unchanged. An example checks the starting crew and refuses a Brute below home level 2, and aboard a new ship without room.
+- **Example tests:** a Powder Monkey blows the gate open and the party walks through it; a Lantern Archer shoots over a standing wall; a Shieldbearer draws the Rattlers to itself; each ghost ship lands its boarders once in a siege; Deckhands aboard patch the hull, and older setups have no troops at all. Two regressions come from Property 4 (support boats in a siege fire only at ghost boarders; a Powder Monkey spends itself on the gate and hurts nobody on its side), and one shrunk counterexample from Property 3 (a troop jostled just after the gate still crossed by the gate).
+- **Smoke test:** in the practice fort battle, holding L near the shore lands the party with a gunboat in support; the Tavern shows the starting crew aboard and ashore and recruits an Archer ashore; the crew lineup scenario stays within the draw-call budget.

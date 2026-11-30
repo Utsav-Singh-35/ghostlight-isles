@@ -10,6 +10,10 @@ The Lantern Lines puzzle is no longer a way to capture an island; it remains as 
 - **Island ghosts**: ghost ships that rise from a haunted island when its fort is attacked, and hunt the attacking ship.
 - **Lantern Lines**: the puzzle. The beam enters from the lighthouse on the grid's left edge and travels in straight lines; mirrors (`/` or `\`) turn it; rocks stop it; totems light when the beam passes through them.
 - **Capture ticket**: a pending fort battle the server has handed out, with a seed chosen by the server.
+- **Keep**: the ghost light at the heart of a haunted fort. Destroying it captures the island.
+- **Dawn**: the end of a fort battle's time limit, `FORTS.timeLimitSeconds` for its level.
+- **Tribute**: the `ECONOMY.tributePerMinute` gold each captured island pays for every whole minute.
+- **Standard sea**: the world made from `WORLD.defaultSeed` (`ghostlight-2026`). The server always uses it, and the game offers captures only there.
 
 ## Requirements
 
@@ -52,3 +56,11 @@ The Lantern Lines puzzle is no longer a way to capture an island; it remains as 
 2. THE island labels SHALL say "Yours" for captured islands.
 3. WHILE the captain holds captured islands, THE Game SHALL collect tribute every minute and show what arrived.
 4. WHEN the game uses a custom `?seed`, THE Game SHALL let the player explore but say that captures need the standard sea.
+
+## Out of scope
+- Capturing by any means but a fort battle. The Lantern Lines puzzle now only frees a ship from Davy Jones' Locker.
+- Losing a captured island. Nothing takes one back: raids take storage, and the ghost fleet besieges only Last Light.
+- Building on captured islands, or tribute that grows with the fort level. Every captured island pays the same tribute.
+- Captures in a custom `?seed` sea, which is for exploring only.
+- The rest of the fort battle, which other specs cover: the fort report, target locks, the Pumpkin Mortar, bonus targets and the full reward (`fort-assault`); ghost troops, walls and the gate (`landing-parties`); how island ghosts fight (`combat`); and treasure maps from captures (`sea-events`).
+- The title screen's practice fort ("Try a fort battle"). It uses the same `fortSetup` but saves nothing.

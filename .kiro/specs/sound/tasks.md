@@ -23,5 +23,5 @@
     - _Requirements: 1.1, 2.1 to 2.4, 3.1 to 3.3_
   - [x] 3.2 HUD sound button and the M key
     - _Requirements: 4.1_
-  - [x] 3.3 Smoke test: audio runs after the first key press, battles start cues, the button turns it off
+  - [x] 3.3 Smoke test: audio runs after the first key press, battles start cues, M turns it off and the button turns it back on
     - _Requirements: 1.1, 4.1, 4.2_

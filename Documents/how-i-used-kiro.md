@@ -6,7 +6,7 @@ Draft for the Devpost "How I used Kiro" field. Facts come from `Documents/kiro-u
 
 I built Ghostlight Isles solo for Kiroween 2026: a 3D pirate base-building game in the browser with asynchronous raids, a ghost fleet and a server that replays every battle. I brought the idea and made the calls (3D over 2D, MongoDB accounts, asynchronous raids over live multiplayer). Kiro's agent wrote the specs, the code, the tests and the tooling, and checked its own work in a real browser.
 
-The repo shows the result: 22 specs with 123 numbered correctness properties, 202 unit and property tests, a 95-check browser smoke test, and one commit per working feature.
+The repo shows the result: 22 specs with 123 numbered correctness properties, 203 unit and property tests, a 96-check browser smoke test, and one commit per working feature.
 
 ## Kiro surfaces
 

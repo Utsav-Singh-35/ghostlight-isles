@@ -10,6 +10,18 @@ Captains now have a crew of fighters as well as a ship. Each crew member is post
 - **Space**: how much room a troop takes. The ship's space rises with its hull; the island's with its home level.
 - **Wall ring**: a haunted fort's wall, as a circle the troops can't cross except through the gate.
 - **Support boat**: a small gunboat bought at the shipwright. Up to two sail with the ship.
+- **Tavern**: the base panel's tab where troops are recruited and posted.
+- **Shipwright**: the base panel's tab where the ship is refitted and support boats are bought.
+- **Server**: the game server's rules in `src/server/`.
+- **Profile**: a captain's saved record.
+- **Battle**: the battle simulation, `src/sim/battle.ts` with `src/sim/troops.ts`.
+- **Result card**: the panel that shows how a battle ended.
+- **Shore**: an island's collision circle (sailing spec). Landing reach and a boat's station are measured from it.
+- **Beach**: the land troops may stand on, within `TROOPS.beach` of the island's radius from its centre.
+- **Gate**: the one opening in a wall ring. It has `TROOPS.gateHp` health by fort level, and troops pass it only once it falls.
+- **Post**: where a defender stands guard.
+- **Ghost boarders**: the Bone Rattlers a ghost ship lands in a siege.
+- **Home level**: Last Light's level, 1 to 3.
 
 ## Requirements
 
@@ -39,6 +51,7 @@ Captains now have a crew of fighters as well as a ship. Each crew member is post
 3. A fort's ghost troops SHALL guard their posts inside the walls and fight enemy troops that come near.
 4. THE Island's towers SHALL fire at enemy troops as well as ships, at TROOPS.shotDamageShare of their damage; the player's broadsides, mortar and ghost ships SHALL not.
 5. No troop SHALL ever damage its own side.
+6. IF an Anchor Brute or a Powder Monkey has no structure or gate of the enemy's to attack (a garrison against ghost boarders), THEN it SHALL fight the nearest enemy troops instead of standing idle.
 
 ### Requirement 4: Walls and the gate
 **User Story:** As a captain, I want a fort's walls to matter, so that breaking the gate is a goal of its own.
@@ -71,3 +84,12 @@ Captains now have a crew of fighters as well as a ship. Each crew member is post
 1. WHEN a battle ends, THE Server SHALL remove exactly the troops of the captain's that died in it: party troops in attacks, garrison troops in sieges, and never more than the captain had.
 2. A raided captain SHALL lose no troops: raiders fight a saved copy of their island.
 3. THE Result card SHALL list the troops lost.
+
+## Out of scope
+- Giving troops orders. They choose their own targets; the captain chooses only when to land (L) and can watch the fight ashore (C).
+- Landing twice, or taking troops back aboard during a battle.
+- Landing in a siege or an ambush. A siege's party stays aboard, where its Deckhands still patch the hull; an ambush has no troops at all.
+- Walls on living islands. Only haunted forts have a wall ring and a gate.
+- Recruiting ghost troops. The Tavern recruits living troops only.
+- Wounds that last. Survivors start the next battle at full health; only the dead are taken off the crew.
+- Steering support boats. They follow the ship and keep station on their own.

@@ -1,4 +1,4 @@
-﻿# Design Document: blood-moon-bargains
+# Design Document: blood-moon-bargains
 
 ## Overview
 A bargain is stored on the profile against the Blood Moon it was struck for. The server reads it when it builds the next siege, and turns it into battle modifiers that the simulation cleans and applies. The curse works the same way for captures and raids.
@@ -13,7 +13,7 @@ A bargain is stored on the profile against the Blood Moon it was struck for. The
   1. Refuses an unknown choice.
   2. Refuses if no Blood Moon is up or the fleet may not sail (`fleetCanSail`).
   3. Refuses if `bargainFor()` already finds a bargain for this moon key.
-  4. Records `{ moon: moonKey(), choice }`. Dry Powder spends `floor((gold + cursed) x 0.1)`. The Veil sets `summonedUntil` to now if a summoned moon was up, raises `ghostRestUntil` to at least the moon's end and now + 10 minutes, and adds 1 to `cursed`.
+  4. Records `{ moon: moonKey(), choice }`. Dry Powder spends `floor((gold + cursed) x 0.1)`. The Veil sets `summonedUntil` to now if a summoned moon was up, raises `ghostRestUntil` to at least the moon's end and now + `restMinutes` (5 minutes), and adds 1 to `cursed`.
 - `siegeModifiers(choice)` gives `{ghostDamage: 2}`, `{towerReload: 0.65}` or nothing. `curseModifiers(profile)` gives `{startHull: 0.7}` while `cursed > 0`, and `liftCurse` takes one away.
 - **Battle:** ghost bolts are launched with `GHOSTS.damage x ghostDamage`, and a tower that has just fired waits its reload x `towerReload`. `createBattle` starts the ship at `max(1, round(hull x startHull))` of its unchanged maximum.
 
