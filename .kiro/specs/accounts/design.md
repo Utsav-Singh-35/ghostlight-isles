@@ -118,6 +118,8 @@ The client (`src/net/session.ts`, `src/ui/accountPanel.ts`):
 | The form's own checks, before it asks the server | "Usernames use 3 to 16 letters, numbers or _, starting with a letter.", "Passwords need 8 to 72 characters." or "The two passwords don't match." |
 | Any refusal while signing up or logging in | The form shows the server's message under the fields, or "Something went wrong. Try again." when there is none. |
 
+| Online, `MONGODB_URI` missing, or `JWT_SECRET` missing or under 32 characters | 503 "The game server is not set up yet." on every route; the client plays offline |
+| Online, the database doesn't answer the health check within 4.5 s (wrong password, blocked address, paused cluster) | 503 "The game server cannot reach its database."; the client plays offline, the connection string is never logged, and the next request opens a fresh connection (`src/storage/serverless.ts`) |
 ## Correctness properties
 **Property 1: Usernames are unique, ignoring case.** *For any* sequence of registrations with usernames drawn from a small pool in mixed case, at most one captain holds each lowercase username; every refused registration answers 409 or 400 and leaves the store unchanged. Validates Requirements 1.2, 1.3.
 
@@ -134,6 +136,7 @@ The client (`src/net/session.ts`, `src/ui/accountPanel.ts`):
 **Property 7: Stores keep the contract.** *For any* sequence of `set`, `create` and `list` calls, a store behaves like a map: `create` succeeds only for new keys, `get` returns the last value written, and `list(prefix)` returns exactly the keys with that prefix. Checked for the memory store, and for MongoDB when `MONGODB_TEST_URI` is set. Validates Requirements 4.2, 4.3.
 
 ## Testing strategy
+- `src/storage/serverless.test.ts`: the Netlify entry with a fake store. The health check fails until both settings are right, passes only when the database answers, fails fast for a database that errors or never answers (and never logs the connection string), and a warm function keeps one store.
 - `src/server/accounts.test.ts` runs Properties 1 to 6 through the handler with `testServer`: a memory store, a fake clock, seeded random numbers and 1,000 PBKDF2 rounds. Hashing is still the slow part, so each property test gets 60 seconds.
   - Property 1: 1 to 8 registrations drawn from six usernames that clash in mixed case (`Mara_Vane`, `mara_vane`, `MARA_VANE`, `Kit_Reed`, `kit_REED`, `Bo3`), on random seeds. 60 runs.
   - Property 2: random strings, strings of letters, digits and underscores, and edge cases (2, 3, 16 and 17 characters, a leading digit or underscore, "Émile", a space), with random passwords and ones of 7, 8, 72 and 73 characters, checked against the rules written out again in the test. 200 runs.

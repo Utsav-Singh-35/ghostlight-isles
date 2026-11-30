@@ -49,6 +49,7 @@ Real accounts for Ghostlight Isles. A player can pick a unique username and a pa
 4. WHEN a guest registers, THE Handler SHALL raise their token version, so tokens issued before the password was set stop working.
 5. THE Server SHALL read `MONGODB_URI`, `MONGODB_DB` and `JWT_SECRET` from environment variables only. IF `MONGODB_URI` is missing, or `JWT_SECRET` is missing or shorter than 32 characters, online, THEN the health check SHALL fail and the game SHALL play offline on the device, rather than run with an unsafe default.
 6. THE Handler SHALL keep accepting guest tokens issued before this change (`<id>.<secret>`), so no guest loses their captain.
+7. IF the database doesn't answer the online health check within `HEALTH_PING_MS` (4.5 s), because of a wrong password, a blocked address or a paused cluster, THEN the health check SHALL fail without logging the connection string, and the game SHALL play offline on the device rather than fail on the player's first move.
 
 ### Requirement 4: Storage
 **User Story:** As the developer, I want every record in MongoDB, readable in Atlas, so that captains are kept safely and I can inspect them.
