@@ -80,8 +80,8 @@ export default defineConfig(({ mode }) => {
     build: {
       target: 'es2022',
       sourcemap: true,
-      // three.js alone is about 700 KB minified; warn only above that.
-      chunkSizeWarningLimit: 900,
+      // three.js alone is about 700 KB minified, plus about 30 KB of post-processing; warn only above that.
+      chunkSizeWarningLimit: 1000,
     },
     server: {
       port: 5173,

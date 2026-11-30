@@ -26,7 +26,7 @@ const captain = fc.record({ id, stats, gold: fc.integer({ min: 0, max: 8000 }), 
 );
 
 describe('trick-or-treat spec', () => {
-  // Feature: trick-or-treat, Property 1. Validates: Requirements 1.1, 1.3
+  // Feature: trick-or-treat, Property 1. Validates: Requirements 1.1, 1.4
   it('Property 1: callers come from the id and the clock', () => {
     fc.assert(
       fc.property(captain, time, fc.boolean(), (profile, now, sunk) => {
@@ -49,7 +49,7 @@ describe('trick-or-treat spec', () => {
 const request = fc.tuple(fc.constantFrom<unknown>(...COSTUME_SLOTS, 'mast', 7), fc.constantFrom<unknown>(...Object.values(COSTUMES).flatMap((list) => list.map((o) => o.id)), 'gold', null));
 
 describe('costumes spec', () => {
-  // Feature: costumes, Property 1. Validates: Requirements 1.2, 1.3
+  // Feature: costumes, Property 1. Validates: Requirements 1.2 to 1.4
   it('Property 1: only unlocked looks are worn', () => {
     fc.assert(
       fc.property(captain, fc.array(request, { maxLength: 8 }), (start, requests) => {

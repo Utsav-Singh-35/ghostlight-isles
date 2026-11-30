@@ -145,6 +145,7 @@ async function main() {
     check(Math.abs(ship.heading) > 0.05, `holding D turned the ship (heading ${ship.heading.toFixed(3)} rad)`);
     check(high.drawCalls <= BUDGET.drawCalls, `High: ${high.drawCalls} draw calls (budget ${BUDGET.drawCalls})`);
     check(high.pointLights <= BUDGET.pointLights, `High: ${high.pointLights} point lights (budget ${BUDGET.pointLights})`);
+    check(high.postProcessing && high.shadows, 'High draws the cinematic look: bloom, the grade and moon shadows, within the budget');
     check(!(await page.locator('.intro').isVisible().catch(() => false)), 'the title screen is gone after setting sail');
     await page.close();
 
@@ -156,6 +157,7 @@ async function main() {
     report.low = lowStats;
     await low.screenshot({ path: join(SHOTS, '03-low-graphics.png') });
     check(lowStats.pixelRatio === 1, 'Low graphics uses pixel ratio 1');
+    check(!lowStats.postProcessing && !lowStats.shadows, 'Low graphics has no post-processing and no shadows');
     check(lowStats.drawCalls <= BUDGET.drawCalls, `Low: ${lowStats.drawCalls} draw calls (budget ${BUDGET.drawCalls})`);
     await low.close();
 

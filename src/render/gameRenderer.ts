@@ -19,6 +19,10 @@ import type { TroopCounts } from '../sim/troops';
 import { sampleWaveHeight } from './waves';
 import { SeaEvents, type SeaView } from './seaEvents';
 import type { Costume } from '../sim/profile';
+import { PostFx, supportsPostFx } from './postfx';
+import { MoonShadows } from './shadows';
+import { Bats } from './bats';
+import { Mist } from './mist';
 
 export type Quality = 'high' | 'low';
 
@@ -28,6 +32,9 @@ export interface RenderStats {
   readonly pointLights: number;
   readonly fps: number;
   readonly pixelRatio: number;
+  /** High's bloom and grade, and the moon's shadows; both off on Low. */
+  readonly postProcessing: boolean;
+  readonly shadows: boolean;
 }
 
 export interface BattleFrame {
@@ -65,6 +72,12 @@ export interface ScreenPoint {
 
 // Low over the sea (about 13°), so it sits inside the chase camera's view.
 const MOON_DIRECTION = new THREE.Vector3(-0.35, 0.25, 1.0).normalize();
+/**
+ * On High the moonlight that casts shadows comes from higher (about 30 degrees) than the moon you
+ * see (13 degrees): from that low, flat ground takes almost no direct light and shadows don't read.
+ * The visible moon and its road on the sea stay where they are.
+ */
+const MOON_LIGHT_DIRECTION = new THREE.Vector3(-0.35, 0.62, 1.0).normalize();
 const FOG_DENSITY = 0.0032;
 const BLOOD_FOG_DENSITY = 0.0046;
 /** Extra fog at the heart of a fog bank. */
@@ -92,6 +105,14 @@ export class GameRenderer {
   private readonly seaEvents = new SeaEvents();
   private fogDensity = FOG_DENSITY;
   private fogBoost = 0;
+  /** High only: bloom and the cinematic grade, and the moon's shadows. Null on Low (or without half-float targets). */
+  private readonly postfx: PostFx | null;
+  private readonly moonShadows: MoonShadows | null;
+  private readonly bats = new Bats();
+  private readonly mist = new Mist();
+  private readonly batFocus = new THREE.Vector3();
+  /** The player's system asks for less motion: still grain, no lantern flicker. */
+  private readonly reducedMotion: boolean;
   private readonly glows: Glows;
   private readonly wisps: Wisps;
   private readonly wake: Wake;
@@ -139,9 +160,14 @@ export class GameRenderer {
     onContextLost: () => void,
   ) {
     const high = quality === 'high';
-    this.renderer = new THREE.WebGLRenderer({ antialias: high, powerPreference: 'high-performance' });
-    this.pixelRatio = high ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+    // High antialiases in its own multisampled scene target, so the canvas itself needs none.
+    this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    const cinematic = high && supportsPostFx(this.renderer);
+    this.pixelRatio = high ? Math.min(window.devicePixelRatio || 1, cinematic ? 1.5 : 2) : 1;
     this.renderer.setPixelRatio(this.pixelRatio);
+    // Every pass of a frame counts toward the draw-call budget: the frame resets the count once.
+    this.renderer.info.autoReset = false;
+    this.reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
     this.renderer.toneMapping = THREE.NeutralToneMapping;
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.domElement.className = 'game-canvas';
@@ -161,7 +187,7 @@ export class GameRenderer {
     this.moon.position.copy(MOON_DIRECTION).multiplyScalar(500);
     this.scene.add(this.hemisphere, this.moon);
 
-    this.sky = createSky(MOON_DIRECTION, high ? 1400 : 700);
+    this.sky = createSky(MOON_DIRECTION, high ? 1400 : 700, high ? 4 : 3);
     this.sky.setPixelRatio(this.pixelRatio);
     this.scene.add(this.sky.dome, this.sky.stars);
 
@@ -201,7 +227,17 @@ export class GameRenderer {
     if (lighthouse) this.lighthousePosition.copy(lighthouse.position).add(new THREE.Vector3(0, -1.5, 0));
     this.lighthouseLight.position.copy(this.lighthousePosition);
     this.spectralAnchors = this.islands.lights.filter((anchor) => anchor.kind === 'spectral');
-    this.scene.add(this.shipLight, this.lighthouseLight, this.ghostLight, this.seaEvents.group);
+    this.scene.add(this.shipLight, this.lighthouseLight, this.ghostLight, this.seaEvents.group, this.bats.mesh, this.mist.mesh);
+
+    // High: the moon casts shadows (a little more of the night's light comes straight from it, so
+    // they read), and the picture is finished with bloom and the cinematic grade.
+    this.moonShadows = cinematic ? new MoonShadows(this.renderer, this.moon, MOON_LIGHT_DIRECTION) : null;
+    if (this.moonShadows) {
+      this.scene.add(this.moon.target);
+      this.moon.intensity = 2.7;
+      this.hemisphere.intensity = 1.8;
+    }
+    this.postfx = cinematic ? new PostFx(this.renderer, this.scene, this.rig.camera, this.reducedMotion) : null;
     let lights = 0;
     this.scene.traverse((object) => {
       if ((object as THREE.PointLight).isPointLight) lights++;
@@ -216,6 +252,7 @@ export class GameRenderer {
     const width = this.container.clientWidth || window.innerWidth;
     const height = this.container.clientHeight || window.innerHeight;
     this.renderer.setSize(width, height);
+    this.postfx?.setSize(width, height, this.pixelRatio);
     this.rig.setAspect(width / Math.max(1, height));
     this.scale = pointScale(this.rig.camera, height * this.pixelRatio);
   }
@@ -305,6 +342,7 @@ export class GameRenderer {
   /** Draws one frame. */
   render(frame: Frame): void {
     const { ship, time, dt } = frame;
+    this.renderer.info.reset();
     if (dt > 0) this.fps += (1 / dt - this.fps) * Math.min(1, dt * 2);
     const sea = (x: number, z: number) => sampleWaveHeight(x, z, time);
     this.applyBloodMoon(frame.bloodMoon);
@@ -332,8 +370,11 @@ export class GameRenderer {
 
     const sternLantern = this.ship.group.localToWorld(this.tmp.copy(this.ship.sternLantern));
     this.shipLight.position.copy(sternLantern);
+    // A flame, not a bulb: the lantern breathes a little (held steady for reduced motion).
+    const flicker = this.reducedMotion ? 1 : 0.9 + 0.06 * Math.sin(time * 9.1) + 0.04 * Math.sin(time * 23.7 + 1.3);
+    this.shipLight.intensity = sunk ? 0 : 8 * flicker;
     this.glows.setMovable(0, sternLantern);
-    this.ocean.setLight(0, sternLantern, 13, this.ship.lanternColor, sunk ? 0 : 0.4);
+    this.ocean.setLight(0, sternLantern, 13, this.ship.lanternColor, sunk ? 0 : 0.4 * flicker);
     const bowLantern = this.ship.group.localToWorld(this.tmp.copy(this.ship.bowLantern));
     this.glows.setMovable(1, bowLantern);
     this.ocean.setLight(3, bowLantern, 9, this.ship.lanternColor, sunk ? 0 : 0.4);
@@ -408,7 +449,47 @@ export class GameRenderer {
       set.lineup(x, z, heading, (px, pz) => this.islands.groundAt(this.worldIslands[0]!.id, px, pz), time);
     }
 
-    this.renderer.render(this.scene, this.rig.camera);
+    // The night's small movements: bats over the haunted island (or the battle island) and across
+    // the moon, and mist on the water that keeps off land.
+    const focus = frame.cameraTarget ?? ship;
+    this.bats.update(time, this.batIsland(focus.x, focus.z), this.rig.camera, MOON_DIRECTION, this.reducedMotion);
+    this.mist.update(time, this.rig.camera, (x, z) => this.onLand(x, z));
+
+    // Shadows cover the island in battle and follow the camera's target at sea.
+    if (this.moonShadows) {
+      if (this.battle) this.moonShadows.follow(0, 0);
+      else this.moonShadows.follow(focus.x, focus.z);
+      this.moonShadows.update(this.scene);
+    }
+
+    if (this.postfx) {
+      this.postfx.setBlood(Math.max(0, this.lastBlood));
+      this.postfx.render(dt, time);
+    } else {
+      this.renderer.render(this.scene, this.rig.camera);
+    }
+  }
+
+  /** The island the bats circle: the battle island, or the nearest haunted island within 600 m. */
+  private batIsland(x: number, z: number): THREE.Vector3 | null {
+    if (this.battle) return this.batFocus.set(0, 6, 0);
+    let best: World['islands'][number] | null = null;
+    let bestD = 600;
+    for (const island of this.worldIslands) {
+      if (island.kind !== 'haunted' || this.captured.has(island.id)) continue;
+      const d = Math.hypot(island.x - x, island.z - z) - island.radius;
+      if (d < bestD) {
+        best = island;
+        bestD = d;
+      }
+    }
+    return best ? this.batFocus.set(best.x, 6, best.z) : null;
+  }
+
+  /** True on an island's land (with a margin), so the mist stays on the water. */
+  private onLand(x: number, z: number): boolean {
+    if (this.battle) return Math.hypot(x, z) < this.battle.shore.radius + 10;
+    return this.worldIslands.some((island) => Math.hypot(island.x - x, island.z - z) < island.radius + 10);
   }
 
   private applyBloodMoon(amount: number): void {
@@ -465,6 +546,8 @@ export class GameRenderer {
       pointLights: this.pointLightCount,
       fps: Math.round(this.fps),
       pixelRatio: this.pixelRatio,
+      postProcessing: this.postfx !== null,
+      shadows: this.moonShadows !== null,
     };
   }
 
@@ -481,6 +564,9 @@ export class GameRenderer {
     this.garrisons.dispose();
     this.ship.dispose();
     this.seaEvents.dispose();
+    this.postfx?.dispose();
+    this.bats.dispose();
+    this.mist.dispose();
     this.glows.dispose();
     this.wisps.dispose();
     this.wake.dispose();

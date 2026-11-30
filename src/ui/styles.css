@@ -1947,3 +1947,21 @@ kbd {
 .account-panel .ac-submit:disabled {
   opacity: 0.7;
 }
+
+/* The battle header: a long objective wraps inside it, and the tip follows under the clock. */
+.bh-top {
+  width: max-content;
+  max-width: min(46rem, calc(100% - 16rem));
+}
+.bh-top .bh-tip {
+  position: static;
+  transform: none;
+  width: fit-content;
+  margin: 0.55rem auto 0;
+}
+/* A soft dark backdrop, so 3D health bars behind the header never strike through its words. */
+.bh-top {
+  padding: 0.35rem 1.4rem 0.45rem;
+  border-radius: 1.2rem;
+  background: radial-gradient(ellipse at center, rgba(5, 10, 20, 0.62) 0%, rgba(5, 10, 20, 0.42) 55%, rgba(5, 10, 20, 0) 100%);
+}

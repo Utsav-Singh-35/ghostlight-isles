@@ -1,0 +1,17 @@
+# Implementation Plan
+- [x] 1. The grade
+  - [x] 1.1 `GRADE`, `BLOOM` and the CPU copy in `grade.ts`
+  - [x]* 1.2 Properties 1 to 4
+  - _Requirements: 2_
+- [x] 2. The High pipeline in `postfx.ts`, wired into `GameRenderer`; frame-wide draw-call counting; reduced motion
+  - _Requirements: 1, 6_
+- [x] 3. Moon shadows in `shadows.ts`
+  - [x]* 3.1 Property 5
+  - _Requirements: 3_
+- [x] 4. Clouds, the moon's face and halo, stars behind cloud
+  - _Requirements: 4_
+- [x] 5. Bats, mist, lantern flicker
+  - _Requirements: 5_
+- [x] 6. Smoke checks for both settings and the budget; screenshots reviewed
+  - _Requirements: 1.2, 6_
+- [x] 7. Docs: rendering steering, README, Devpost text, usage log

@@ -45,6 +45,7 @@ Short on time? The title screen also has **Try a fort battle**, **Fight the krak
 - **Daily bounties:** three tasks a day in the Captain's Log, each paid once.
 - **Cursed gold:** ghost loot spends like gold but draws bigger fleets until the chapel cleanses it.
 - **Davy Jones' Locker:** when your ship sinks you wake on the seabed. Solve a timed Lantern Lines escape or pay the Ferryman in ectoplasm. One crew member drowns and returns as a ghost, stronger for three battles.
+- **A cinematic night (High setting):** lanterns, ghost lights and the moon bloom; the picture is graded like a night film (cool moonlit shadows, warm lanterns, crimson under the Blood Moon) with a vignette and fine grain; the moon casts long soft shadows, except from the dead: ghosts cast none. Clouds drift across a moon with dark seas and a faint halo, stars fade behind them, bats cross its face and circle haunted forts, and mist lies on the water. Low keeps the plain look for slower laptops.
 - **Sound made in code:** the sea, wind, cannons, ghostly wails, the fleet's bell and the Blood Moon's heartbeat, all synthesized with Web Audio. No audio files.
 - **Offline play:** with no server, the same rules run in your browser and save on your device.
 
@@ -52,6 +53,8 @@ Short on time? The title screen also has **Try a fort battle**, **Fight the krak
 
 - **Fog hides, lanterns reveal.** Ghosts stay faint, and your guns can't aim at them until your stern lantern, a Spirit Lantern or the Bat Swarm lights them, so a lantern is a weapon.
 - **Danger shows from afar.** Harder forts stand on bigger islands with taller walls and more green braziers, and every label says the fort's level in words.
+- **The grade can't break the colour code.** The cinematic grade's maths has a copy in TypeScript, and property tests prove lanterns stay amber, ghosts stay green and the two stay at least 90 degrees of hue apart at every brightness, with or without the Blood Moon.
+- **The dead cast no shadow.** Living ships, towers and crews throw long moon shadows; ghost ships and ghost troops throw none.
 - **Warm means living, green means dead.** Living ships and towers glow lantern orange (`#FFB347`); ghosts glow spectral green (`#5CFFB0`). Color is never the only cue: ghosts are see-through, shimmer, trail wisps and have their own silhouette, and labels say "haunted" or "yours" in words.
 - **The Blood Moon is a warning.** Sky, sea and fog turn red, the fog thickens, a ship's bell tolls and a heartbeat starts. You know the fleet is coming without reading anything.
 - **Sound is a second channel.** Every sinking, explosion and mine is always heard, even in the busiest moment of a battle, and sounds pan toward where they happened.
@@ -117,7 +120,7 @@ npm run dev        # http://localhost:5173, with the game server at /api
 
 Everything Kiro uses lives in [`.kiro/`](.kiro), and a running log of what each feature caught is in [Documents/kiro-usage-log.md](Documents/kiro-usage-log.md).
 
-- **Specs:** [twenty-one specs](.kiro/specs), one per game system, each written before its code: EARS requirements, a design with numbered correctness properties (118 in all), and tasks.
+- **Specs:** [twenty-two specs](.kiro/specs), one per game system, each written before its code: EARS requirements, a design with numbered correctness properties (123 in all), and tasks.
 - **Property-based tests:** every correctness property is a fast-check test with the same number and name. They found a floating-point bug in the wave phases, and they keep the server and the rules from drifting apart. Example and balance tests from the same specs found forts whose keeps were out of reach, twice.
 - **Steering:** product, tech and structure rules always load; simulation, rendering and testing conventions load only for matching files; the game design loads automatically for gameplay work, so balance numbers are always at hand.
 - **Hooks:** nine, on five triggers: a session brief; a guard that keeps secrets out of chat; a commit gate (no staged secrets or `.env`, and tests, types, specs and asset credits must pass); a push gate (the build and the browser smoke test must pass); simulation tests after every rules change; design-doc sync when a number changes; a look-and-budget check for rendering changes; spec-before-code for new modules; and a credit check for new assets. `npm run check:hooks` tests the hooks themselves.

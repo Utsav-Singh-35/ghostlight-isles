@@ -71,7 +71,7 @@ function playLive(setup: BattleSetup, p: Plan, onStep?: (prev: BattleState, next
 }
 
 describe('captain-powers spec', () => {
-  // Feature: captain-powers, Property 1. Validates: Requirement 2.1
+  // Feature: captain-powers, Property 1. Validates: Requirements 2.1, 2.6
   it('Property 1: powers fire only when they can', () => {
     fc.assert(
       fc.property(powerSetup, plan, (setup, p) => {
@@ -173,7 +173,7 @@ describe('captain-powers spec', () => {
     expect(marked.events.some((e) => e.type === 'ability' && e.ability === 'blackSpot')).toBe(true);
   });
 
-  // Feature: captain-powers, Property 4. Validates: Requirement 3.1
+  // Feature: captain-powers, Property 4. Validates: Requirements 3.1, 3.2
   it('Property 4: battles with powers replay exactly', () => {
     fc.assert(
       fc.property(powerSetup, plan, (setup, p) => {

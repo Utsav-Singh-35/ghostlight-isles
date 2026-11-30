@@ -42,6 +42,7 @@ Play as a guest at once, then **Sign up** to keep your captain on any device. A 
 ### How the spooky design does a job
 
 - Fog hides ghosts, and your guns can't aim at them until a lantern lights them, so light is a weapon. Fog banks hide ambushes, and a flare is how you scout them.
+- The cinematic grade (High setting) is tested so it can't break the colour code: lanterns stay amber and ghosts green at every brightness, and the dead cast no shadow.
 - Only one event asks for your attention at a time, the most urgent first: the ghost fleet, then the kraken, then a caller.
 - Living things glow lantern orange; the dead glow spectral green. Color is never the only cue: ghosts are see-through, shimmer, trail wisps and have their own silhouette.
 - When the Blood Moon rises, the sky, sea and fog turn red, a ship's bell tolls and a heartbeat starts, so you know the fleet is coming before you read anything.
@@ -50,10 +51,11 @@ Play as a guest at once, then **Sign up** to keep your captain on any device. A 
 
 ## How I built it
 
+- **A cinematic night on High:** bloom, a film grade with vignette and grain, soft moon shadows, drifting clouds over a detailed moon, bats and sea mist, all within the 150-draw-call budget. Low keeps the plain look.
 - **TypeScript, Three.js and Vite**, with no game engine. Every model, texture and sound is made in code, so the whole game is about 260 KB gzipped and needs no asset downloads.
 - **A deterministic simulation:** pure functions at 30 ticks per second with seeded randomness, so a battle is fully decided by its seed, the defender's layout and the attacker's inputs. The renderer and the sound only read it.
 - **One server in three places:** the game's server rules use only web standards, so the same code runs as a Netlify Function with MongoDB, inside Vite's dev server, and in the browser when offline.
-- **Kiro, spec first:** 21 specs written before their code, 118 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
+- **Kiro, spec first:** 22 specs written before their code, 123 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
 
 ## Challenges I ran into
 

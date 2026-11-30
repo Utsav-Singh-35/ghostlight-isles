@@ -88,7 +88,7 @@ describe('blood-moon-bargains spec: server', () => {
 });
 
 describe('kraken spec: server', () => {
-  // Feature: kraken, Property 5. Validates: Requirements 1.2, 3.1
+  // Feature: kraken, Property 5. Validates: Requirements 1.3, 3.1
   it('Property 5: one fight per window, paid on a win', async () => {
     const s = testServer(5);
     const { token } = await s.guest();
@@ -114,7 +114,7 @@ describe('kraken spec: server', () => {
 });
 
 describe('sea-events spec: server', () => {
-  // Feature: sea-events, Property 5. Validates: Requirements 1.3, 2.2, 3.3, 4.3
+  // Feature: sea-events, Property 5. Validates: Requirements 1.3, 2.2, 3.4, 3.5, 4.3
   it('Property 5: each sea event is taken once', async () => {
     const s = testServer(6);
     const { token } = await s.guest();
@@ -162,7 +162,7 @@ describe('sea-events spec: server', () => {
 });
 
 describe('trick-or-treat spec: server', () => {
-  // Feature: trick-or-treat, Property 2. Validates: Requirements 2.1, 3.2
+  // Feature: trick-or-treat, Property 2. Validates: Requirements 2.1, 2.2, 3.2, 3.3
   it('Property 2: a treat costs exactly the demand; a trick pays or takes by the replay', async () => {
     const s = testServer(7);
     const { token, profile } = await s.guest();

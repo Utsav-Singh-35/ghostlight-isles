@@ -74,7 +74,7 @@ export interface BattleTicket {
 }
 
 /** The starting loadout, used for practice battles. */
-export const PRACTICE_LOADOUT: Loadout = { hull: 160, cannon: 1, salt: 1, barrel: 1, bats: 1, mortar: 1, gunner: 'living', navigator: 'living', boats: 1, shipClass: 'brig', escorts: ['sloop'], harpoon: 1, rockets: 1 };
+export const PRACTICE_LOADOUT: Loadout = { hull: 160, cannon: 1, salt: 1, barrel: 1, bats: 1, mortar: 1, gunner: 'living', navigator: 'living', boats: 1, shipClass: 'brig', escorts: ['sloop'], harpoon: 1, rockets: 1, ability: 'deadMansCall' };
 /** A practice landing party with one of every kind, so judges meet the whole crew. */
 export const PRACTICE_PARTY: TroopCounts = { buccaneer: 3, shieldbearer: 1, archer: 2, powderMonkey: 1, surgeon: 1, deckhand: 1 };
 

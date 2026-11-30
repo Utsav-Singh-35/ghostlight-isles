@@ -305,7 +305,7 @@ export function createWake(capacity: number, lift = 0.15): Wake {
   const material = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([
       THREE.UniformsLib.fog,
-      { uWavePhase: { value: new THREE.Vector4() }, uLift: { value: lift }, uColor: { value: new THREE.Color(PALETTE.foam).multiplyScalar(0.8) } },
+      { uWavePhase: { value: new THREE.Vector4() }, uLift: { value: lift }, uColor: { value: new THREE.Color(PALETTE.foam).multiplyScalar(0.5) } },
     ]),
     vertexShader: wakeVertex,
     fragmentShader: wakeFragment,

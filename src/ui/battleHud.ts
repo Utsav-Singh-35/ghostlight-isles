@@ -144,7 +144,9 @@ export class BattleHud {
       bars.append(hit);
       this.bars.push({ hit, root, fill });
     }
-    this.root.append(bars, top, this.retreat, panel, this.tip);
+    // The tip sits under the clock in the same column, so a long objective can wrap without the two overlapping.
+    top.append(this.tip);
+    this.root.append(bars, top, this.retreat, panel);
     parent.append(this.root);
   }
 

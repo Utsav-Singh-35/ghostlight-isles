@@ -45,6 +45,7 @@ for (const spec of readdirSync(SPECS).filter((d) => statSync(join(SPECS, d)).isD
   const tasks = read('tasks.md');
   if (requirements) {
     if (!/^## Introduction/m.test(requirements)) warn(spec, 'requirements.md has no Introduction');
+    if (!/^## Glossary/m.test(requirements)) warn(spec, 'requirements.md has no Glossary');
     const reqs = requirements.match(/^### Requirement \d+/gm) ?? [];
     if (reqs.length === 0) warn(spec, 'requirements.md has no "### Requirement N" sections');
     const criteria = requirements.match(/^\d+\. .+$/gm) ?? [];

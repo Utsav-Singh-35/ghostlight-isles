@@ -16,6 +16,43 @@ export interface Sky {
 const DOME_RADIUS = 4000;
 const STAR_RADIUS = 3500;
 
+/**
+ * Night clouds, shared by the dome (to draw them) and the stars (to hide behind them): value-noise
+ * fbm on a plane above the sea, drifting slowly. The band near the horizon stays clear, so the sky
+ * still meets the fog with no seam.
+ */
+const CLOUDS = /* glsl */ `
+uniform float uTime;
+uniform float uCloudCover;
+float skyHash(vec2 p) {
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+float skyNoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(skyHash(i), skyHash(i + vec2(1.0, 0.0)), u.x), mix(skyHash(i + vec2(0.0, 1.0)), skyHash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float skyFbm(vec2 p) {
+  float s = 0.0;
+  float a = 0.5;
+  for (int i = 0; i < CLOUD_OCTAVES; i++) {
+    s += a * skyNoise(p);
+    p = p * 2.03 + vec2(1.7, 9.2);
+    a *= 0.5;
+  }
+  return s;
+}
+float cloudDensity(vec3 dir) {
+  float h = max(dir.y, 0.0);
+  vec2 uv = dir.xz / (h + 0.18) * 0.85 + vec2(uTime * 0.004, uTime * 0.0016);
+  float n = skyFbm(uv);
+  float d = smoothstep(0.56 - uCloudCover * 0.22, 0.86, n);
+  return d * smoothstep(0.03, 0.18, h);
+}`;
+
 const domeVertex = /* glsl */ `
 varying vec3 vDir;
 void main() {
@@ -25,6 +62,7 @@ void main() {
 
 // Not tone mapped, so the horizon matches the fog color exactly and the sea has no visible end.
 const domeFragment = /* glsl */ `
+${CLOUDS}
 uniform vec3 uTop;
 uniform vec3 uHorizon;
 uniform vec3 uMoonDir;
@@ -50,22 +88,37 @@ void main() {
   vec2 uv = vec2(dot(dir, t1), dot(dir, t2)) / 0.042;
   float dark = crater(uv, vec2(0.28, 0.22), 0.22) + crater(uv, vec2(-0.3, -0.12), 0.16)
              + crater(uv, vec2(0.05, -0.42), 0.12) + crater(uv, vec2(-0.12, 0.38), 0.1);
-  vec3 moon = uMoonColor * (1.05 - 0.16 * clamp(dark, 0.0, 1.0));
+  // The moon's darker seas.
+  float maria = smoothstep(0.5, 0.72, skyFbm(uv * 1.6 + vec2(3.1, 7.4)));
+  vec3 moon = uMoonColor * (1.08 - 0.14 * clamp(dark, 0.0, 1.0) - 0.2 * maria);
   col = mix(col, moon, disc);
+
+  // A faint halo 22 degrees out, reddish on its inner edge, as cold nights give.
+  float ring = exp(-pow((m - 0.9272) * 140.0, 2.0));
+  vec3 ringColor = mix(vec3(0.75, 0.85, 1.1), vec3(1.15, 0.8, 0.7), smoothstep(0.924, 0.931, m));
+  col += uMoonColor * ringColor * ring * 0.035;
+
+  // Clouds: dark where thick, silver where thin near the moon; they dim the moon as they pass.
+  float cover = cloudDensity(dir);
+  float near = pow(m, 7.0);
+  float thin = cover * (1.0 - cover) * 4.0;
+  vec3 cloud = mix(uHorizon * 1.25, uTop * 2.2, 0.4) + uMoonColor * (0.03 + near * (0.16 + 0.3 * thin) + pow(m, 90.0) * 0.5);
+  col = mix(col, cloud, cover * 0.88);
 
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
 }`;
 
 const starVertex = /* glsl */ `
+${CLOUDS}
 attribute float aSize;
 attribute float aPhase;
-uniform float uTime;
 uniform float uPixelRatio;
 varying float vAlpha;
 void main() {
   vec3 dir = normalize(position);
-  vAlpha = smoothstep(0.03, 0.3, dir.y) * (0.65 + 0.35 * sin(uTime * (1.2 + aPhase * 0.4) + aPhase * 6.0));
+  // Stars twinkle, and fade behind passing clouds.
+  vAlpha = smoothstep(0.03, 0.3, dir.y) * (0.65 + 0.35 * sin(uTime * (1.2 + aPhase * 0.4) + aPhase * 6.0)) * (1.0 - cloudDensity(dir));
   gl_PointSize = aSize * uPixelRatio;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
@@ -80,9 +133,16 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-export function createSky(moonDir: THREE.Vector3, starCount: number): Sky {
+/** `cloudOctaves`: 4 on High, 3 on Low. */
+export function createSky(moonDir: THREE.Vector3, starCount: number, cloudOctaves = 4): Sky {
+  const defines = { CLOUD_OCTAVES: cloudOctaves };
+  const time = { value: 0 };
+  const cover = { value: 0.55 };
   const domeMaterial = new THREE.ShaderMaterial({
+    defines,
     uniforms: {
+      uTime: time,
+      uCloudCover: cover,
       uTop: { value: new THREE.Color(PALETTE.skyTop) },
       uHorizon: { value: new THREE.Color(PALETTE.horizon) },
       uMoonDir: { value: moonDir.clone().normalize() },
@@ -119,8 +179,10 @@ export function createSky(moonDir: THREE.Vector3, starCount: number): Sky {
   starGeometry.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
   starGeometry.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
   const starMaterial = new THREE.ShaderMaterial({
+    defines,
     uniforms: {
-      uTime: { value: 0 },
+      uTime: time,
+      uCloudCover: cover,
       uPixelRatio: { value: 1 },
       uColor: { value: new THREE.Color(PALETTE.star) },
     },
@@ -139,10 +201,10 @@ export function createSky(moonDir: THREE.Vector3, starCount: number): Sky {
   return {
     dome,
     stars,
-    update(camera, time) {
+    update(camera, seconds) {
       dome.position.copy(camera.position);
       stars.position.copy(camera.position);
-      starMaterial.uniforms.uTime!.value = time;
+      time.value = seconds;
     },
     setPixelRatio(ratio) {
       starMaterial.uniforms.uPixelRatio!.value = ratio;
