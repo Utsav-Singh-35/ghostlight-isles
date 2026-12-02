@@ -8,6 +8,7 @@ import type { Island } from '../sim/world';
 import { Bursts } from './bursts';
 import { addFort, blockedByFort, flameGeometry, fortStyle, keepScale, type FortStyle } from './fortMeshes';
 import { buildTerrain, deadTreeGeometry, hillTerrains, mergeTerrain, rockGeometry, tombstoneGeometry } from './islands';
+import { HeightField } from './heightField';
 import { MeshBuilder, placed, vertexColorMaterial, type Vec3 } from './meshBuilder';
 import type { Shore } from './ocean';
 import { PALETTE } from './palette';
@@ -93,6 +94,8 @@ export class BattleLayer {
   readonly shores: readonly Shore[];
   private readonly radius: number;
   private readonly terrain: THREE.Mesh;
+  /** The island's heights, for the camera's view checks. */
+  readonly field: HeightField;
   private readonly terrainMaterial = vertexColorMaterial();
   private readonly keep: ReturnType<typeof createKeepMesh>;
   private readonly structures = new StructureSet(24);
@@ -162,6 +165,7 @@ export class BattleLayer {
     const hills = hillTerrains(spec, { x: 0, z: 0 });
     this.shores = [{ x: 0, z: 0, radius: island.radius, coast }, ...hills.map((h) => h.shore)];
     this.terrain = new THREE.Mesh(mergeTerrain(main, hills), this.terrainMaterial);
+    this.field = new HeightField(this.terrain.geometry);
     this.terrain.updateMatrixWorld();
     this.group.add(this.terrain);
 

@@ -150,6 +150,32 @@ try {
       }
       console.log(what, JSON.stringify(await page.evaluate(() => window.__ghostlight.stats())));
       await page.close();
+    } else if (what === 'hill') {
+      // The owner's report (Dec 2): ashore on Last Light, walk up the hill, then turn the view round
+      // so the camera is uphill of the captain, and walk on. The camera must stay above the ground.
+      const page = await open('?calm&skipIntro');
+      await page.waitForFunction(() => window.__ghostlight.captainModel(), null, { timeout: 20000 }).catch(() => {});
+      await sleep(1200);
+      await page.keyboard.press('KeyJ');
+      await page.waitForFunction(() => window.__ghostlight.shore()?.place === 'ashore', null, { timeout: 15000 }).catch(() => {});
+      await page.keyboard.down('KeyW');
+      await sleep(5000);
+      await page.keyboard.up('KeyW');
+      await sleep(800);
+      await page.screenshot({ path: join(out, 'hill-a.png') });
+      await page.mouse.move(640, 360);
+      await page.mouse.down();
+      await page.mouse.move(640 + Math.PI / 0.006, 360, { steps: 20 });
+      await page.mouse.up();
+      await sleep(1500);
+      await page.screenshot({ path: join(out, 'hill-b.png') });
+      await page.keyboard.down('KeyA');
+      await sleep(2500);
+      await page.keyboard.up('KeyA');
+      await sleep(800);
+      await page.screenshot({ path: join(out, 'hill-c.png') });
+      console.log(what, JSON.stringify(await page.evaluate(() => window.__ghostlight.shore())), JSON.stringify(await page.evaluate(() => window.__ghostlight.stats())));
+      await page.close();
     } else if (what === 'ashore') {
       // Practice fort 1: sail in, J over the side, walk inland and swing the cutlass, then back to the shore.
       const page = await open('?calm&scenario=practice-fort-1');

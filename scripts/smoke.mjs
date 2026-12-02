@@ -488,6 +488,8 @@ async function main() {
     await lead.keyboard.up('Space');
     const inland = landed?.captain && walked?.captain ? Math.hypot(walked.captain.x - landed.captain.x, walked.captain.z - landed.captain.z) : 0;
     check(inland > 6, `W walks the captain inland (${inland.toFixed(1)} m)`);
+    const fortView = await lead.evaluate(() => window.__ghostlight.view());
+    check(fortView.above >= 1 && fortView.sightline > 0, `ashore in battle, the camera stays above the island and in sight of him (${fortView.above.toFixed(1)} m up, view ${fortView.sightline.toFixed(1)} m clear)`);
     check(walked?.captain?.struckAt > 0, 'Space swings his cutlass');
     check(walked?.sailLevel === 0, 'with nobody at the helm, the ship furls her sails');
     check(await lead.locator('.bh-tip', { hasText: 'Nobody is at the helm' }).isVisible(), 'the HUD says the helm is unmanned');
@@ -530,6 +532,18 @@ async function main() {
     check(middle.length === 0, `the HUD keeps to its side columns and a bottom strip${middle.length ? ` (in the middle: ${middle.join(', ')})` : ''}`);
     const strip = await stroll.evaluate(() => document.querySelector('.hud-bottom')?.getBoundingClientRect().height ?? 0);
     check(strip < 200, `the bottom strip is small (${Math.round(strip)} px tall)`);
+    // The owner's report (Dec 2): inland on Last Light the camera went into the hill. Walk him up it and
+    // turn the view round so the camera is uphill of him, where the old camera was underground.
+    await stroll.keyboard.down('KeyW');
+    await sleep(3000);
+    await stroll.keyboard.up('KeyW');
+    await stroll.mouse.move(640, 360);
+    await stroll.mouse.down();
+    await stroll.mouse.move(640 + Math.PI / 0.006, 360, { steps: 20 });
+    await stroll.mouse.up();
+    await sleep(1500);
+    const hillView = await stroll.evaluate(() => window.__ghostlight.view());
+    check(hillView.above >= 1 && hillView.sightline > 0, `inland on Last Light, the camera stays above the hill and in sight of him (${hillView.above.toFixed(1)} m up, view ${hillView.sightline.toFixed(1)} m clear)`);
     await stroll.close();
 
     // A siege under the Blood Moon: the ghosts close in on Last Light.

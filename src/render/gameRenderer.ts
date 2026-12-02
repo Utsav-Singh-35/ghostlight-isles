@@ -11,6 +11,7 @@ import { createOcean, type Ocean, type Shore } from './ocean';
 import { PALETTE } from './palette';
 import { createShipModel, type ShipModel } from './shipMesh';
 import { CAPTAIN_FOOT_SCALE, CAPTAIN_HELM_SCALE, CaptainFigure } from './captainFigure';
+import { HeightField } from './heightField';
 import { createSky, type Sky } from './sky';
 import { StructureSet, fortDefenseViews, type StructureView } from './structureMeshes';
 import { IslandGarrisons } from './garrisons';
@@ -127,6 +128,10 @@ export class GameRenderer {
   /** The captain: at the helm, on foot or in the jolly boat. */
   private readonly captain = new CaptainFigure();
   private lastStruck = -1;
+  /** Each sea island's heights, for the camera's view checks; Last Light's is rebuilt when it grows. */
+  private readonly seaFields = new Map<number, HeightField>();
+  /** What the camera followed last frame, for `viewClearance`. */
+  private viewTarget: CameraTarget = { x: 0, z: 0, heading: 0, speed: 0 };
   /** Picking a spot on Last Light, and the marker that shows it (free-placement). */
   private readonly pointer = new THREE.Vector2();
   private readonly picker = new THREE.Raycaster();
@@ -240,6 +245,8 @@ export class GameRenderer {
     this.islands.group.add(this.garrisons.group);
     this.scene.add(this.islands.group);
 
+    for (const island of world.islands) this.buildField(island.id);
+
     this.ship = createShipModel();
     this.scene.add(this.ship.group);
     this.ship.group.add(this.captain.group);
@@ -329,6 +336,44 @@ export class GameRenderer {
   /** Redraws Last Light with the land it owns (island-shapes). */
   setHomeShape(shape: IslandShape | undefined): void {
     this.islands.setHomeShape(shape);
+    const home = this.worldIslands.find((i) => i.kind === 'home');
+    if (home) this.buildField(home.id);
+  }
+
+  private buildField(islandId: number): void {
+    const terrain = this.islands.terrainOf(islandId);
+    if (terrain) this.seaFields.set(islandId, new HeightField(terrain.geometry, terrain.position.x, terrain.position.z));
+  }
+
+  /** The land's height at a point (the battle island, or an island at sea), or -Infinity over open water. */
+  terrainAt(x: number, z: number): number {
+    if (this.battle) return this.battle.field.heightAt(x, z);
+    let best = -Infinity;
+    for (const field of this.seaFields.values()) if (field.covers(x, z)) best = Math.max(best, field.heightAt(x, z));
+    return best;
+  }
+
+  /** The ground under a point for a camera target: the land, or sea level. */
+  groundHeight(x: number, z: number): number {
+    return Math.max(0, this.terrainAt(x, z));
+  }
+
+  /**
+   * For the smoke test: how high the camera stands over the ground under it, and the least height of
+   * its line of sight to what it follows (2 m above the ground there) over the ground between,
+   * sampled every metre. Metres; negative means the view goes through the ground.
+   */
+  viewClearance(): { readonly above: number; readonly sightline: number } {
+    const c = this.rig.camera.position;
+    const { x, z } = this.viewTarget;
+    const y = this.groundHeight(x, z) + 2;
+    const n = Math.max(1, Math.ceil(Math.hypot(c.x - x, c.z - z)));
+    let sightline = Infinity;
+    for (let k = 1; k <= n; k++) {
+      const f = k / n;
+      sightline = Math.min(sightline, y + (c.y - y) * f - this.groundHeight(x + (c.x - x) * f, z + (c.z - z) * f));
+    }
+    return { above: c.y - this.groundHeight(c.x, c.z), sightline };
   }
 
   /** Where the pointer at (clientX, clientY) touches Last Light, or the sea round it: metres from its keep. */
@@ -518,7 +563,10 @@ export class GameRenderer {
     }
 
     this.wake.update({ x: ship.x, z: ship.z, heading: ship.heading, speed: sunk ? 0 : ship.speed, maxSpeed: SHIP.maxSpeed }, dt, time, this.scale);
-    this.rig.update(frame.cameraTarget ?? ship, dt, time, frame.mode, sea, this.battle ? { x: 0, z: 0 } : undefined);
+    // The camera keeps above the sea or the land, whichever is higher (it used to know only the sea).
+    const surface = (x: number, z: number) => Math.max(sea(x, z), this.terrainAt(x, z));
+    this.viewTarget = frame.cameraTarget ?? ship;
+    this.rig.update(this.viewTarget, dt, time, frame.mode, surface, this.battle ? { x: 0, z: 0 } : undefined);
     this.sky.update(this.rig.camera, time);
     const camera = this.rig.camera.position;
     this.ocean.update(camera.x, camera.z, time);

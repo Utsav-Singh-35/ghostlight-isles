@@ -123,7 +123,7 @@ npm run dev        # http://localhost:5173, with the game server at /api
 
 Everything Kiro uses lives in [`.kiro/`](.kiro), and a running log of what each feature caught is in [Documents/kiro-usage-log.md](Documents/kiro-usage-log.md).
 
-- **Specs:** [twenty-five specs](.kiro/specs), one per game system, each written before its code: EARS requirements, a design with numbered correctness properties (148 in all), and tasks.
+- **Specs:** [twenty-five specs](.kiro/specs), one per game system, each written before its code: EARS requirements, a design with numbered correctness properties (149 in all), and tasks.
 - **Property-based tests:** every correctness property is a fast-check test with the same number and name. They found a floating-point bug in the wave phases, and they keep the server and the rules from drifting apart. Example and balance tests from the same specs found forts whose keeps were out of reach, twice.
 - **Steering:** product, tech and structure rules always load; simulation, rendering and testing conventions load only for matching files; the game design loads automatically for gameplay work, so balance numbers are always at hand.
 - **Hooks:** nine, on five triggers: a session brief; a guard that keeps secrets out of chat; a commit gate (no staged secrets or `.env`, and tests, types, specs and asset credits must pass); a push gate (the build and the browser smoke test must pass); simulation tests after every rules change; design-doc sync when a number changes; a look-and-budget check for rendering changes; spec-before-code for new modules; and a credit check for new assets. `npm run check:hooks` tests the hooks themselves.

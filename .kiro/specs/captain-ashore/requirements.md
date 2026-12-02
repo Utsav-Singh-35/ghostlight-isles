@@ -24,6 +24,7 @@ The captain is the player's own character: a pirate captain with a tricorn hat, 
 2. THE Captain's model SHALL be a GLB of at most 300 KB under `public/models/`, with a CC0, CC-BY, OFL or MIT licence listed in `Documents/credits.md`.
 3. IF the model cannot be loaded, THEN THE Game SHALL play on without him and log one error; nothing else SHALL fail.
 4. THE Renderer SHALL play his idle, running, strike, fall and wave animations to match what he does, and SHALL draw him with a blue ring underfoot while ashore, like the player's troops.
+5. WHILE the captain is on foot or in the jolly boat, at sea or in a battle, THE Camera SHALL follow him from above the ground he stands on, SHALL never go below the land under it, and SHALL rise over any hill that would come between it and him.
 
 ### Requirement 2: Going ashore at sea
 **User Story:** As a player, I want to land my captain on my islands and walk around them, so that the world feels like a place.

@@ -12,3 +12,6 @@
 - [x] 5. In the game: the figure at the helm and ashore, animations, the camera, J and Space, the captain card and prompts, the siege fast-forward rule
   - _Requirements: 1.1, 1.3, 1.4, 2.6, 6.4_
 - [x] 6. Smoke check and docs
+- [x] 7. The camera on land: measured from the ground, kept above it, lifted over hills (owner's report, Dec 2)
+  - _Requirements: 1.5_
+  - [x]* 7.1 Property 11

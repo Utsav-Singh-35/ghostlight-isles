@@ -1334,7 +1334,12 @@ export class App {
         time: this.time,
         dt: frameSeconds,
         mode: onFoot ? 'chase' : 'battle',
-        ...(onFoot ? { cameraTarget: { x: captain.x, z: captain.z, heading: this.footView, speed: 0 } } : fight ? { cameraTarget: { x: fight.x, z: fight.z, heading: 0, speed: 0 } } : {}),
+        // On land the camera is measured from the ground under what it follows.
+        ...(onFoot
+          ? { cameraTarget: { x: captain.x, z: captain.z, heading: this.footView, speed: 0, y: this.renderer.groundHeight(captain.x, captain.z) } }
+          : fight
+            ? { cameraTarget: { x: fight.x, z: fight.z, heading: 0, speed: 0, y: this.renderer.groundHeight(fight.x, fight.z) } }
+            : {}),
         bloodMoon: blood,
         battle: { prev: runner.prev, current: runner.current, alpha, events },
         captain,
@@ -1366,7 +1371,7 @@ export class App {
           : base
             ? { cameraTarget: { x: home.x + 20, z: home.z, heading: 0, speed: 0 } }
             : onFoot
-              ? { cameraTarget: { x: captain.x, z: captain.z, heading: this.footView, speed: 0 } }
+              ? { cameraTarget: { x: captain.x, z: captain.z, heading: this.footView, speed: 0, y: this.renderer.groundHeight(captain.x, captain.z) } }
               : {}),
         bloodMoon: this.bloodAmount,
         sea: sea.sea,
@@ -1616,6 +1621,8 @@ export class App {
       },
       shore: () => (this.shoreWalk ? { place: this.shoreWalk.place, islandId: this.shoreWalk.islandId, x: this.shoreWalk.x, z: this.shoreWalk.z } : null),
       captainModel: () => this.renderer.captainReady,
+      /** How far the camera is above the ground, and its view of what it follows above the ground between (captain-ashore 1.5). */
+      view: () => this.renderer.viewClearance(),
       /** Where a spot of Last Light (metres from its keep) is on screen, and the placement marker's state. */
       screenOf: (x: number, z: number) => this.renderer.screenOfHome(x, z),
       placement: () => this.lastPlacement,

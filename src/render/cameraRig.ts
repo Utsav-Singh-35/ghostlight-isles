@@ -8,10 +8,34 @@ export interface CameraTarget {
   readonly z: number;
   readonly heading: number;
   readonly speed: number;
+  /** The ground under the target, metres: someone on a hill. The camera's height and aim are measured from it; sea level when left out. */
+  readonly y?: number;
 }
 
 export const MIN_ZOOM = 14;
 export const MAX_ZOOM = 70;
+/** The camera keeps this far above the ground, and its view of the target's chest (this high) this far above any ground between. */
+const VIEW_CLEARANCE = 1.5;
+const CHEST = 2;
+/** The view is checked at points no more than this far apart. Metres. */
+const VIEW_STEP = 2;
+
+/**
+ * The least height a camera at (cx, cz) may have so that it stands `clearance` above the ground,
+ * and the line from (tx, ty, tz) to it stays `clearance` above the ground at check points no more
+ * than `step` apart (the last one under the camera). `ground` is the sea or the land, whichever is higher.
+ */
+export function clearViewHeight(tx: number, ty: number, tz: number, cx: number, cz: number, ground: (x: number, z: number) => number, clearance = VIEW_CLEARANCE, step = VIEW_STEP): number {
+  const run = Math.hypot(cx - tx, cz - tz);
+  const n = Math.max(1, Math.ceil(run / step));
+  let need = ground(cx, cz) + clearance;
+  for (let k = 1; k <= n; k++) {
+    const f = k / n;
+    // The line's height at f is ty + (h - ty) f; it must reach the ground there plus the clearance.
+    need = Math.max(need, ty + (ground(tx + (cx - tx) * f, tz + (cz - tz) * f) + clearance - ty) / f);
+  }
+  return need;
+}
 
 /** Follows the ship from behind; drag to orbit, scroll to zoom. Visual only. */
 export class CameraRig {
@@ -110,7 +134,7 @@ export class CameraRig {
     dt: number,
     time: number,
     mode: CameraMode,
-    seaHeight: (x: number, z: number) => number,
+    surface: (x: number, z: number) => number,
     focus?: { readonly x: number; readonly z: number },
   ): void {
     this.clock = time;
@@ -141,23 +165,27 @@ export class CameraRig {
     const fromFocus = framing ? Math.atan2(target.x - focus.x, target.z - focus.z) : 0;
     const around = (framing ? fromFocus : target.heading + Math.PI) + yaw;
     const flat = distance * Math.cos(pitch);
+    // Someone on land: heights are measured from the ground under them (sea level for a ship).
+    const base = target.y ?? 0;
     this.desired.set(
       target.x + Math.sin(around) * flat,
-      distance * Math.sin(pitch) + 3.5,
+      base + distance * Math.sin(pitch) + 3.5,
       target.z + Math.cos(around) * flat,
     );
     if (framing) {
       // Look a little past the ship toward the island.
-      this.desiredLook.set(target.x + (focus.x - target.x) * 0.35, 3.5, target.z + (focus.z - target.z) * 0.35);
+      this.desiredLook.set(target.x + (focus.x - target.x) * 0.35, base + 3.5, target.z + (focus.z - target.z) * 0.35);
     } else {
       const ahead = mode === 'chase' ? 8 : 0;
       this.desiredLook.set(
         target.x + Math.sin(target.heading) * ahead,
-        mode === 'intro' ? 4.5 : mode === 'base' ? 2 : 3.5,
+        base + (mode === 'intro' ? 4.5 : mode === 'base' ? 2 : 3.5),
         target.z + Math.cos(target.heading) * ahead,
       );
     }
 
+    // Never under the land, and never with a hill between the camera and what it follows.
+    this.desired.y = Math.max(this.desired.y, clearViewHeight(target.x, base + CHEST, target.z, this.desired.x, this.desired.z, surface));
     if (!this.placed) {
       this.position.copy(this.desired);
       this.look.copy(this.desiredLook);
@@ -166,7 +194,8 @@ export class CameraRig {
       this.position.lerp(this.desired, 1 - Math.exp(-dt * (mode === 'intro' ? 2 : 5)));
       this.look.lerp(this.desiredLook, 1 - Math.exp(-dt * 8));
     }
-    this.position.y = Math.max(this.position.y, seaHeight(this.position.x, this.position.z) + 1.6);
+    // The same floor for where the camera is now, while it glides: it pops up rather than look through a hill.
+    this.position.y = Math.max(this.position.y, surface(this.position.x, this.position.z) + 1.6, clearViewHeight(target.x, base + CHEST, target.z, this.position.x, this.position.z, surface));
     this.camera.position.copy(this.position);
     this.camera.lookAt(this.look);
   }

@@ -96,6 +96,7 @@ function main(): void {
     orders: debug.orders,
     shore: debug.shore,
     captainModel: debug.captainModel,
+    view: debug.view,
     screenOf: debug.screenOf,
     placement: debug.placement,
     previewLand: debug.previewLand,
