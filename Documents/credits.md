@@ -18,3 +18,5 @@ The captain faces +Z. `scripts/pack-model.mjs` packed the original 651 KB GLB to
 | [fast-check](https://fast-check.dev/) | MIT |
 | [TypeScript](https://www.typescriptlang.org/) | Apache-2.0 |
 | [Playwright](https://playwright.dev/) (smoke test only) | Apache-2.0 |
+| [MongoDB Node.js driver](https://github.com/mongodb/node-mongodb-native) (the game server's database) | Apache-2.0 |
+| [@netlify/functions](https://github.com/netlify/primitives) (types for the Netlify Function) | MIT |

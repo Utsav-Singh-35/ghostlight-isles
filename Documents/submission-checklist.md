@@ -22,7 +22,7 @@ Sources: the [Devpost overview](https://kiroween.devpost.com/) and [AWS Japan's 
 - [ ] **Demo video under 3 minutes** on YouTube, showing the game running on the device it was built on. Judges may stop watching at 3 minutes. No third-party trademarks or copyrighted music without permission. (Script: `video-script.md`)
 - [ ] **"How I used Kiro" write-up** (draft: `how-i-used-kiro.md`)
 - [ ] **Category:** Costume Contest (one category per project)
-- [ ] Declare any code that existed before Oct 30 other than frameworks, libraries and starter templates. We have none.
+- [ ] Declare any code that existed before Oct 30 other than frameworks, libraries and starter templates. We have none: the repository was created on Nov 26, 2026 (UTC) and its first commit is from Nov 27, 06:45 IST.
 - [ ] Everything in English
 
 ### Questions the "How I used Kiro" write-up should answer
@@ -51,10 +51,10 @@ Sources: the [Devpost overview](https://kiroween.devpost.com/) and [AWS Japan's 
    - **Presentation:** the video shows the project working end to end and makes clear what problem it solves, for whom and why
 
 ## Final checks before submitting
-- [ ] The live URL loads in a fresh browser profile, on a second computer if possible
-- [ ] Guest login works and a judge reaches a fun moment within 2 minutes
-- [ ] Demo buttons work ("Summon the Blood Moon")
-- [ ] README has the live URL, controls, how to run locally, and how Kiro was used (everything but the live URL is in)
-- [ ] `Documents/credits.md` lists every third-party asset
+- [x] The live URL loads in a fresh browser profile (checked Dec 2: a guest is saved online and comes back after a reload, no console errors). Still to do: a second computer.
+- [x] Guest login works and a judge reaches a fun moment within 2 minutes (checked live Dec 2: a fort battle at Coffin Rock within 15 s of loading, the captain ashore, and the server replayed the battle)
+- [x] Demo buttons work ("Summon the Blood Moon", checked live Dec 2)
+- [x] README has the live URL, controls, how to run locally, and how Kiro was used
+- [x] `Documents/credits.md` lists every third-party asset (the captain model) and every library
 - [ ] The video is public or unlisted on YouTube and under 3:00
 - [ ] Submit by Fri Dec 4, 10:00 PM IST
