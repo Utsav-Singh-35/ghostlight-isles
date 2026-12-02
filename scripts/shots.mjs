@@ -176,6 +176,28 @@ try {
       await page.keyboard.up('Space');
       console.log(what, JSON.stringify(await page.evaluate(() => window.__ghostlight.stats())), JSON.stringify(await page.evaluate(() => window.__ghostlight.battle()?.captain)));
       await page.close();
+    } else if (what === 'land') {
+      // Last Light drawn with every plot (a preview: the captain's land doesn't change), from two sides.
+      const page = await open('?calm&skipIntro');
+      await sleep(1200);
+      await page.evaluate(() => window.__ghostlight.previewLand(['eastPoint', 'barracksPoint', 'westPoint', 'wreckersPoint', 'islet']));
+      // The base view (Tab) frames Last Light; drag from the open water on the right to turn it.
+      await page.keyboard.press('Tab');
+      await sleep(1500);
+      await page.mouse.move(900, 300);
+      await page.mouse.down();
+      await page.mouse.move(900, 330, { steps: 10 });
+      await page.mouse.up();
+      await sleep(2500);
+      await page.screenshot({ path: join(out, 'land-a.png') });
+      await page.mouse.move(700, 360);
+      await page.mouse.down();
+      await page.mouse.move(1100, 360, { steps: 14 });
+      await page.mouse.up();
+      await sleep(2500);
+      await page.screenshot({ path: join(out, 'land-b.png') });
+      console.log(what, JSON.stringify(await page.evaluate(() => window.__ghostlight.stats())));
+      await page.close();
     } else if (what === 'sea') {
       const page = await open('?calm&skipIntro');
       await page.keyboard.press('KeyW');

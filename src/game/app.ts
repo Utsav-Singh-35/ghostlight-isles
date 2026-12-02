@@ -8,13 +8,13 @@ import { isRevealed, secondsToTicks, type BattleMode, type BattleResult, type Ba
 import type { RewardLine } from '../sim/captureRewards';
 import { hashSeed } from '../sim/rng';
 import type { ShipState } from '../sim/ship';
-import { createWorldState, generateWorld, isAground, stepWorld, type World, type WorldState } from '../sim/world';
+import { createWorldState, generateWorld, isAground, shapeWorld, stepWorld, withHomeShape, type World, type WorldState } from '../sim/world';
 import { ApiError } from '../net/backend';
 import { Session } from '../net/session';
-import { ECONOMY, FORTS, REWARDS } from '../sim/balance';
-import { DEFENSE_NAMES, SHIP_PART_NAMES, crewOf, slotsFor } from '../sim/base';
+import { DEFENSES, ECONOMY, FORTS, LAND, REWARDS } from '../sim/balance';
+import { DEFENSE_NAMES, SHIP_PART_NAMES, crewOf, defenseCost, homeSpots } from '../sim/base';
 import { flagshipClass } from '../sim/fleet';
-import { fortDifficulty, fortLayout, fortSetup, mineSlotPosition, slotPosition } from '../sim/layout';
+import { fortDifficulty, fortLayout, fortSetup, type DefenseType } from '../sim/layout';
 import type { StructureView } from '../render/structureMeshes';
 import { BasePanel } from '../ui/basePanel';
 import { SidePanel, ago, duration } from '../ui/sidePanel';
@@ -22,7 +22,7 @@ import { fortToughness, starText } from '../sim/toughness';
 import { TROOP_NAMES, TROOP_TYPES, type TroopCounts } from '../sim/troops';
 import { LockerView } from '../ui/lockerView';
 import { CREW_NAMES } from '../sim/crew';
-import type { Resources } from '../sim/economy';
+import { describeCost, type Resources } from '../sim/economy';
 import { bloodMoonAt, fleetCanSail, moonEndsAt, moonIsUp } from '../sim/bloodMoon';
 import type { PublicProfile } from '../sim/profile';
 import { generatePuzzle, type Orientation } from '../sim/puzzle';
@@ -50,6 +50,8 @@ import { costumeOf, COSTUME_SLOT_NAMES } from '../sim/costumes';
 import { ABILITY_NAMES } from '../sim/abilities';
 import { ambushSetup } from '../sim/sea';
 import { canGoAshoreAtSea, captainFighting, captainTroop, returnAboard, shoreWalkAtShore, startShoreWalk, stepShoreWalk, type ShoreWalk } from '../sim/captain';
+import { farReach, homeShape, hullDiscs, landDiscs, shoreGap } from '../sim/shape';
+import { homeGround, placementProblem } from '../sim/placement';
 
 export type Mode = 'intro' | 'sail' | 'battle';
 
@@ -105,6 +107,15 @@ function writeStorage(key: string, value: string): void {
 
 export class App {
   readonly world: World;
+  /** The world as the ship sails it: Last Light with the land the captain owns (island-shapes). */
+  private seaWorld: World;
+  /** Last Light's land as last drawn, to redraw it only when it changes. */
+  private drawnLand = '';
+  /** Choosing a spot on Last Light for a defense (free-placement): its type, and its slot when moving one. */
+  private placing: { readonly type: DefenseType; readonly slot?: number } | null = null;
+  private placeNotice!: Notice;
+  private pressedAt: { x: number; y: number } | null = null;
+  private lastPlacement: { x: number; z: number; ok: boolean; problem: string | null } | null = null;
   readonly renderer: GameRenderer;
   readonly keyboard: Keyboard;
   private readonly overlay: HTMLElement;
@@ -179,7 +190,9 @@ export class App {
     private readonly options: AppOptions,
     onSwitchQuality: () => void,
   ) {
-    this.world = generateWorld(hashSeed(options.seedText));
+    // Haunted islands get their coastlines; Last Light's shape follows the land the captain owns.
+    this.world = shapeWorld(generateWorld(hashSeed(options.seedText)));
+    this.seaWorld = this.world;
     this.previous = createWorldState(this.world);
     this.current = this.previous;
     this.keyboard = new Keyboard(window);
@@ -249,6 +262,9 @@ export class App {
       dismissTroop: (type, from) => command('/troops/dismiss', { type, from }, `A ${TROOP_NAMES[type]} leaves your crew`),
       setAbility: (ability) => command('/captain/ability', { ability }, `${ABILITY_NAMES[ability]} is your power. Press X in battle.`, 'lit'),
       setCostume: (slot, id) => command('/captain/costume', { slot, id }, `${COSTUME_SLOT_NAMES[slot]} changed`),
+      place: (type) => this.beginPlacement(type),
+      move: (type, slot) => this.beginPlacement(type, slot),
+      buyLand: (plot) => command('/base/land', { plot }, `${LAND.plots.find((p) => p.id === plot)?.name ?? 'The land'} is yours. Last Light grows.`, 'coin'),
       close: () => this.toggleBase(false),
     });
     this.events = new SeaEventsController(
@@ -280,6 +296,16 @@ export class App {
       if (this.mode === 'sail') this.events.fireFlare(this.time);
     });
     this.fleetNotice = createNotice(this.layout.notes, 'notice-fleet');
+    this.placeNotice = createNotice(this.layout.notes, 'notice-place');
+    // Choosing a spot: the marker follows the pointer, and a click (not a drag) places (free-placement).
+    const canvas = this.renderer.renderer.domElement;
+    canvas.addEventListener('pointerdown', (e) => (this.pressedAt = { x: e.clientX, y: e.clientY }));
+    canvas.addEventListener('pointermove', (e) => this.placing && this.showPlacement(e.clientX, e.clientY));
+    canvas.addEventListener('pointerup', (e) => {
+      const from = this.pressedAt;
+      this.pressedAt = null;
+      if (this.placing && from && Math.hypot(e.clientX - from.x, e.clientY - from.y) <= 6) void this.placeAt(e.clientX, e.clientY);
+    });
     this.keyboard.on('KeyJ', () => {
       if (this.mode === 'sail' && !this.puzzle.visible && !this.results.visible && !this.locker.visible) this.toggleShore();
     });
@@ -312,6 +338,10 @@ export class App {
       close: () => this.account.close(),
     });
     this.keyboard.on('Escape', () => {
+      if (this.placing) {
+        this.endPlacement();
+        return;
+      }
       this.account.close();
       this.side.close();
       this.toggleBase(false);
@@ -434,6 +464,12 @@ export class App {
     const captured = this.standardSea ? profile.captured : [];
     this.renderer.setCapturedIslands(captured);
     this.labels.setCaptured(captured);
+    const land = [...(profile.land ?? [])].sort().join(',');
+    if (land !== this.drawnLand) {
+      this.drawnLand = land;
+      this.seaWorld = withHomeShape(this.world, homeShape(profile.land));
+      this.renderer.setHomeShape(homeShape(profile.land));
+    }
     this.renderer.setHomeDefenses(this.homeViews(profile));
     this.renderer.setHomeGarrison(crewOf(profile).island);
     this.renderer.setShip(flagshipClass(profile), costumeOf(profile));
@@ -595,10 +631,9 @@ export class App {
   /** The captain's defenses as they stand on Last Light in the open sea. */
   private homeViews(profile: PublicProfile): StructureView[] {
     const home = this.world.islands[0]!;
-    const slots = slotsFor(profile.homeLevel);
-    return profile.defenses.map((d) => {
+    // Each defense at its spot, or its slot position (free-placement): what you see is what fights.
+    return homeSpots(profile).map(({ d, ...p }) => {
       const mine = d.type === 'mine';
-      const p = mine ? mineSlotPosition(home.radius, d.slot, slots.mines) : slotPosition(home.radius, d.slot, slots.towers);
       const x = home.x + p.x;
       const z = home.z + p.z;
       return { type: d.type, level: d.level, x, y: mine ? -0.15 : this.renderer.groundAt(home.id, x, z), z, facing: Math.atan2(p.x, p.z), destroyed: false, visible: true };
@@ -793,8 +828,12 @@ export class App {
       this.labels.setVisible(false);
       this.renderer.rig.setView(0.75, 70);
       this.basePanel.open(this.session.profile, this.session.now());
+      // The bottom strip moves right of the panel, so placing's words stay readable.
+      this.overlay.classList.add('base-open');
     } else if (this.basePanel.visible) {
+      this.endPlacement();
       this.basePanel.close();
+      this.overlay.classList.remove('base-open');
       this.keyboard.setEnabled(true);
       this.labels.setVisible(true);
       this.renderer.rig.setView(0.3, 30);
@@ -840,13 +879,80 @@ export class App {
     }
   }
 
+  /** Place (a type) or Move (a defense): choose its spot on Last Light with the pointer (free-placement). */
+  private beginPlacement(type: DefenseType, slot?: number): void {
+    if (!this.session || !this.basePanel.visible) return;
+    this.placing = slot === undefined ? { type } : { type, slot };
+    this.renderer.rig.hold = true;
+    this.placeNotice.show(`${slot === undefined ? 'Place' : 'Move'} the ${DEFENSE_NAMES[type]}: click a spot on Last Light. Esc cancels.`, { label: 'Cancel', run: () => this.endPlacement() });
+  }
+
+  private endPlacement(): void {
+    if (!this.placing) return;
+    this.placing = null;
+    this.renderer.rig.hold = false;
+    this.renderer.setPlacement(null);
+    this.placeNotice.show(null);
+  }
+
+  /** The spot under the pointer and what's wrong with it, if anything. */
+  private placementAt(clientX: number, clientY: number): { x: number; z: number; y: number; problem: string | null } | null {
+    const placing = this.placing;
+    const session = this.session;
+    if (!placing || !session) return null;
+    const p = this.renderer.pickHome(clientX, clientY);
+    if (!p) return null;
+    const profile = session.profile;
+    const mine = placing.type === 'mine';
+    const others = homeSpots(profile).filter((s) => (s.d.type === 'mine') === mine && !(s.d.type === placing.type && s.d.slot === placing.slot));
+    return { ...p, problem: placementProblem(placing.type, p.x, p.z, homeGround(profile.land), others) };
+  }
+
+  /** The marker and the words in the bottom strip, as the pointer moves. */
+  private showPlacement(clientX: number, clientY: number): void {
+    const placing = this.placing;
+    const at = this.placementAt(clientX, clientY);
+    if (!placing || !at) {
+      this.renderer.setPlacement(null);
+      return;
+    }
+    const range = placing.type === 'mine' ? DEFENSES.mine.triggerRadius : DEFENSES[placing.type].range;
+    this.renderer.setPlacement({ x: at.x, z: at.z, y: at.y, range, ok: at.problem === null });
+    this.lastPlacement = { x: at.x, z: at.z, ok: at.problem === null, problem: at.problem };
+    const name = DEFENSE_NAMES[placing.type];
+    const what = placing.slot === undefined ? `Click to build the ${name} here (${describeCost(defenseCost(placing.type, 1))}).` : `Click to move the ${name} here (free).`;
+    this.placeNotice.show(at.problem ?? `${what} Esc cancels.`, { label: 'Cancel', run: () => this.endPlacement() });
+  }
+
+  /** A click on a spot: build or move there, if the spot is allowed. */
+  private async placeAt(clientX: number, clientY: number): Promise<void> {
+    const placing = this.placing;
+    const at = this.placementAt(clientX, clientY);
+    if (!placing || !at) return;
+    if (at.problem) {
+      this.toasts.show(at.problem, 'bad', 2.5);
+      return;
+    }
+    const x = Math.round(at.x * 100) / 100;
+    const z = Math.round(at.z * 100) / 100;
+    this.endPlacement();
+    const { type, slot } = placing;
+    await this.guarded(async () => {
+      await this.session?.request('POST', slot === undefined ? '/base/build' : '/base/move', slot === undefined ? { type, x, z } : { type, slot, x, z });
+      this.sound.play('build');
+      if (slot === undefined) this.ordersDid.push('build');
+      this.toasts.show(slot === undefined ? `${DEFENSE_NAMES[type]} built` : `${DEFENSE_NAMES[type]} moved`, 'good', 3);
+    });
+  }
+
   /** The island whose shore is nearest, if within reach. */
   private nearbyIsland(): Island | null {
     const ship = this.current.ship;
     let best: Island | null = null;
     let bestDistance = ATTACK_RANGE;
-    for (const island of this.world.islands) {
-      const d = Math.hypot(island.x - ship.x, island.z - ship.z) - island.radius;
+    for (const island of this.seaWorld.islands) {
+      // To the nearest land: a shaped island's hills count (island-shapes).
+      const d = island.shape ? shoreGap(landDiscs(island.radius, island.shape, 1, island), ship.x, ship.z) : Math.hypot(island.x - ship.x, island.z - ship.z) - island.radius;
       if (d < bestDistance) {
         best = island;
         bestDistance = d;
@@ -864,7 +970,7 @@ export class App {
     // Ashore, the prompt is about getting back to the ship.
     const walk = this.shoreWalk;
     if (walk) {
-      const island = this.world.islands[walk.islandId]!;
+      const island = this.seaWorld.islands[walk.islandId]!;
       const name = island.kind === 'home' ? 'Last Light' : island.name;
       if (walk.place === 'rowing') this.prompt.show(`Rowing ashore to ${name}`, 'The jolly boat pulls for the beach.', []);
       else if (walk.place === 'returning') this.prompt.show('Rowing back to the ship', 'The jolly boat pulls for your ship.', []);
@@ -1065,7 +1171,7 @@ export class App {
     const walk = this.shoreWalk;
     if (walk) {
       // The captain is ashore at sea: the ship waits, sails furled, and WASD walk him.
-      const island = this.world.islands[walk.islandId]!;
+      const island = this.seaWorld.islands[walk.islandId]!;
       this.prevShoreWalk = walk;
       this.keyboard.walkFrame = this.footView + this.renderer.rig.lookYaw;
       const next = stepShoreWalk(walk, island, this.mode === 'sail' && !this.basePanel.visible ? this.keyboard.walk() : 0, TICK_SECONDS);
@@ -1074,7 +1180,7 @@ export class App {
       if (!next) this.backAboardAtSea();
       order = { rudder: 0, sailLevel: 0 };
     }
-    this.current = stepWorld(this.world, this.current, order, TICK_SECONDS);
+    this.current = stepWorld(this.seaWorld, this.current, order, TICK_SECONDS);
   }
 
   /** J at sea: over the side to one of your islands, or back aboard from its shore. */
@@ -1083,7 +1189,7 @@ export class App {
     const walk = this.shoreWalk;
     if (walk) {
       if (walk.place !== 'ashore') return;
-      const island = this.world.islands[walk.islandId]!;
+      const island = this.seaWorld.islands[walk.islandId]!;
       if (!shoreWalkAtShore(walk, island)) {
         this.toasts.show('Walk to the shore to go back aboard.', 'neutral', 2.5);
         return;
@@ -1273,7 +1379,7 @@ export class App {
       this.sound.frame({ dt: frameSeconds, speed: ship.speed / SHIP.maxSpeed, blood: this.bloodAmount, underwater: this.locker.visible });
       this.hud.update(ship, this.keyboard.sailLevel);
       this.labels.update(ship, this.renderer, this.renderer.labelAnchors, this.selected, this.layout.clearSpan());
-      const stuck = this.mode === 'sail' && this.current.ship.sail > 0.1 ? isAground(this.world, this.current.ship) : null;
+      const stuck = this.mode === 'sail' && this.current.ship.sail > 0.1 ? isAground(this.seaWorld, this.current.ship) : null;
       this.aground.show(stuck ? `Aground on ${stuck.name}. Steer away with A or D.` : null);
       this.updatePrompt();
       this.updateOrders();
@@ -1496,6 +1602,8 @@ export class App {
           landing: s.landing,
           shipAt: { x: Math.round(s.player.ship.x), z: Math.round(s.player.ship.z) },
           shipSunk: s.player.sunk,
+          // How far the hull line reaches in 32 directions from the keep (island-shapes), for the smoke test's autopilot.
+          reach: Array.from({ length: 32 }, (_, k) => farReach(hullDiscs(s.setup.island.radius, s.setup.island.shape), (k / 32) * Math.PI * 2)),
           sailLevel: s.player.ship.sailLevel,
           captain: s.captain
             ? (() => {
@@ -1508,6 +1616,11 @@ export class App {
       },
       shore: () => (this.shoreWalk ? { place: this.shoreWalk.place, islandId: this.shoreWalk.islandId, x: this.shoreWalk.x, z: this.shoreWalk.z } : null),
       captainModel: () => this.renderer.captainReady,
+      /** Where a spot of Last Light (metres from its keep) is on screen, and the placement marker's state. */
+      screenOf: (x: number, z: number) => this.renderer.screenOfHome(x, z),
+      placement: () => this.lastPlacement,
+      /** Draws Last Light with some plots, for screenshots only: the captain's land doesn't change. */
+      previewLand: (plots: string[]) => this.renderer.setHomeShape(homeShape(plots)),
       resultShowing: () => this.results.visible,
       sea: () => this.events.debug(),
       powers: () => {
@@ -1531,6 +1644,8 @@ export class App {
           defenses: s.profile.defenses.length,
           sunk: s.profile.sunk,
           crew: { gunner: s.profile.crew.gunner.state, navigator: s.profile.crew.navigator.state },
+          land: [...(s.profile.land ?? [])],
+          spots: s.profile.defenses.map((d) => ({ type: d.type, slot: d.slot, x: d.x ?? null, z: d.z ?? null })),
         };
       },
     };

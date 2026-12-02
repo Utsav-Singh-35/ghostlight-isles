@@ -1,4 +1,4 @@
-import { buildDefense, dismissTroop, moveTroop, recruitTroop, removeDefense, upgradeDefense, upgradeHome, upgradeShip, type CommandResult } from '../sim/base';
+import { buildDefense, buyLand, dismissTroop, moveDefense, moveTroop, placeDefense, recruitTroop, removeDefense, upgradeDefense, upgradeHome, upgradeShip, type CommandResult } from '../sim/base';
 import { buyShip, setEscort, setFlagship } from '../sim/fleet';
 import { publicProfile, type Profile } from '../sim/profile';
 import { saveProfile } from './players';
@@ -14,7 +14,12 @@ async function commit(ctx: ServerContext, result: CommandResult): Promise<{ prof
 
 const slotOf = (body: Record<string, unknown>) => (typeof body.slot === 'number' ? body.slot : Number.NaN);
 
-route('POST', '/base/build', true, async ({ ctx, body, profile }) => commit(ctx, buildDefense(profile, body.type, slotOf(body))));
+// With a spot (x, z) the defense goes there (free-placement); without one it takes the slot asked for, as before.
+route('POST', '/base/build', true, async ({ ctx, body, profile }) =>
+  commit(ctx, body.x !== undefined || body.z !== undefined ? placeDefense(profile, body.type, body.x, body.z) : buildDefense(profile, body.type, slotOf(body))),
+);
+route('POST', '/base/move', true, async ({ ctx, body, profile }) => commit(ctx, moveDefense(profile, body.type, slotOf(body), body.x, body.z)));
+route('POST', '/base/land', true, async ({ ctx, body, profile }) => commit(ctx, buyLand(profile, body.plot)));
 route('POST', '/base/upgrade', true, async ({ ctx, body, profile }) => commit(ctx, upgradeDefense(profile, body.type, slotOf(body))));
 route('POST', '/base/remove', true, async ({ ctx, body, profile }) => commit(ctx, removeDefense(profile, body.type, slotOf(body))));
 route('POST', '/base/home', true, async ({ ctx, profile }) => commit(ctx, upgradeHome(profile)));

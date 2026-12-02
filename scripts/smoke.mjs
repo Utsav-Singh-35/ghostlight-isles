@@ -58,7 +58,11 @@ async function sailLikeTheAutopilot(page, timeoutMs) {
       const s = await page.evaluate(() => ({ ship: window.__ghostlight.ship(), battle: window.__ghostlight.battle() }));
       if (!s.battle || s.battle.result) break;
       const { x, z, heading } = s.ship;
-      const ring = s.battle.islandRadius * 0.9 + 4 + 14;
+      // Round a shaped island the ring follows its hills: the debug readout gives the hull's reach in 32 directions.
+      const reach = s.battle.reach;
+      const at = ((Math.atan2(x, z) / (2 * Math.PI)) * reach.length + reach.length) % reach.length;
+      const k = Math.floor(at);
+      const ring = reach[k] + (reach[(k + 1) % reach.length] - reach[k]) * (at - k) + 14;
       const error = Math.hypot(x, z) - ring;
       const desired = Math.atan2(x, z) - (Math.PI / 2 + Math.max(-0.6, Math.min(0.9, error * 0.03)));
       const rudder = Math.round(Math.max(-1, Math.min(1, -wrapAngle(desired - heading) * 2.5)));
@@ -230,11 +234,42 @@ async function main() {
     await basePage.keyboard.press('Tab');
     const panelOpen = await basePage.locator('.base-panel').isVisible();
     check(panelOpen, 'Tab opens the base panel');
-    await basePage.locator('.bp-slot', { hasText: 'Slot 2: empty' }).getByRole('button', { name: /Build Spirit Lantern/ }).click();
+    // Grow Last Light: buy East Point, and see a tower spot come with it (island-shapes).
+    const spotsBefore = (await basePage.locator('.bp-section', { hasText: /^Towers:/ }).textContent()) ?? '';
+    await basePage.locator('.bp-slot', { hasText: 'East Point' }).getByRole('button', { name: /^Buy/ }).click();
+    await basePage.waitForFunction(() => (window.__ghostlight.captain()?.land ?? []).includes('eastPoint'), null, { timeout: 10000 }).catch(() => {});
+    const grown = await basePage.evaluate(() => window.__ghostlight.captain());
+    check(grown?.land?.includes('eastPoint') && grown.resources.gold === 300, `buying East Point costs 300 gold (${grown?.resources.gold} gold left)`);
+    const spotsAfter = (await basePage.locator('.bp-section', { hasText: /^Towers:/ }).textContent()) ?? '';
+    check(/of 7 spots/.test(spotsAfter), `East Point adds a tower spot ("${spotsBefore}" then "${spotsAfter}")`);
+    // Place a Spirit Lantern by clicking a spot on the new headland (free-placement).
+    await basePage.locator('.bp-place').getByRole('button', { name: /Place a Spirit Lantern/ }).click();
+    await sleep(600);
+    let aim = null;
+    for (const [x, z] of [[50, 18], [46, 22], [54, 12], [44, 14], [52, 24]]) {
+      const p = await basePage.evaluate(([px, pz]) => window.__ghostlight.screenOf(px, pz), [x, z]);
+      const onCanvas = p.visible && (await basePage.evaluate(([sx, sy]) => document.elementFromPoint(sx, sy)?.tagName === 'CANVAS', [p.x, p.y]));
+      if (onCanvas) {
+        aim = { x: p.x, y: p.y, spot: [x, z] };
+        break;
+      }
+    }
+    check(aim !== null, 'East Point shows in the base view, clear of the panels');
+    if (aim) {
+      await basePage.mouse.move(aim.x - 20, aim.y);
+      await basePage.mouse.move(aim.x, aim.y, { steps: 4 });
+      await sleep(300);
+      const marker = await basePage.evaluate(() => window.__ghostlight.placement());
+      check(marker?.ok === true, `the marker says the spot is allowed (${marker?.problem ?? 'allowed'})`);
+      await basePage.screenshot({ path: join(SHOTS, '24-place-defense.png') });
+      await basePage.mouse.click(aim.x, aim.y);
+    }
     await basePage.waitForFunction(() => window.__ghostlight.captain()?.defenses === 2, null, { timeout: 10000 }).catch(() => {});
     const builder = await basePage.evaluate(() => window.__ghostlight.captain());
-    check(builder && builder.defenses === 2, 'building a Spirit Lantern adds it to the base');
-    check(builder && builder.resources.gold === 450 && builder.resources.ectoplasm === 10, `the server charges exactly 150 gold and 20 ectoplasm (${builder?.resources.gold} gold, ${builder?.resources.ectoplasm} ectoplasm left)`);
+    check(builder && builder.defenses === 2, 'clicking the spot builds the Spirit Lantern there');
+    const placed = builder?.spots?.find((d) => d.type === 'spiritLantern');
+    check(placed && aim && Math.hypot(placed.x - aim.spot[0], placed.z - aim.spot[1]) < 3, `the lantern stands where it was clicked (${placed?.x?.toFixed?.(1)}, ${placed?.z?.toFixed?.(1)})`);
+    check(builder && builder.resources.gold === 150 && builder.resources.ectoplasm === 10, `the server charges exactly 150 gold and 20 ectoplasm (${builder?.resources.gold} gold, ${builder?.resources.ectoplasm} ectoplasm left)`);
     await sleep(2500);
     await basePage.screenshot({ path: join(SHOTS, '10-base.png') });
     await basePage.getByRole('tab', { name: 'Shipwright' }).click().catch(() => {});

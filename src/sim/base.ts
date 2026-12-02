@@ -1,4 +1,6 @@
-import { COSTS, ECONOMY, FLEET, LAYOUT, TROOPS, type Cost } from './balance';
+import { COSTS, ECONOMY, FLEET, LAND, LAYOUT, TROOPS, WORLD, type Cost } from './balance';
+import { defenseSpot, fixSpots, homeGround, placementProblem } from './placement';
+import { homeShape, isPlotId, landCounts } from './shape';
 import { flagshipClass } from './fleet';
 import { capsFor, describeCost, earn, spend } from './economy';
 import { TOWER_TYPES, type DefenseLevel, type DefenseType, type PlacedDefense } from './layout';
@@ -31,10 +33,27 @@ export const SHIP_PART_NAMES: Readonly<Record<ShipPart, string>> = {
 
 const fail = (reason: string): CommandResult => ({ ok: false, reason });
 
-/** Tower and mine slots at a home level. */
-export function slotsFor(homeLevel: number): { towers: number; mines: number } {
+/** Tower and mine spots at a home level, with the land Last Light owns (island-shapes). */
+export function slotsFor(homeLevel: number, land?: readonly string[]): { towers: number; mines: number } {
   const i = Math.min(3, Math.max(1, Math.round(homeLevel))) - 1;
-  return { towers: LAYOUT.homeSlots[i]!, mines: LAYOUT.homeMineSlots[i]! };
+  const owned = landCounts(land);
+  return {
+    towers: LAYOUT.homeSlots[i]! + owned.headlands * LAND.headlandTowers + (owned.islet ? LAND.isletTowers : 0),
+    mines: LAYOUT.homeMineSlots[i]! + (owned.islet ? LAND.isletMines : 0),
+  };
+}
+
+/** Every defense without a spot fixed where it stands now (free-placement), before anything changes the spot limit. */
+export function withFixedSpots(profile: Profile): Profile {
+  const slots = slotsFor(profile.homeLevel, profile.land);
+  return { ...profile, defenses: fixSpots(profile.defenses, WORLD.homeIslandRadius, slots.towers, slots.mines, homeShape(profile.land)) };
+}
+
+/** Where each of a captain's defenses stands on Last Light. */
+export function homeSpots(profile: Pick<Profile, 'defenses' | 'homeLevel' | 'land'>): Array<{ readonly d: PlacedDefense; readonly x: number; readonly z: number }> {
+  const slots = slotsFor(profile.homeLevel, profile.land);
+  const shape = homeShape(profile.land);
+  return profile.defenses.map((d) => ({ d, ...defenseSpot(d, WORLD.homeIslandRadius, slots.towers, slots.mines, shape) }));
 }
 
 /** Cost to bring a defense to `level` (level 1 is building it). */
@@ -76,7 +95,7 @@ function validType(type: unknown): type is DefenseType {
 
 export function buildDefense(profile: Profile, type: unknown, slot: number): CommandResult {
   if (!validType(type)) return fail('That is not a defense you can build.');
-  const slots = slotsFor(profile.homeLevel);
+  const slots = slotsFor(profile.homeLevel, profile.land);
   const limit = isMine(type) ? slots.mines : slots.towers;
   if (!Number.isInteger(slot) || slot < 0 || slot >= limit) return fail("That slot doesn't exist yet. Upgrade Last Light for more.");
   const unlock = COSTS.unlockLevel[type];
@@ -118,12 +137,72 @@ export function removeDefense(profile: Profile, type: unknown, slot: number): Co
   };
 }
 
-export function upgradeHome(profile: Profile): CommandResult {
+export function upgradeHome(rawProfile: Profile): CommandResult {
+  // More spots come with the new level: fix every defense where it stands first (free-placement).
+  const profile = withFixedSpots(rawProfile);
   const cost = homeUpgradeCost(profile);
   if (!cost) return fail('Last Light is already at the highest level.');
   const resources = spend(profile.resources, cost);
   if (!resources) return fail(`You need ${describeCost(cost)}.`);
   return { ok: true, profile: { ...profile, resources, homeLevel: (profile.homeLevel + 1) as DefenseLevel } };
+}
+
+const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Builds a defense on a spot of Last Light (free-placement): the lowest free slot of its kind, checked, then paid for. */
+export function placeDefense(rawProfile: Profile, type: unknown, x: unknown, z: unknown): CommandResult {
+  if (!validType(type)) return fail('That is not a defense you can build.');
+  const unlock = COSTS.unlockLevel[type];
+  if (rawProfile.homeLevel < unlock) return fail(`${DEFENSE_NAMES[type]} needs Last Light at level ${unlock}.`);
+  if (!finite(x) || !finite(z)) return fail('Pick a spot on the island.');
+  const profile = withFixedSpots(rawProfile);
+  const slots = slotsFor(profile.homeLevel, profile.land);
+  const limit = isMine(type) ? slots.mines : slots.towers;
+  const used = new Set(profile.defenses.filter((d) => isMine(d.type) === isMine(type)).map((d) => d.slot));
+  let slot = 0;
+  while (slot < limit && used.has(slot)) slot++;
+  if (slot >= limit) return fail('Every spot is taken. Raise Last Light or buy land for more.');
+  const others = homeSpots(profile).filter((s) => isMine(s.d.type) === isMine(type));
+  const problem = placementProblem(type, x, z, homeGround(profile.land), others);
+  if (problem) return fail(problem);
+  const cost = defenseCost(type, 1);
+  const resources = spend(profile.resources, cost);
+  if (!resources) return fail(`You need ${describeCost(cost)}.`);
+  return { ok: true, profile: { ...profile, resources, defenses: [...profile.defenses, { type, level: 1, slot, x, z }] } };
+}
+
+/** Moves a defense to another spot on Last Light, for free. Only its spot changes. */
+export function moveDefense(rawProfile: Profile, type: unknown, slot: number, x: unknown, z: unknown): CommandResult {
+  if (!validType(type)) return fail('That is not a defense.');
+  const profile = withFixedSpots(rawProfile);
+  const index = profile.defenses.findIndex((d) => d.type === type && d.slot === slot);
+  const d = profile.defenses[index];
+  if (!d) return fail('There is nothing there to move.');
+  if (!finite(x) || !finite(z)) return fail('Pick a spot on the island.');
+  const others = homeSpots(profile).filter((s) => s.d !== d && isMine(s.d.type) === isMine(type));
+  const problem = placementProblem(type, x, z, homeGround(profile.land), others);
+  if (problem) return fail(problem);
+  const defenses = profile.defenses.slice();
+  defenses[index] = { ...d, x, z };
+  return { ok: true, profile: { ...profile, defenses } };
+}
+
+/** What a plot of land costs this captain now: headlands by how many are owned, the islet its own price. */
+export function landCost(profile: Pick<Profile, 'land'>, plot: string): Cost {
+  if (plot === 'islet') return LAND.isletCost;
+  return LAND.headlandCost[Math.min(LAND.headlandCost.length - 1, landCounts(profile.land).headlands)]!;
+}
+
+/** Buys a plot of land for Last Light (island-shapes). Defenses are fixed where they stand first. */
+export function buyLand(rawProfile: Profile, plot: unknown): CommandResult {
+  if (!isPlotId(plot)) return fail('There is no such land.');
+  if ((rawProfile.land ?? []).includes(plot)) return fail('You already own that land.');
+  if (plot === 'islet' && rawProfile.homeLevel < LAND.isletLevel) return fail(`Lantern Islet needs Last Light at level ${LAND.isletLevel}.`);
+  const profile = withFixedSpots(rawProfile);
+  const cost = landCost(profile, plot);
+  const resources = spend(profile.resources, cost);
+  if (!resources) return fail(`You need ${describeCost(cost)}.`);
+  return { ok: true, profile: { ...profile, resources, land: [...(profile.land ?? []), plot] } };
 }
 
 export function upgradeShip(profile: Profile, part: unknown): CommandResult {

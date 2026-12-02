@@ -96,6 +96,9 @@ function main(): void {
     orders: debug.orders,
     shore: debug.shore,
     captainModel: debug.captainModel,
+    screenOf: debug.screenOf,
+    placement: debug.placement,
+    previewLand: debug.previewLand,
   });
 }
 

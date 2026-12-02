@@ -1,0 +1,16 @@
+# Implementation Plan
+- [x] 1. Golden battles recorded before any change
+  - _Requirements: 3.4_
+  - [x]* 1.1 Property 8
+- [x] 2. Rules: `SHAPES`, `LAND`, `HOME_LANDMARKS`, `src/sim/shape.ts`, shaped collisions and generation in `world.ts`
+  - _Requirements: 1.1 to 1.3, 2.1, 2.2_
+  - [x]* 2.1 Properties 1 to 5
+- [x] 3. Battles: the shape in setups, the beach, landing, rings, stations, spawns, mines and tentacles
+  - _Requirements: 3.1 to 3.5_
+  - [x]* 3.1 Properties 6, 7, 10
+- [x] 4. Last Light's land: `Profile.land`, `buyLand`, `/base/land`, spots, raid and siege setups
+  - _Requirements: 4.2 to 4.7_
+  - [x]* 4.1 Properties 2, 9
+- [x] 5. Drawing: merged hill terrain, surf on every hill, Last Light redrawn when it grows, the base panel's Land list
+  - _Requirements: 4.1, 5.1, 5.2_
+- [x] 6. Smoke check and docs

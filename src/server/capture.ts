@@ -6,7 +6,7 @@ import { fortDifficulty, fortSetup } from '../sim/layout';
 import { captureRewards, type RewardLine } from '../sim/captureRewards';
 import { addReport, collectTribute, loadoutOf, publicProfile, type PendingBattle, type Profile } from '../sim/profile';
 import { hashSeed } from '../sim/rng';
-import { generateWorld } from '../sim/world';
+import { generateWorld, shapeWorld } from '../sim/world';
 import { curseModifiers, liftCurse } from '../sim/bargains';
 import { SEA } from '../sim/balance';
 import { mapClue, newMap, addMap } from '../sim/sea';
@@ -15,7 +15,8 @@ import { saveProfile } from './players';
 import { HttpError, intField, randomHex, route, stringField } from './router';
 
 /** Progress always happens in the standard sea, so island ids, fort levels and seeds are the same for everyone. */
-export const STANDARD_WORLD = generateWorld(hashSeed(WORLD.defaultSeed));
+/** The standard sea, with its islands' coastlines (island-shapes). */
+export const STANDARD_WORLD = shapeWorld(generateWorld(hashSeed(WORLD.defaultSeed)));
 
 /** Throws unless the ship can sail out to fight. */
 export function requireAfloat(profile: Profile): void {

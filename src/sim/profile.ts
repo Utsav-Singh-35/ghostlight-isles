@@ -7,6 +7,7 @@ import { clamp } from './math';
 import type { TroopCounts } from './troops';
 import { abilityOf, type AbilityId } from './abilities';
 import type { BargainId } from './bargains';
+import type { PlotId } from './shape';
 
 export interface CrewSlot {
   readonly state: CrewState;
@@ -167,6 +168,8 @@ export interface Profile {
   /** Captures or raids left that start with a cursed hull (the veil bargain). */
   readonly cursed?: number;
   readonly bounties?: BountyBoard;
+  /** Land Last Light has bought (island-shapes), in any order. Missing means none. */
+  readonly land?: readonly PlotId[];
 }
 
 /** Most sea events remembered as taken; older ones have long since drifted away. */

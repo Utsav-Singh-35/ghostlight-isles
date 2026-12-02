@@ -1,7 +1,8 @@
-import { FORTS, LAYOUT, SHIP, TROOPS, WORLD } from './balance';
+import { FORTS, LAYOUT, PLACEMENT, SHIP, TROOPS, WORLD } from './balance';
 import type { BattleSetup, Loadout } from './battle';
 import { TAU, clamp } from './math';
 import { createRng } from './rng';
+import { farReach, hullDiscs, type IslandShape } from './shape';
 import type { TroopCounts } from './troops';
 import { fortLevelAt, type FortLevel, type Island } from './world';
 
@@ -14,8 +15,11 @@ export const TOWER_TYPES: readonly TowerType[] = ['cannonTower', 'spiritLantern'
 export interface PlacedDefense {
   readonly type: DefenseType;
   readonly level: DefenseLevel;
-  /** Tower slot for towers, mine slot for mines. */
+  /** Tower slot for towers, mine slot for mines: the defense's number among its kind. */
   readonly slot: number;
+  /** Where it stands, metres from the keep (free-placement). Missing means its slot position. */
+  readonly x?: number;
+  readonly z?: number;
 }
 
 /** Bonus targets on haunted forts: a treasure vault pays out, a powder store blows up its neighbours. */
@@ -73,10 +77,11 @@ export function cleanExtras(extras: readonly PlacedExtra[], slotCount: number): 
   return out;
 }
 
-/** Where a mine floats, relative to the island's centre: in the water just off the shore. */
-export function mineSlotPosition(radius: number, slot: number, mineSlotCount: number): Point {
+/** Where a mine floats, relative to the island's centre: in the water just off the shore (past a shape's hills). */
+export function mineSlotPosition(radius: number, slot: number, mineSlotCount: number, shape?: IslandShape): Point {
   const angle = (slot / Math.max(1, mineSlotCount)) * TAU + 0.9;
-  const r = radius * WORLD.collisionScale + SHIP.radius + LAYOUT.mineMargin;
+  let r = radius * WORLD.collisionScale + SHIP.radius + LAYOUT.mineMargin;
+  if (shape) r = Math.max(r, farReach(hullDiscs(radius, shape), angle) + LAYOUT.mineMargin);
   return { x: Math.sin(angle) * r, z: Math.cos(angle) * r };
 }
 
@@ -98,7 +103,9 @@ export function cleanDefenses(defenses: readonly PlacedDefense[], slotCount: num
     const limit = isMine ? mineSlotCount : slotCount;
     if (!Number.isInteger(slot) || slot < 0 || slot >= limit || used.has(slot)) continue;
     used.add(slot);
-    out.push({ type: d.type, level: toLevel(d.level), slot });
+    // A spot is kept only when it is two finite numbers near the island (free-placement).
+    const spot = typeof d.x === 'number' && typeof d.z === 'number' && Number.isFinite(d.x) && Number.isFinite(d.z) && Math.hypot(d.x, d.z) <= PLACEMENT.maxSpot;
+    out.push(spot ? { type: d.type, level: toLevel(d.level), slot, x: d.x, z: d.z } : { type: d.type, level: toLevel(d.level), slot });
   }
   return out;
 }
@@ -221,7 +228,7 @@ export function fortSetup(island: Island, loadout: Loadout, seed: number, party:
   return {
     seed,
     mode: 'assault',
-    island: { radius: island.radius, living: false, level: layout.level, seed: island.seed, slotCount: layout.slotCount, mineSlotCount: layout.mineSlotCount },
+    island: { radius: island.radius, living: false, level: layout.level, seed: island.seed, slotCount: layout.slotCount, mineSlotCount: layout.mineSlotCount, ...(island.shape ? { shape: island.shape } : {}) },
     defenses: layout.defenses,
     loadout,
     fleet: { count: ghosts.count, level: ghosts.level },

@@ -7,7 +7,7 @@ import { createRng } from '../sim/rng';
 import type { Island } from '../sim/world';
 import { Bursts } from './bursts';
 import { addFort, blockedByFort, flameGeometry, fortStyle, keepScale, type FortStyle } from './fortMeshes';
-import { buildTerrain, deadTreeGeometry, rockGeometry, tombstoneGeometry } from './islands';
+import { buildTerrain, deadTreeGeometry, hillTerrains, mergeTerrain, rockGeometry, tombstoneGeometry } from './islands';
 import { MeshBuilder, placed, vertexColorMaterial, type Vec3 } from './meshBuilder';
 import type { Shore } from './ocean';
 import { PALETTE } from './palette';
@@ -89,8 +89,8 @@ export class BattleLayer {
   /** Where the keep's lantern burns, for lights and the camera. */
   readonly keepLantern: THREE.Vector3;
   readonly living: boolean;
-  /** The island's shore, for surf on the sea. */
-  readonly shore: Shore;
+  /** The island's shores (one per hill), for surf on the sea. */
+  readonly shores: readonly Shore[];
   private readonly radius: number;
   private readonly terrain: THREE.Mesh;
   private readonly terrainMaterial = vertexColorMaterial();
@@ -156,10 +156,12 @@ export class BattleLayer {
     const { island } = state.setup;
     this.radius = island.radius;
     this.living = island.living;
-    const spec: Island = { id: 0, name: 'battle', kind: island.living ? 'home' : 'haunted', x: 0, z: 0, radius: island.radius, seed: island.seed };
-    const { geometry, peak, coast } = buildTerrain(spec, createRng(island.seed));
-    this.shore = { x: 0, z: 0, radius: island.radius, coast };
-    this.terrain = new THREE.Mesh(geometry, this.terrainMaterial);
+    const spec: Island = { id: 0, name: 'battle', kind: island.living ? 'home' : 'haunted', x: 0, z: 0, radius: island.radius, seed: island.seed, ...(island.shape ? { shape: island.shape } : {}) };
+    const { geometry: main, peak, coast } = buildTerrain(spec, createRng(island.seed));
+    // A shaped island's hills, merged into one mesh, each with its own surf (island-shapes).
+    const hills = hillTerrains(spec, { x: 0, z: 0 });
+    this.shores = [{ x: 0, z: 0, radius: island.radius, coast }, ...hills.map((h) => h.shore)];
+    this.terrain = new THREE.Mesh(mergeTerrain(main, hills), this.terrainMaterial);
     this.terrain.updateMatrixWorld();
     this.group.add(this.terrain);
 

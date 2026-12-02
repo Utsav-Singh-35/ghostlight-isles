@@ -2293,3 +2293,37 @@ kbd {
 .bh-bar-captain .bh-fill {
   background: linear-gradient(90deg, #3d8bff, #a9d0ff);
 }
+
+/* While the base panel is open (left), the bottom strip sits between it and the right edge. */
+.base-open .hud-bottom {
+  left: calc(50% + 13rem);
+  max-width: calc(100% - 28rem - 2rem);
+}
+
+.notice-place {
+  white-space: normal;
+  border-color: rgba(255, 179, 71, 0.6);
+}
+
+/* A tall stack never runs into the one below it: the foot keeps its size, the top gives way.
+   While a card asks something in a column, the less urgent piece there steps aside. */
+.hud-col > .hud-stack:first-child {
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+.hud-col > .hud-stack-end {
+  flex: 0 0 auto;
+}
+
+.hud-col-left:has(.cc-visit:not([hidden])) .hud-keys {
+  display: none;
+}
+
+.hud-col-right:has(.cc-bargain:not([hidden])) .context-prompt {
+  display: none;
+}
+
+.hud-col-right .choice-card {
+  max-height: 52vh;
+}

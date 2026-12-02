@@ -9,15 +9,17 @@ import { afterBattle } from './aftermath';
 import { STANDARD_WORLD, requireAfloat } from './capture';
 import { saveProfile } from './players';
 import { HttpError, randomHex, route, stringField } from './router';
+import { homeShape } from '../sim/shape';
 
 /** The siege of the captain's own Last Light by the ghost fleet. */
 export function siegeSetup(profile: Profile, seed: number): BattleSetup {
   const home = STANDARD_WORLD.islands[0]!;
-  const slots = slotsFor(profile.homeLevel);
+  const slots = slotsFor(profile.homeLevel, profile.land);
+  const shape = homeShape(profile.land);
   return {
     seed,
     mode: 'siege',
-    island: { radius: home.radius, living: true, level: profile.homeLevel, seed: home.seed, slotCount: slots.towers, mineSlotCount: slots.mines },
+    island: { radius: home.radius, living: true, level: profile.homeLevel, seed: home.seed, slotCount: slots.towers, mineSlotCount: slots.mines, ...(shape ? { shape } : {}) },
     defenses: profile.defenses,
     loadout: loadoutOf(profile),
     fleet: fleetFor(profile),

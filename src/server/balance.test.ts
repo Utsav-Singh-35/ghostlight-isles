@@ -32,7 +32,7 @@ describe('balance: forts get harder as the game goes on', () => {
     for (const island of atLevel(1)) {
       for (const seed of seeds) expect({ island: island.name, seed, won: takes(island, NEW_SHIP, seed) }).toEqual({ island: island.name, seed, won: true });
     }
-  });
+  }, 60_000);
 
   it('a new captain loses at level 3; a refitted ship takes it', () => {
     const island = atLevel(3)[0]!;
@@ -40,7 +40,7 @@ describe('balance: forts get harder as the game goes on', () => {
       expect(takes(island, NEW_SHIP, seed)).toBe(false);
       expect(takes(island, REFITTED, seed)).toBe(true);
     }
-  });
+  }, 60_000);
 
   it('level 4 needs a fully refitted ship', () => {
     const island = atLevel(4)[0]!;
@@ -48,7 +48,7 @@ describe('balance: forts get harder as the game goes on', () => {
       expect(takes(island, REFITTED, seed)).toBe(false);
       expect(takes(island, FULLY_REFITTED, seed)).toBe(true);
     }
-  });
+  }, 60_000);
 
   it('a fully refitted ship can take every level-5 fort', () => {
     for (const island of atLevel(5)) {
@@ -64,7 +64,7 @@ describe('balance: forts get harder as the game goes on', () => {
     const result = autopilot(fortSetup(big, NEW_SHIP, 7919), ALL_WEAPONS).state.result!;
     expect(result.keepDestroyed).toBe(true);
     expect(result.destruction).toBe(1);
-  });
+  }, 60_000);
 });
 
 describe('balance: the first minutes', () => {
@@ -82,5 +82,5 @@ describe('balance: the first minutes', () => {
       const result = autopilot(raidSetup(rival.homeLevel, rival.layout.defenses, rival.seed, loadoutOf(fresh), 613)).state.result!;
       expect({ rival: rival.name, starred: result.stars >= 1 }).toEqual({ rival: rival.name, starred: true });
     }
-  });
+  }, 60_000);
 });

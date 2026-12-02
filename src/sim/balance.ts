@@ -126,6 +126,8 @@ export const BATTLE = {
   maxInputEvents: 6000,
   /** In an assault the player starts this far from the island, metres. */
   playerSpawnDistance: 150,
+  /** On a shaped island, ships start at least this far beyond its far reach, metres. */
+  spawnClearance: 30,
   /** In a siege the player starts this far outside the island's collision circle, metres. */
   siegeSpawnMargin: 24,
   /** Hit circles, metres. */
@@ -541,6 +543,88 @@ export const LAYOUT = {
   /** Tower and mine slots on the home island, by home level. */
   homeSlots: [6, 9, 12],
   homeMineSlots: [3, 4, 5],
+} as const;
+
+/**
+ * Island shapes (island-shapes spec): an island is its old circle (the main hill) plus extra hills,
+ * each given in shares of the island's radius. Lumps, rim lobes, a long spine or a twin islet.
+ */
+export const SHAPES = {
+  /** At most this many hills besides the main one. */
+  maxHills: 8,
+  /** No hill reaches farther than this many radii from the keep. */
+  maxReach: 2.5,
+  /** Open water each island keeps between its land and its neighbours' share of the gap, metres. */
+  clearance: 15,
+  /** Land stays this far inside the edge of the sea, metres. */
+  edgeRoom: 40,
+  /** How likely each style is, in order: round with lumps, lobed, long, twin. */
+  styleWeights: [0.22, 0.3, 0.2, 0.28],
+  lump: { count: [1, 2], at: [0.8, 0.92], r: [0.2, 0.3], h: [0.5, 0.8] },
+  lobe: { count: [2, 4], at: [0.7, 0.95], r: [0.28, 0.45], h: [0.55, 0.95] },
+  long: { at: [0.55, 0.7], r: [0.5, 0.6], h: [0.7, 1.0] },
+  /** A twin: an islet this far out, joined by a causeway of low sand hills `causewayStep` apart. */
+  twin: { at: [1.45, 1.7], r: [0.42, 0.58], h: [0.75, 1.05], causewayR: 0.17, causewayStep: 0.22, causewayStart: 0.97, sand: 0.12 },
+} as const;
+
+/** Land Last Light can buy (island-shapes): four headlands and Lantern Islet with its causeway, in shares of its radius. */
+export const LAND = {
+  plots: [
+    { id: 'eastPoint', name: 'East Point', hills: [{ x: 0.893, z: 0.325, r: 0.42, h: 0.7 }] },
+    { id: 'barracksPoint', name: 'Barracks Point', hills: [{ x: 0.672, z: -0.672, r: 0.42, h: 0.75 }] },
+    { id: 'westPoint', name: 'West Point', hills: [{ x: -0.946, z: -0.083, r: 0.42, h: 0.7 }] },
+    { id: 'wreckersPoint', name: "Wreckers' Point", hills: [{ x: -0.611, z: 0.728, r: 0.4, h: 0.65 }] },
+    {
+      id: 'islet',
+      name: 'Lantern Islet',
+      hills: [
+        { x: 0, z: -0.98, r: 0.17, h: 0.12 },
+        { x: 0, z: -1.22, r: 0.17, h: 0.12 },
+        { x: 0, z: -1.46, r: 0.17, h: 0.12 },
+        { x: 0, z: -1.88, r: 0.46, h: 0.85 },
+      ],
+    },
+  ],
+  /** Each headland costs more than the last: the price by how many you already own. */
+  headlandCost: [
+    { gold: 300, ectoplasm: 0 },
+    { gold: 700, ectoplasm: 0 },
+    { gold: 1200, ectoplasm: 10 },
+    { gold: 1800, ectoplasm: 30 },
+  ],
+  isletCost: { gold: 2200, ectoplasm: 60 },
+  /** Lantern Islet needs Last Light at this level. */
+  isletLevel: 2,
+  /** Spots each plot adds to the limits by home level. */
+  headlandTowers: 1,
+  isletTowers: 2,
+  isletMines: 1,
+  /** Last Light's farthest reach with every plot, in shares of its radius: Lantern Islet's far shore. */
+  homeReach: 2.34,
+} as const;
+
+/** Things on Last Light a tower may not stand on, metres from the keep. The renderer draws them here too. */
+export const HOME_LANDMARKS = [
+  { name: 'barracks', x: 14, z: -10, radius: 6.5 },
+  { name: 'dock', x: 0, z: 47, radius: 5 },
+] as const;
+
+/** Where defenses may be placed on Last Light (free-placement spec). Metres. */
+export const PLACEMENT = {
+  /** Towers stand at least this far inside the beach's edge... */
+  coastMargin: 3,
+  /** ...this far from the keep's centre... */
+  keepClear: 10,
+  /** ...and this far from each other. */
+  towerSpacing: 6,
+  /** Mines float between these distances outside the hull line, and this far apart. */
+  mineMin: 4,
+  mineMax: 30,
+  mineSpacing: 6,
+  /** A spot farther than this from the keep is ignored in a battle setup. */
+  maxSpot: 400,
+  /** The placement marker's footprint. */
+  footprint: 2.4,
 } as const;
 
 // ---- Sea events, the kraken, visitors, captain's powers, costumes and bounties ----------

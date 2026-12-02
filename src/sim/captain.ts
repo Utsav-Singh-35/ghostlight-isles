@@ -9,6 +9,7 @@ import type { BattleState } from './battle';
 import { TAU, angleDelta, clamp, finiteOr, wrapAngle } from './math';
 import { hostile, toBeach, wallAllows, type Gate, type Troop, type TroopEvent, type TroopSide } from './troops';
 import { collisionRadius } from './world';
+import { hullDiscs, landDiscs, landingSpot, nearShore, shoreGap, toLand, type Disc, type IslandShape } from './shape';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
@@ -97,6 +98,8 @@ export interface Ground {
   readonly wallRadius: number;
   readonly gate: Gate | null;
   readonly blocks: readonly Obstacle[];
+  /** A shaped island's beach discs (island-shapes); missing on a round island, which keeps `beach`. */
+  readonly land?: readonly Disc[];
 }
 
 const inside = (x: number, z: number, b: Obstacle) => Math.hypot(x - b.x, z - b.z) < b.radius - 1e-6;
@@ -123,7 +126,7 @@ export function walkStep(x: number, z: number, heading: number, distance: number
       vz -= (dot * dz) / r;
     }
   }
-  const p = toBeach(x + vx, z + vz, ground.beach);
+  const p = ground.land ? toLand(x + vx, z + vz, ground.land) : toBeach(x + vx, z + vz, ground.beach);
   if (!wallAllows(x, z, p.x, p.z, ground.wallRadius, ground.gate)) return { x, z };
   if (ground.blocks.some((b) => inside(p.x, p.z, b))) return { x, z };
   return p;
@@ -141,7 +144,7 @@ export function settle(x: number, z: number, ground: Ground): { x: number; z: nu
     px = b.x + (dx / r) * b.radius;
     pz = b.z + (dz / r) * b.radius;
   }
-  return toBeach(px, pz, ground.beach);
+  return ground.land ? toLand(px, pz, ground.land) : toBeach(px, pz, ground.beach);
 }
 
 /** A structure as the captain sees it: where it stands, how big it is, whether it fights for him. */
@@ -163,9 +166,10 @@ export interface CaptainTurn {
   readonly strike: boolean;
   readonly walk: number;
   readonly siege: boolean;
-  /** The island's beach radius and collision radius, and how far off the shore the ship may be to put him ashore. */
+  /** The island's beach radius (and a shaped island's beach discs), how far the ship is off the hull line, and how far it may be to put him ashore. */
   readonly beach: number;
-  readonly shore: number;
+  readonly land?: readonly Disc[];
+  readonly gap: number;
   readonly reach: number;
   readonly wallRadius: number;
   readonly gate: Mutable<Gate> | null;
@@ -268,7 +272,7 @@ export function stepCaptain(captain: CaptainState, turn: CaptainTurn): { captain
   let nextId = turn.nextId;
   const { tick, troops, ship } = turn;
   const side = captainSide(turn.siege);
-  const ground: Ground = { beach: turn.beach, wallRadius: turn.wallRadius, gate: turn.gate, blocks: blocksOf(turn.structures) };
+  const ground: Ground = { beach: turn.beach, wallRadius: turn.wallRadius, gate: turn.gate, blocks: blocksOf(turn.structures), ...(turn.land ? { land: turn.land } : {}) };
 
   // The jolly boat arrives.
   if (c.place === 'rowing' && tick >= c.until) {
@@ -284,14 +288,14 @@ export function stepCaptain(captain: CaptainState, turn: CaptainTurn): { captain
 
   // J: over the side, or back aboard.
   if (turn.toggle) {
-    if (c.place === 'aboard' && !ship.sunk && Math.hypot(ship.x, ship.z) - turn.shore <= turn.reach) {
-      const p = landingPoint(ship.x, ship.z, turn.beach);
+    if (c.place === 'aboard' && !ship.sunk && turn.gap <= turn.reach) {
+      const p = turn.land ? landingSpot(turn.land, ship.x, ship.z, 0.95) : landingPoint(ship.x, ship.z, turn.beach);
       Object.assign(c, { place: 'rowing', since: tick, until: tick + rowTicks(Math.hypot(p.x - ship.x, p.z - ship.z)), fromX: ship.x, fromZ: ship.z, x: p.x, z: p.z });
       events.push({ type: 'captain', what: 'rows', x: ship.x, z: ship.z });
     } else if (c.place === 'ashore' && !ship.sunk) {
       const i = troops.findIndex((t) => t.id === c.id && t.type === 'captain');
       const me = troops[i];
-      if (me && !me.dead && me.hp > 0 && atShore(me.x, me.z, turn.beach)) {
+      if (me && !me.dead && me.hp > 0 && (turn.land ? nearShore(turn.land, me.x, me.z, CAPTAIN.shoreBand) : atShore(me.x, me.z, turn.beach))) {
         troops.splice(i, 1);
         Object.assign(c, { place: 'returning', hp: me.hp, since: tick, until: tick + rowTicks(Math.hypot(ship.x - me.x, ship.z - me.z)), fromX: me.x, fromZ: me.z, x: ship.x, z: ship.z });
         events.push({ type: 'captain', what: 'returns', x: me.x, z: me.z });
@@ -336,9 +340,9 @@ export function stepCaptain(captain: CaptainState, turn: CaptainTurn): { captain
 }
 
 /** The flagship has just sunk: a captain aboard, or rowing back to her, makes for the beach instead. */
-export function abandonShip(captain: CaptainState, tick: number, wreck: { readonly x: number; readonly z: number }, beach: number): CaptainState {
+export function abandonShip(captain: CaptainState, tick: number, wreck: { readonly x: number; readonly z: number }, beach: number, land?: readonly Disc[]): CaptainState {
   if (captain.place === 'aboard') {
-    const p = landingPoint(wreck.x, wreck.z, beach);
+    const p = land ? landingSpot(land, wreck.x, wreck.z, 0.95) : landingPoint(wreck.x, wreck.z, beach);
     return { ...captain, place: 'rowing', since: tick, until: tick + rowTicks(Math.hypot(p.x - wreck.x, p.z - wreck.z)), fromX: wreck.x, fromZ: wreck.z, x: p.x, z: p.z };
   }
   if (captain.place === 'returning') {
@@ -366,18 +370,31 @@ export function shoreReach(state: Pick<BattleState, 'boats'>): number {
   return state.boats.some((b) => !b.sunk) ? TROOPS.boatLandReach : TROOPS.landReach;
 }
 
+/** How far the flagship is outside the island's hull line: its hills' on a shaped island. */
+export function shipShoreGap(state: Pick<BattleState, 'setup' | 'player' | 'arena'>): number {
+  const s = state.player.ship;
+  const shape = state.setup.island.shape;
+  return shape ? shoreGap(hullDiscs(state.setup.island.radius, shape), s.x, s.z) : Math.hypot(s.x, s.z) - collisionRadius(state.arena.islands[0]!);
+}
+
+/** A battle island's beach discs, or undefined for a round island. */
+export function battleLand(setup: { readonly island: { readonly radius: number; readonly shape?: IslandShape } }): Disc[] | undefined {
+  return setup.island.shape ? landDiscs(setup.island.radius, setup.island.shape, TROOPS.beach) : undefined;
+}
+
 /** True when J would send the captain ashore now. */
 export function canGoAshore(state: BattleState): boolean {
   const c = state.captain;
   if (!c || c.place !== 'aboard' || state.player.sunk || state.result) return false;
-  const s = state.player.ship;
-  return Math.hypot(s.x, s.z) - collisionRadius(state.arena.islands[0]!) <= shoreReach(state);
+  return shipShoreGap(state) <= shoreReach(state);
 }
 
 /** True when J would row the captain back aboard now. */
 export function canGoAboard(state: BattleState): boolean {
   const me = captainTroop(state.captain, state.troops);
-  return me !== null && !state.player.sunk && !state.result && atShore(me.x, me.z, state.setup.island.radius * TROOPS.beach);
+  if (me === null || state.player.sunk || state.result) return false;
+  const land = battleLand(state.setup);
+  return land ? nearShore(land, me.x, me.z, CAPTAIN.shoreBand) : atShore(me.x, me.z, state.setup.island.radius * TROOPS.beach);
 }
 
 // ---- At sea ----
@@ -388,6 +405,8 @@ export interface ShoreIsland {
   readonly x: number;
   readonly z: number;
   readonly radius: number;
+  /** Its hills beyond the main circle (island-shapes). */
+  readonly shape?: IslandShape;
 }
 
 /** The captain on one of the player's islands at sea, in world coordinates and seconds. */
@@ -409,16 +428,23 @@ export interface ShoreWalk {
 }
 
 const seaBeach = (island: ShoreIsland) => island.radius * TROOPS.beach;
-const seaGround = (island: ShoreIsland): Ground => ({ beach: seaBeach(island), wallRadius: 0, gate: null, blocks: [{ x: 0, z: 0, radius: CAPTAIN.keepRadius }] });
+/** A sea island's beach discs, from its keep, or undefined for a round island. */
+const seaLand = (island: ShoreIsland) => (island.shape ? landDiscs(island.radius, island.shape, TROOPS.beach) : undefined);
+const seaGround = (island: ShoreIsland): Ground => {
+  const land = seaLand(island);
+  return { beach: seaBeach(island), wallRadius: 0, gate: null, blocks: [{ x: 0, z: 0, radius: CAPTAIN.keepRadius }], ...(land ? { land } : {}) };
+};
 
 /** True when the ship can put the captain ashore here: one of the player's islands, close enough. */
 export function canGoAshoreAtSea(island: ShoreIsland, ship: { readonly x: number; readonly z: number }, owned: boolean): boolean {
-  return owned && Math.hypot(ship.x - island.x, ship.z - island.z) - island.radius <= CAPTAIN.seaLandReach;
+  const off = island.shape ? shoreGap(landDiscs(island.radius, island.shape, 1, { x: island.x, z: island.z }), ship.x, ship.z) : Math.hypot(ship.x - island.x, ship.z - island.z) - island.radius;
+  return owned && off <= CAPTAIN.seaLandReach;
 }
 
 /** The captain puts off for the beach nearest the ship. */
 export function startShoreWalk(island: ShoreIsland, ship: { readonly x: number; readonly z: number }): ShoreWalk {
-  const local = landingPoint(ship.x - island.x, ship.z - island.z, seaBeach(island));
+  const land = seaLand(island);
+  const local = land ? landingSpot(land, ship.x - island.x, ship.z - island.z, 0.95) : landingPoint(ship.x - island.x, ship.z - island.z, seaBeach(island));
   const p = settle(local.x, local.z, seaGround(island));
   const x = island.x + p.x;
   const z = island.z + p.z;
@@ -428,7 +454,9 @@ export function startShoreWalk(island: ShoreIsland, ship: { readonly x: number; 
 
 /** True when the captain is in the island's shore band, where the boat can take him off. */
 export function shoreWalkAtShore(walk: ShoreWalk, island: ShoreIsland): boolean {
-  return walk.place === 'ashore' && atShore(walk.x - island.x, walk.z - island.z, seaBeach(island));
+  if (walk.place !== 'ashore') return false;
+  const land = seaLand(island);
+  return land ? nearShore(land, walk.x - island.x, walk.z - island.z, CAPTAIN.shoreBand) : atShore(walk.x - island.x, walk.z - island.z, seaBeach(island));
 }
 
 /** The captain rows back to the ship, if he is at the shore; otherwise nothing changes. */

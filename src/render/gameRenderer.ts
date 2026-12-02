@@ -24,6 +24,8 @@ import { PostFx, supportsPostFx } from './postfx';
 import { MoonShadows } from './shadows';
 import { Bats } from './bats';
 import { Mist } from './mist';
+import { PLACEMENT } from '../sim/balance';
+import type { IslandShape } from '../sim/shape';
 
 export type Quality = 'high' | 'low';
 
@@ -125,6 +127,14 @@ export class GameRenderer {
   /** The captain: at the helm, on foot or in the jolly boat. */
   private readonly captain = new CaptainFigure();
   private lastStruck = -1;
+  /** Picking a spot on Last Light, and the marker that shows it (free-placement). */
+  private readonly pointer = new THREE.Vector2();
+  private readonly picker = new THREE.Raycaster();
+  private readonly waterPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private readonly placeWarm = new THREE.Color(PALETTE.lantern);
+  private readonly placeBad = new THREE.Color('#FF4D4D');
+  private readonly placeDisc = new THREE.Mesh(new THREE.CircleGeometry(PLACEMENT.footprint, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.6, depthTest: false, depthWrite: false, fog: false }));
+  private readonly placeRing = new THREE.Mesh(new THREE.RingGeometry(0.975, 1, 96).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.45, depthTest: false, depthWrite: false, fog: false, side: THREE.DoubleSide }));
   private readonly seaEvents = new SeaEvents();
   private fogDensity = FOG_DENSITY;
   private fogBoost = 0;
@@ -233,6 +243,12 @@ export class GameRenderer {
     this.ship = createShipModel();
     this.scene.add(this.ship.group);
     this.ship.group.add(this.captain.group);
+    for (const marker of [this.placeDisc, this.placeRing]) {
+      marker.visible = false;
+      marker.renderOrder = 10;
+      marker.frustumCulled = false;
+      this.scene.add(marker);
+    }
 
     this.glows = createGlows(this.islands.glows, [
       { position: new THREE.Vector3(), kind: 'lantern', size: 1.9 },
@@ -308,6 +324,45 @@ export class GameRenderer {
 
   get inBattle(): boolean {
     return this.battle !== null;
+  }
+
+  /** Redraws Last Light with the land it owns (island-shapes). */
+  setHomeShape(shape: IslandShape | undefined): void {
+    this.islands.setHomeShape(shape);
+  }
+
+  /** Where the pointer at (clientX, clientY) touches Last Light, or the sea round it: metres from its keep. */
+  pickHome(clientX: number, clientY: number): { x: number; z: number; y: number } | null {
+    const home = this.worldIslands.find((i) => i.kind === 'home');
+    if (!home) return null;
+    const rect = this.renderer.domElement.getBoundingClientRect();
+    this.pointer.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
+    this.picker.setFromCamera(this.pointer, this.rig.camera);
+    const terrain = this.islands.terrainOf(home.id);
+    const hit = terrain ? this.picker.intersectObject(terrain, false)[0] : undefined;
+    if (hit && hit.point.y > 0.15) return { x: hit.point.x - home.x, z: hit.point.z - home.z, y: hit.point.y };
+    const p = this.picker.ray.intersectPlane(this.waterPlane, this.tmp);
+    return p ? { x: p.x - home.x, z: p.z - home.z, y: 0.12 } : null;
+  }
+
+  /** Where a spot of Last Light (metres from its keep) is on screen, in CSS pixels. */
+  screenOfHome(x: number, z: number): ScreenPoint {
+    const home = this.worldIslands.find((i) => i.kind === 'home')!;
+    const at = this.projected.set(home.x + x, this.islands.groundAt(home.id, home.x + x, home.z + z), home.z + z);
+    return this.project(at.clone(), { x: 0, y: 0, visible: false });
+  }
+
+  /** The placement marker on Last Light: the defense's footprint and range, warm where allowed, red where not. Null hides it. */
+  setPlacement(view: { x: number; z: number; y: number; range: number; ok: boolean } | null): void {
+    this.placeDisc.visible = view !== null;
+    this.placeRing.visible = view !== null && view.range > 0;
+    if (!view) return;
+    const color = view.ok ? this.placeWarm : this.placeBad;
+    (this.placeDisc.material as THREE.MeshBasicMaterial).color.copy(color);
+    (this.placeRing.material as THREE.MeshBasicMaterial).color.copy(color);
+    this.placeDisc.position.set(view.x, view.y + 0.15, view.z);
+    this.placeRing.position.set(view.x, Math.max(0.3, view.y * 0.5), view.z);
+    this.placeRing.scale.setScalar(Math.max(1, view.range));
   }
 
   /** True once the captain's model has loaded. */
@@ -470,7 +525,7 @@ export class GameRenderer {
     // Surf and shallows around the battle island, or the islands nearest the camera.
     this.shores.length = 0;
     if (this.battle) {
-      this.shores.push(this.battle.shore);
+      this.shores.push(...this.battle.shores);
     } else {
       this.shores.push(...this.islands.shores);
       this.shores.sort((a, b) => Math.hypot(a.x - camera.x, a.z - camera.z) - Math.hypot(b.x - camera.x, b.z - camera.z));
@@ -551,8 +606,9 @@ export class GameRenderer {
 
   /** True on an island's land (with a margin), so the mist stays on the water. */
   private onLand(x: number, z: number): boolean {
-    if (this.battle) return Math.hypot(x, z) < this.battle.shore.radius + 10;
-    return this.worldIslands.some((island) => Math.hypot(island.x - x, island.z - z) < island.radius + 10);
+    // Every hill's shore counts (island-shapes), the sea's islands' as the surf has them.
+    const shores = this.battle ? this.battle.shores : this.islands.shores;
+    return shores.some((s) => Math.hypot(s.x - x, s.z - z) < s.radius + 10);
   }
 
   private applyBloodMoon(amount: number): void {
@@ -627,6 +683,10 @@ export class GameRenderer {
     this.garrisons.dispose();
     this.ship.dispose();
     this.captain.dispose();
+    for (const marker of [this.placeDisc, this.placeRing]) {
+      marker.geometry.dispose();
+      (marker.material as THREE.Material).dispose();
+    }
     this.seaEvents.dispose();
     this.postfx?.dispose();
     this.bats.dispose();

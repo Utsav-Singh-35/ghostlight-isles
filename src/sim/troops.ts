@@ -5,6 +5,7 @@
 import { TICK_SECONDS, TROOPS } from './balance';
 import { TAU, angleDelta, clamp } from './math';
 import type { Rng } from './rng';
+import { toLand, type Disc } from './shape';
 
 export type LivingTroop = 'deckhand' | 'buccaneer' | 'shieldbearer' | 'archer' | 'powderMonkey' | 'brute' | 'surgeon';
 export type GhostTroop = 'rattler' | 'grabber' | 'wraithArcher' | 'bosun';
@@ -133,14 +134,15 @@ export function subtractCounts(a: TroopCounts, b: TroopCounts): TroopCounts {
 }
 
 /** Puts a group of troops around a point, spread out, inside the beach. */
-export function spawnGroup(counts: TroopCounts, side: TroopSide, x: number, z: number, spread: number, firstId: number, rng: Rng, beachRadius: number): Troop[] {
+export function spawnGroup(counts: TroopCounts, side: TroopSide, x: number, z: number, spread: number, firstId: number, rng: Rng, beachRadius: number, land?: readonly Disc[]): Troop[] {
   const out: Troop[] = [];
   let id = firstId;
   for (const type of TROOP_TYPES) {
     for (let i = 0; i < (counts[type] ?? 0); i++) {
       const a = rng.range(0, TAU);
       const r = Math.sqrt(rng.next()) * spread;
-      const p = toBeach(x + Math.sin(a) * r, z + Math.cos(a) * r, beachRadius);
+      // A shaped island's beach is its hills' beaches (island-shapes); a round one keeps the old circle.
+      const p = land ? toLand(x + Math.sin(a) * r, z + Math.cos(a) * r, land) : toBeach(x + Math.sin(a) * r, z + Math.cos(a) * r, beachRadius);
       const hp = TROOPS.types[type].hp;
       out.push({ id: id++, type, side, x: p.x, z: p.z, hp, maxHp: hp, cooldown: 0, slowedUntil: 0, postX: p.x, postZ: p.z, facing: Math.atan2(-p.x, -p.z), struckAt: -100, dead: false });
     }
@@ -171,6 +173,8 @@ export interface TroopWorld {
   readonly beachRadius: number;
   /** The wall ring's radius, or 0 for an island without walls. */
   readonly wallRadius: number;
+  /** A shaped island's beach discs (island-shapes); missing on a round island, which keeps `beachRadius`. */
+  readonly land?: readonly Disc[];
   /** Structures (towers, keep, treasure) by side: whose they are. */
   readonly structures: ReadonlyArray<Mutable<TroopStructure> & { readonly side: TroopSide; readonly repairable?: boolean }>;
 }
@@ -416,7 +420,7 @@ function move(t: Mutable<Troop>, toX: number, toZ: number, stop: number, world: 
   const stepLen = Math.min(speed, len);
   let nx = t.x + (dx / len) * stepLen;
   let nz = t.z + (dz / len) * stepLen;
-  const p = toBeach(nx, nz, world.beachRadius);
+  const p = world.land ? toLand(nx, nz, world.land) : toBeach(nx, nz, world.beachRadius);
   nx = p.x;
   nz = p.z;
   if (wallAllows(t.x, t.z, nx, nz, wallRadius, gate)) {
@@ -451,7 +455,7 @@ function separate(alive: ReadonlyArray<Mutable<Troop>>, world: TroopWorld, gate:
 }
 
 function nudge(t: Mutable<Troop>, dx: number, dz: number, world: TroopWorld, gate: Gate | null): void {
-  const p = toBeach(t.x + dx, t.z + dz, world.beachRadius);
+  const p = world.land ? toLand(t.x + dx, t.z + dz, world.land) : toBeach(t.x + dx, t.z + dz, world.beachRadius);
   if (wallAllows(t.x, t.z, p.x, p.z, world.wallRadius, gate)) {
     t.x = p.x;
     t.z = p.z;

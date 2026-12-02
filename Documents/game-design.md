@@ -60,7 +60,9 @@ Storage caps per home-island level. Raids can take at most **30%** of what is in
 - Scoring: destruction counts every structure once and the keep three times. One star for 50%, one for the keep, one for 100%.
 
 ## Base building (code)
-| Home level | Tower slots | Mine slots | Gold storage | Ectoplasm storage | Upgrade cost |
+Defenses go wherever the captain places them on Last Light (see Placing defenses); each home level allows this many, plus what bought land adds.
+
+| Home level | Tower spots | Mine spots | Gold storage | Ectoplasm storage | Upgrade cost |
 |---|---|---|---|---|---|
 | 1 | 6 | 3 | 3,000 | 300 | (start) |
 | 2 | 9 | 4 | 7,000 | 700 | 1,500 gold |
@@ -143,6 +145,43 @@ The player's own character, Quaternius's CC0 Pirate Captain (tricorn, cutlass, h
 - **At sea:** J by Last Light or a captured island rows him ashore; W A S D walk him (relative to the camera, kept on the beach and clear of the lighthouse), and J at the water's edge rows him back. The ship furls her sails and waits. Haunted islands refuse: "The dead hold this shore. Take the fort first."
 - **In battle:** J within landing reach (25 m, 60 m with a gunboat afloat) sends him ashore; there he is a troop of your side, so towers and enemy troops attack him and Surgeons heal him. Space swings the cutlass at the nearest enemy in reach. While he is away the helm is unmanned: the ship furls her sails and her guns and your power stay silent. If he falls, the crew takes the helm.
 - **Abandon ship:** when the flagship sinks with him aboard, he rows for the nearest beach, and a party still aboard goes with him. An assault then lasts while he, a troop of the party or an escort fights on, and ends `sunk` only when the whole attacking side is beaten.
+
+## Island shapes (code)
+An island is its old circle (the main hill, which keeps the keep, walls, tower slots and treasure where they were) plus extra hills from its seed, in shares of its radius. Spec: `island-shapes`. Numbers in `SHAPES`.
+
+| Style (chance) | Hills |
+|---|---|
+| Round with lumps (22%) | 1 or 2 lumps, radius 0.2 to 0.3, centred 0.8 to 0.92 out |
+| Lobed (30%) | 2 to 4 rim lobes, radius 0.28 to 0.45, centred 0.7 to 0.95 out |
+| Long (20%) | 2 big lobes nearly opposite, radius 0.5 to 0.6, centred 0.55 to 0.7 out |
+| Twin (28%) | An islet of radius 0.42 to 0.58, 1.45 to 1.7 out, joined by a causeway of sand hills (radius 0.17, 0.22 apart) |
+
+- An island reaches at most 2.5 radii from its keep, stays 40 m inside the sea's edge, and leaves 15 m of open water to its share of the gap to each neighbour (Last Light counts at its largest, 2.34 radii). Positions, radii and seeds never change.
+- Ships run aground on every hill; ghosts, escorts and support boats sail rings that follow the hills; landing boats make for the nearest beach; ships start at least 30 m beyond the far reach.
+
+## Growing Last Light (code)
+Buy land in the base panel (Defenses tab, Grow Last Light). Numbers in `LAND`.
+
+| Plot | Price | Adds |
+|---|---|---|
+| Headlands (East Point, Barracks Point, West Point, Wreckers' Point) | 300, then 700, 1,200 (+10 ectoplasm) and 1,800 gold (+30 ectoplasm), by how many you own | 1 tower spot each |
+| Lantern Islet, with its causeway | 2,200 gold and 60 ectoplasm; needs Last Light at level 2 | 2 tower spots and 1 mine spot |
+
+No plot covers the dock, the barracks or the ship's starting point. Buying land never moves a defense.
+
+## Placing defenses (code)
+Choose Place (a type) or Move (a defense) in the base panel, then click a spot on Last Light; the marker shows the footprint and range ring, warm where allowed and red where not. Spec: `free-placement`. Numbers in `PLACEMENT`.
+
+| Rule | Number |
+|---|---|
+| Towers stand inside the beach, at least this far from its edge | 3 m |
+| ...this far from the lighthouse | 10 m |
+| ...and from each other | 6 m |
+| Towers stay off the barracks and the dock | 6.5 m and 5 m round them |
+| Mines float this far outside the hull line, and this far apart | 4 to 30 m, 6 m |
+| Moving a defense costs | nothing |
+
+Spots still have a limit by home level (6, 9 and 12 towers; 3, 4 and 5 mines) plus land. Defenses built before placement keep their slot positions.
 
 ## Fleet and ship classes (code)
 A captain owns up to **4 ships**, sails one as the **flagship** and up to **2 as escorts**. A new captain has one brig. Build ships at the shipwright; choose the flagship and which ships sail there too.

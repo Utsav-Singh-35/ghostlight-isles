@@ -11,6 +11,12 @@ import type { PublicProfile } from '../sim/profile';
 import { SHIP_CLASSES, fleetOf, type ShipClass } from '../sim/fleet';
 import { TROOP_NAMES, troopSpace, type LivingTroop } from '../sim/troops';
 import { el } from './dom';
+import { LAND } from '../sim/balance';
+import { landCost } from '../sim/base';
+import type { PlotId } from '../sim/shape';
+
+/** Which shore each headland is on. */
+const PLOT_SIDE: Readonly<Record<string, string>> = { eastPoint: 'east', barracksPoint: 'north-east', westPoint: 'west', wreckersPoint: 'south-west' };
 
 export interface BasePanelHandlers {
   build(type: DefenseType, slot: number): void;
@@ -29,6 +35,11 @@ export interface BasePanelHandlers {
   setEscort(index: number, sail: boolean): void;
   setAbility(ability: AbilityId): void;
   setCostume(slot: CostumeSlot, id: string): void;
+  /** Choose a spot on Last Light for a new defense, or a new spot for one built (free-placement). */
+  place(type: DefenseType): void;
+  move(type: DefenseType, slot: number): void;
+  /** Buy a plot of land for Last Light (island-shapes). */
+  buyLand(plot: PlotId): void;
   close(): void;
 }
 
@@ -128,19 +139,19 @@ export class BasePanel {
     if (this.root.hidden) return;
     const caps = capsFor(profile.homeLevel);
     const r = profile.resources;
-    const slots = slotsFor(profile.homeLevel);
+    const slots = slotsFor(profile.homeLevel, profile.land);
 
     const head = el('div', 'bp-head');
     head.append(el('h2', 'bp-title', `Last Light · level ${profile.homeLevel}`));
     head.append(el('p', 'bp-storage', `Storage: ${r.gold + r.cursedGold} of ${caps.gold} gold, ${r.ectoplasm} of ${caps.ectoplasm} ectoplasm`));
     const homeCost = homeUpgradeCost(profile);
     if (homeCost) {
-      const next = slotsFor(profile.homeLevel + 1);
+      const next = slotsFor(profile.homeLevel + 1, profile.land);
       const nextCaps = capsFor(profile.homeLevel + 1);
       head.append(
         this.button(
           `Upgrade Last Light: ${describeCost(homeCost)}`,
-          `${next.towers} tower slots, ${next.mines} mine slots, storage for ${nextCaps.gold} gold.`,
+          `${next.towers} tower spots, ${next.mines} mine spots, storage for ${nextCaps.gold} gold.`,
           canAfford(r, homeCost) ? null : shortfall(profile, homeCost),
           () => this.handlers.upgradeHome(),
           'bp-home',
@@ -167,10 +178,8 @@ export class BasePanel {
     const body = el('div', 'bp-body');
     if (this.tab === 'defenses') {
       body.append(this.chapelRow(profile));
-      body.append(el('h3', 'bp-section', 'Towers'));
-      for (let slot = 0; slot < slots.towers; slot++) body.append(this.slotRow(profile, slot, false));
-      body.append(el('h3', 'bp-section', 'Mines in the water'));
-      for (let slot = 0; slot < slots.mines; slot++) body.append(this.slotRow(profile, slot, true));
+      this.defenses(profile, body, slots);
+      this.landRows(profile, body);
     } else if (this.tab === 'tavern') {
       this.tavern(profile, body);
     } else if (this.tab === 'captain') {
@@ -298,33 +307,63 @@ export class BasePanel {
     return b;
   }
 
-  private slotRow(profile: PublicProfile, slot: number, mine: boolean): HTMLElement {
+  /** Place defenses anywhere on Last Light, and upgrade, move or remove what's built (free-placement). */
+  private defenses(profile: PublicProfile, body: HTMLElement, slots: { towers: number; mines: number }): void {
+    const bySlot = (a: PlacedDefense, b: PlacedDefense) => a.slot - b.slot;
+    const towers = profile.defenses.filter((d) => d.type !== 'mine').sort(bySlot);
+    const mines = profile.defenses.filter((d) => d.type === 'mine').sort(bySlot);
+    body.append(el('h3', 'bp-section', `Towers: ${towers.length} of ${slots.towers} spots`));
+    body.append(el('p', 'bp-note', 'Choose Place, then click a spot on Last Light. The ring shows how far it reaches.'));
+    const place = el('div', 'bp-slot-actions bp-place');
+    for (const type of TOWER_TYPES) place.append(this.placeButton(profile, type, towers.length >= slots.towers));
+    body.append(place);
+    for (const d of towers) body.append(this.defenseRow(profile, d));
+    body.append(el('h3', 'bp-section', `Mines in the water: ${mines.length} of ${slots.mines} spots`));
+    const placeMine = el('div', 'bp-slot-actions bp-place');
+    placeMine.append(this.placeButton(profile, 'mine', mines.length >= slots.mines));
+    body.append(placeMine);
+    for (const d of mines) body.append(this.defenseRow(profile, d));
+  }
+
+  private placeButton(profile: PublicProfile, type: DefenseType, full: boolean): HTMLElement {
+    const cost = defenseCost(type, 1);
+    const unlock = COSTS.unlockLevel[type];
+    const blocked = full ? 'Every spot is taken. Raise Last Light or buy land for more.' : profile.homeLevel < unlock ? `Needs Last Light at level ${unlock}` : canAfford(profile.resources, cost) ? null : shortfall(profile, cost);
+    return this.button(`Place a ${DEFENSE_NAMES[type]}: ${describeCost(cost)}`, ROLES[type], blocked, () => this.handlers.place(type));
+  }
+
+  private defenseRow(profile: PublicProfile, d: PlacedDefense): HTMLElement {
     const row = el('div', 'bp-slot');
-    const d: PlacedDefense | undefined = profile.defenses.find((x) => (x.type === 'mine') === mine && x.slot === slot);
-    const label = `${mine ? 'Mine' : 'Slot'} ${slot + 1}`;
-    if (d) {
-      row.append(el('div', 'bp-slot-name', `${label}: ${DEFENSE_NAMES[d.type]}, level ${d.level}`), el('p', 'bp-role', ROLES[d.type]));
-      const actions = el('div', 'bp-slot-actions');
-      if (d.level < 3) {
-        const cost = defenseCost(d.type, d.level + 1);
-        actions.append(this.button(`Upgrade: ${describeCost(cost)}`, '', canAfford(profile.resources, cost) ? null : shortfall(profile, cost), () => this.handlers.upgrade(d.type, slot)));
-      }
-      const spent = spentOn(d.type, d.level);
-      const refund = { gold: Math.floor(spent.gold * COSTS.refund), ectoplasm: Math.floor(spent.ectoplasm * COSTS.refund) };
-      actions.append(this.button(`Remove: get back ${describeCost(refund)}`, '', null, () => this.handlers.remove(d.type, slot), 'bp-remove'));
-      row.append(actions);
-      return row;
-    }
-    row.append(el('div', 'bp-slot-name bp-empty', `${label}: empty`));
+    row.append(el('div', 'bp-slot-name', `${DEFENSE_NAMES[d.type]}, level ${d.level}`), el('p', 'bp-role', ROLES[d.type]));
     const actions = el('div', 'bp-slot-actions');
-    for (const type of mine ? (['mine'] as const) : TOWER_TYPES) {
-      const cost = defenseCost(type, 1);
-      const unlock = COSTS.unlockLevel[type];
-      const blocked = profile.homeLevel < unlock ? `Needs Last Light at level ${unlock}` : canAfford(profile.resources, cost) ? null : shortfall(profile, cost);
-      actions.append(this.button(`Build ${DEFENSE_NAMES[type]}: ${describeCost(cost)}`, ROLES[type], blocked, () => this.handlers.build(type, slot)));
+    if (d.level < 3) {
+      const cost = defenseCost(d.type, d.level + 1);
+      actions.append(this.button(`Upgrade: ${describeCost(cost)}`, '', canAfford(profile.resources, cost) ? null : shortfall(profile, cost), () => this.handlers.upgrade(d.type, d.slot)));
     }
+    actions.append(this.button('Move (free)', 'Click a new spot on Last Light.', null, () => this.handlers.move(d.type, d.slot)));
+    const spent = spentOn(d.type, d.level);
+    const refund = { gold: Math.floor(spent.gold * COSTS.refund), ectoplasm: Math.floor(spent.ectoplasm * COSTS.refund) };
+    actions.append(this.button(`Remove: get back ${describeCost(refund)}`, '', null, () => this.handlers.remove(d.type, d.slot), 'bp-remove'));
     row.append(actions);
     return row;
+  }
+
+  /** Land Last Light can buy (island-shapes). */
+  private landRows(profile: PublicProfile, body: HTMLElement): void {
+    body.append(el('h3', 'bp-section', 'Grow Last Light'));
+    body.append(el('p', 'bp-note', 'Buy land to widen the island: more ground to build on, and more spots. Raiders and the ghost fleet fight the island as it is.'));
+    const owned = new Set<string>(profile.land ?? []);
+    for (const plot of LAND.plots) {
+      const row = el('div', `bp-slot${owned.has(plot.id) ? ' bp-slot-on' : ''}`);
+      const adds = plot.id === 'islet' ? `A second hill to the north, joined by a sandy causeway. +${LAND.isletTowers} tower spots, +${LAND.isletMines} mine spot.` : `A headland on the ${PLOT_SIDE[plot.id]} shore. +${LAND.headlandTowers} tower spot.`;
+      row.append(el('div', 'bp-slot-name', `${plot.name}${owned.has(plot.id) ? ' (yours)' : ''}`), el('p', 'bp-role', adds));
+      if (!owned.has(plot.id)) {
+        const cost = landCost(profile, plot.id);
+        const blocked = plot.id === 'islet' && profile.homeLevel < LAND.isletLevel ? `Needs Last Light at level ${LAND.isletLevel}` : canAfford(profile.resources, cost) ? null : shortfall(profile, cost);
+        row.append(this.button(`Buy: ${describeCost(cost)}`, '', blocked, () => this.handlers.buyLand(plot.id)));
+      }
+      body.append(row);
+    }
   }
 
   private crewRow(profile: PublicProfile, role: CrewRole): HTMLElement {

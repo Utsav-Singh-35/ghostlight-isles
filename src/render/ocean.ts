@@ -12,7 +12,8 @@ function glslNumber(n: number): string {
 /** Number of warm or spectral light pools the sea can show at once. */
 export const OCEAN_LIGHTS = 4;
 /** Number of island shores the sea can draw surf and shallows around at once. */
-export const OCEAN_SHORES = 8;
+/** Shores that get surf: shaped islands have one per hill (island-shapes). */
+export const OCEAN_SHORES = 12;
 
 /** An island's shore: its centre, radius and the phases of its coastline's wobble (see `buildTerrain`). */
 export interface Shore {

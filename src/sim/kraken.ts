@@ -6,6 +6,7 @@
 import { KRAKEN, TICK_SECONDS } from './balance';
 import { TAU, clamp } from './math';
 import { createRng, mixSeed } from './rng';
+import { farReach, landDiscs, type IslandShape } from './shape';
 
 export interface KrakenWindow {
   /** True while the kraken is up this window. */
@@ -83,7 +84,7 @@ export interface Slappable {
 const at = <T>(list: readonly T[], level: number): T => list[clamp(level, 1, list.length) - 1] as T;
 
 /** Every tentacle of a kraken of this level, still under the water, beside the island's towers. */
-export function spawnTentacles(level: number, islandRadius: number, towers: readonly { x: number; z: number }[], seed: number, firstId: number): Tentacle[] {
+export function spawnTentacles(level: number, islandRadius: number, towers: readonly { x: number; z: number }[], seed: number, firstId: number, shape?: IslandShape): Tentacle[] {
   const rng = createRng(seed ^ 0x6b72);
   const count = at(KRAKEN.tentacles, level);
   const hp = at(KRAKEN.hp, level);
@@ -94,10 +95,12 @@ export function spawnTentacles(level: number, islandRadius: number, towers: read
     const tower = towers.length > 0 ? towers[i % towers.length]! : null;
     const base = tower ? Math.atan2(tower.x, tower.z) : offset + (i / count) * TAU;
     const a = base + rng.range(-0.25, 0.25);
+    // Just off the shore: past a shaped island's hills in that direction (island-shapes).
+    const r = shape ? Math.max(ring, farReach(landDiscs(islandRadius, shape, 1), a) * 1.02) : ring;
     out.push({
       id: firstId + i,
-      x: Math.sin(a) * ring,
-      z: Math.cos(a) * ring,
+      x: Math.sin(a) * r,
+      z: Math.cos(a) * r,
       hp,
       maxHp: hp,
       riseTick: Math.max(1, Math.round((KRAKEN.firstRiseSeconds + i * KRAKEN.riseEverySeconds) / TICK_SECONDS)),

@@ -15,17 +15,19 @@ import { baseRating, toughnessStars } from '../sim/toughness';
 import { findByUsername, loadProfile, readIndex, saveProfile } from './players';
 import { RIVALS, findRival, protectRival, rivalProtectedUntil, rivalStorage } from './rivals';
 import { HttpError, randomHex, route, stringField } from './router';
+import { homeShape, islandShape, type IslandShape } from '../sim/shape';
 
 const TARGET_LIMIT = 8;
 const HOUR = 3_600_000;
 
 /** A battle setup against an island shaped like Last Light, with the defender's own defenses. */
-export function raidSetup(homeLevel: DefenseLevel, defenses: readonly PlacedDefense[], islandSeed: number, loadout: Loadout, seed: number, party: TroopCounts = {}, garrison: TroopCounts = {}): BattleSetup {
-  const slots = slotsFor(homeLevel);
+export function raidSetup(homeLevel: DefenseLevel, defenses: readonly PlacedDefense[], islandSeed: number, loadout: Loadout, seed: number, party: TroopCounts = {}, garrison: TroopCounts = {}, land?: readonly string[], shape: IslandShape | undefined = homeShape(land)): BattleSetup {
+  // The defender's island as it is: its land bought (island-shapes) and its spots (free-placement).
+  const slots = slotsFor(homeLevel, land);
   return {
     seed,
     mode: 'assault',
-    island: { radius: WORLD.homeIslandRadius, living: true, level: homeLevel, seed: islandSeed, slotCount: slots.towers, mineSlotCount: slots.mines },
+    island: { radius: WORLD.homeIslandRadius, living: true, level: homeLevel, seed: islandSeed, slotCount: slots.towers, mineSlotCount: slots.mines, ...(shape ? { shape } : {}) },
     defenses,
     loadout,
     fleet: { count: 0, level: 1 },
@@ -34,6 +36,11 @@ export function raidSetup(homeLevel: DefenseLevel, defenses: readonly PlacedDefe
     garrison,
     captain: true,
   };
+}
+
+/** A rival captain's island has a coastline of its own, from its seed (island-shapes). */
+export function rivalShape(seed: number): IslandShape | undefined {
+  return islandShape(seed, WORLD.homeIslandRadius, WORLD.homeIslandRadius * 2.2);
 }
 
 /** A rival captain's crew ashore: more of them on bigger islands. */
@@ -99,13 +106,13 @@ route('POST', '/raids/start', true, async ({ ctx, body, profile }) => {
   const rival = findRival(targetId);
   if (rival) {
     if ((await rivalProtectedUntil(ctx.store, rival.id)) > now) throw new HttpError(409, `${rival.name}'s island is protected for now.`);
-    setup = raidSetup(rival.homeLevel, rival.layout.defenses, rival.seed, loadoutOf(profile), seed, crewOf(profile).ship, rivalGarrison(rival.homeLevel));
+    setup = raidSetup(rival.homeLevel, rival.layout.defenses, rival.seed, loadoutOf(profile), seed, crewOf(profile).ship, rivalGarrison(rival.homeLevel), undefined, rivalShape(rival.seed));
     targetName = rival.name;
   } else {
     const defender = await loadProfile(ctx.store, targetId);
     if (!defender) throw new HttpError(404, 'There is no such island.');
     if (defender.protectedUntil > now) throw new HttpError(409, `${defender.name}'s island is protected for another ${Math.ceil((defender.protectedUntil - now) / 60_000)} minutes.`);
-    setup = raidSetup(defender.homeLevel, defender.defenses, hashSeed(defender.id), loadoutOf(profile), seed, crewOf(profile).ship, crewOf(defender).island);
+    setup = raidSetup(defender.homeLevel, defender.defenses, hashSeed(defender.id), loadoutOf(profile), seed, crewOf(profile).ship, crewOf(defender).island, defender.land);
     targetName = defender.name;
   }
   const curse = curseModifiers(profile);

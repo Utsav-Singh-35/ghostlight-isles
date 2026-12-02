@@ -24,6 +24,8 @@ I love base-building strategy games and pirate stories, but most of them need an
 ## What it does
 You start with one small ship, two crew and one lit island, Last Light. Every other island is haunted.
 - **Play the captain.** He stands at your wheel with his tricorn, cutlass and parrot. Row him ashore with J to walk your islands, or to lead the fight on foot in a raid: the ship waits unmanned, and if she sinks he swims for the beach and fights on. A raid ends only when the whole attacking side is beaten.
+- **Islands with real coastlines.** Each haunted island has its own shape: headlands, coves, a long spine, or a twin joined by a sandy causeway. Ships ground on the coast you see, troops walk it, and the server replays battles on it.
+- **Grow and lay out your home.** Buy headlands and an islet for Last Light, then place every tower, catapult, lantern and mine where you want it: a ring shows its reach before you pay. Raids and sieges fight your layout exactly as built.
 - **Sail** a foggy night sea in 3D. Island labels say in words whether an island is yours or haunted, how hard its fort is and how far away it is.
 - **Capture islands** by breaking their forts before dawn: five fort levels, harder the further you sail, with walls, towers, mines, treasure vaults, powder stores and ghost ships that rise to hunt you. Land a party of Buccaneers, Shieldbearers, Archers, Powder Monkeys, Brutes and Surgeons to fight the fort's skeletons behind its walls.
 - **Build your base and your fleet:** towers, Spirit Lanterns, catapults and Jack-o'-lantern Mines on Last Light; sloops, brigs and galleons with escorts that fight beside you; cannons, Salt Shot, Witchfire, a Bat Swarm, a Pumpkin Mortar, a Harpoon Gun and Rocket Volleys.
@@ -56,7 +58,7 @@ Play as a guest at once, then **Sign up** to keep your captain on any device. A 
 - **TypeScript, Three.js and Vite**, with no game engine. Every texture and sound and every model but one is made in code. The one is the captain: Quaternius's CC0 Pirate Captain, which a small script of mine packed from 651 KB to 298 KB with core glTF quantization, so three.js loads it with no decoder.
 - **A deterministic simulation:** pure functions at 30 ticks per second with seeded randomness, so a battle is fully decided by its seed, the defender's layout and the attacker's inputs. The renderer and the sound only read it.
 - **One server in three places:** the game's server rules use only web standards, so the same code runs as a Netlify Function with MongoDB, inside Vite's dev server, and in the browser when offline.
-- **Kiro, spec first:** 23 specs written before their code, 133 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
+- **Kiro, spec first:** 25 specs written before their code, 148 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
 
 ## Challenges I ran into
 

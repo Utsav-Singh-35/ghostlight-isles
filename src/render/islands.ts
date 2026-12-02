@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { FORTS } from '../sim/balance';
 import { fortDifficulty } from '../sim/layout';
-import { createRng, type Rng } from '../sim/rng';
+import { createRng, mixSeed, type Rng } from '../sim/rng';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { IslandShape } from '../sim/shape';
 import type { Island, World } from '../sim/world';
 import { addFort, blockedByFort, fortStyle, hauntedKeepGeometry, keepScale } from './fortMeshes';
 import { BARRACKS_OFFSET, barracksGeometry } from './garrisons';
@@ -48,6 +50,10 @@ export interface IslandScene {
   setCaptured(ids: ReadonlySet<number>): void;
   /** Terrain height at a world position on an island, or 1 if off the island. */
   groundAt(islandId: number, x: number, z: number): number;
+  /** Redraws Last Light with the land it owns (island-shapes). */
+  setHomeShape(shape: IslandShape | undefined): void;
+  /** An island's terrain mesh, for picking a spot on it. */
+  terrainOf(islandId: number): THREE.Mesh | undefined;
   dispose(): void;
 }
 
@@ -74,12 +80,14 @@ export const WATERLINE = 0.94;
  * the phases of the coastline's wobble, `radius · (1 + 0.05 sin(2θ + c0) + 0.03 sin(3θ + c1) + 0.02 sin(5θ + c2))`,
  * so the sea can draw surf along the real shore.
  */
-export function buildTerrain(island: Island, rng: Rng): { geometry: THREE.BufferGeometry; peak: number; coast: readonly [number, number, number] } {
+export function buildTerrain(island: Island, rng: Rng, height = 1): { geometry: THREE.BufferGeometry; peak: number; coast: readonly [number, number, number] } {
   const home = island.kind === 'home';
   const colors = home ? HOME_COLORS : HAUNTED_COLORS;
   const r = island.radius;
-  const segments = r < 40 ? 18 : 24;
-  const hill = home ? r * 0.15 : r * rng.range(0.14, 0.3);
+  const segments = r < 12 ? 12 : r < 40 ? 18 : 24;
+  // A hill of a shape is lower or higher than a whole island (`height`); a sandbar stays all sand.
+  const hill = (home ? r * 0.15 : r * rng.range(0.14, 0.3)) * height;
+  const sandbar = height < 0.3;
   const rings = [
     { f: 1.12, y: -3.0, jitter: 0.01, lift: 0 },
     { f: 1.0, y: -0.4, jitter: 0.015, lift: 0 },
@@ -101,7 +109,8 @@ export function buildTerrain(island: Island, rng: Rng): { geometry: THREE.Buffer
   const verts: Vec3[][] = rings.map((ring) =>
     angles.map((theta) => {
       const radius = r * ring.f * (1 + coast(theta) + rng.range(-ring.jitter, ring.jitter));
-      const y = ring.y + rng.range(-ring.lift, ring.lift);
+      const lifted = ring.y + rng.range(-ring.lift, ring.lift);
+      const y = sandbar && lifted > 0.55 ? 0.55 + (lifted - 0.55) * 0.25 : lifted;
       return [Math.sin(theta) * radius, y, Math.cos(theta) * radius] as Vec3;
     }),
   );
@@ -135,10 +144,32 @@ export function buildTerrain(island: Island, rng: Rng): { geometry: THREE.Buffer
     }
   }
   const top = verts[rings.length - 1]!;
-  const apex: Vec3 = [rng.range(-0.5, 0.5), peak, rng.range(-0.5, 0.5)];
+  const apex: Vec3 = [rng.range(-0.5, 0.5), sandbar ? 0.55 + (peak - 0.55) * 0.25 : peak, rng.range(-0.5, 0.5)];
   for (let i = 0; i < segments; i++) face(top[i]!, top[(i + 1) % segments]!, apex);
 
   return { geometry: b.build(), peak, coast: [p1, p2, p3] };
+}
+
+/**
+ * The extra hills of a shaped island (island-shapes), each a small island of its own, moved to its
+ * place: merge them with the main terrain into one mesh. `at` is where the island's centre is.
+ */
+export function hillTerrains(island: Island, at: { x: number; z: number } = island): Array<{ geometry: THREE.BufferGeometry; shore: Shore }> {
+  return (island.shape?.hills ?? []).map((h, k) => {
+    const spec: Island = { id: island.id, name: island.name, kind: island.kind, x: 0, z: 0, radius: h.r * island.radius, seed: mixSeed(island.seed, 101 + k) };
+    const { geometry, coast } = buildTerrain(spec, createRng(spec.seed), h.h);
+    geometry.translate(h.x * island.radius, 0, h.z * island.radius);
+    return { geometry, shore: { x: at.x + h.x * island.radius, z: at.z + h.z * island.radius, radius: h.r * island.radius, coast } };
+  });
+}
+
+/** One geometry from the main terrain and its hills; the parts are disposed. */
+export function mergeTerrain(main: THREE.BufferGeometry, hills: ReadonlyArray<{ geometry: THREE.BufferGeometry }>): THREE.BufferGeometry {
+  if (hills.length === 0) return main;
+  const merged = mergeGeometries([main, ...hills.map((h) => h.geometry)], false) ?? main;
+  if (merged !== main) main.dispose();
+  for (const h of hills) h.geometry.dispose();
+  return merged;
 }
 
 // ---- Prop models, built once and shared by instanced meshes ----
@@ -323,8 +354,12 @@ export function createIslands(world: World): IslandScene {
   for (const island of world.islands) {
     const rng = createRng(island.seed);
     const home = island.kind === 'home';
-    const { geometry, peak, coast } = buildTerrain(island, rng);
+    const { geometry: mainGeometry, peak, coast } = buildTerrain(island, rng);
     shores.push({ x: island.x, z: island.z, radius: island.radius, coast });
+    // A shaped island's extra hills, merged into the same mesh, each with its own surf (island-shapes).
+    const hills = hillTerrains(island);
+    for (const h of hills) shores.push(h.shore);
+    const geometry = mergeTerrain(mainGeometry, hills);
     const terrain = new THREE.Mesh(geometry, terrainMaterial);
     terrain.position.set(island.x, 0, island.z);
     terrain.name = `island-${island.id}`;
@@ -383,6 +418,18 @@ export function createIslands(world: World): IslandScene {
     };
 
     scatter(home ? 3 : rng.int(3, 6), 0.3, 0.8, rocks, () => rng.range(0.7, 1.8));
+    // Rocks and a dead tree on each hill of the shape, from their own stream so the island's props stay put.
+    (island.shape?.hills ?? []).forEach((h, k) => {
+      if (h.h < 0.3) return;
+      const hr = createRng(mixSeed(island.seed, 201 + k));
+      for (let n = 0; n < 3; n++) {
+        const a = hr.range(0, Math.PI * 2);
+        const f = hr.range(0.2, 0.7);
+        const x = h.x * island.radius + Math.sin(a) * h.r * island.radius * f;
+        const z = h.z * island.radius + Math.cos(a) * h.r * island.radius * f;
+        (n === 0 && !home ? deadTrees : rocks).push({ position: [island.x + x, heightAt(x, z) - 0.05, island.z + z], rotation: [0, hr.range(0, Math.PI * 2), 0], scale: hr.range(0.8, 1.5) });
+      }
+    });
 
     if (home) {
       scatter(7, 0.62, 0.8, palms, () => rng.range(0.85, 1.2), 0.05);
@@ -529,6 +576,28 @@ export function createIslands(world: World): IslandScene {
 
   const drawCalls = group.children.length;
 
+  // Last Light's land: its terrain is rebuilt when the captain buys a plot, with palms and rocks on it.
+  const homePalms = new THREE.InstancedMesh(palmGeometry(), propMaterial, 30);
+  const homeRocks = new THREE.InstancedMesh(rockGeometry(), propMaterial, 30);
+  for (const mesh of [homePalms, homeRocks]) {
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    disposables.push(mesh.geometry);
+  }
+  let homeHillShores: Shore[] = [];
+  let homeGeometry: THREE.BufferGeometry | null = null;
+  const matrix = new THREE.Matrix4();
+  const quaternion = new THREE.Quaternion();
+  const euler = new THREE.Euler();
+  const scaleV = new THREE.Vector3();
+  const positionV = new THREE.Vector3();
+  const homeGround = (x: number, z: number, mesh: THREE.Mesh): number => {
+    raycaster.set(origin.set(x, 200, z), down);
+    const hit = raycaster.intersectObject(mesh, false)[0];
+    return hit ? hit.point.y : 0.5;
+  };
+
   return {
     group,
     glows,
@@ -544,6 +613,53 @@ export function createIslands(world: World): IslandScene {
       });
       if (glassMesh.instanceColor) glassMesh.instanceColor.needsUpdate = true;
     },
+    setHomeShape(shape) {
+      if (!homeIsland) return;
+      const terrain = terrains.get(homeIsland.id);
+      if (!terrain) return;
+      const island: Island = shape ? { ...homeIsland, shape } : homeIsland;
+      // The same stream as at the start, so the main hill comes out exactly as it was.
+      const { geometry: main } = buildTerrain(island, createRng(island.seed));
+      const hills = hillTerrains(island);
+      const merged = mergeTerrain(main, hills);
+      const old = terrain.geometry;
+      terrain.geometry = merged;
+      if (old !== merged) old.dispose();
+      homeGeometry?.dispose();
+      homeGeometry = merged;
+      for (const s of homeHillShores) shores.splice(shores.indexOf(s), 1);
+      homeHillShores = hills.map((h) => h.shore);
+      shores.push(...homeHillShores);
+      let palmsUsed = 0;
+      let rocksUsed = 0;
+      (shape?.hills ?? []).forEach((h, k) => {
+        if (h.h < 0.3) return;
+        const r = createRng(mixSeed(homeIsland.seed, 301 + k));
+        for (let n = 0; n < 5; n++) {
+          const a = r.range(0, Math.PI * 2);
+          const f = r.range(0.15, 0.7);
+          const x = homeIsland.x + (h.x + Math.sin(a) * h.r * f) * homeIsland.radius;
+          const z = homeIsland.z + (h.z + Math.cos(a) * h.r * f) * homeIsland.radius;
+          const palm = n < 3;
+          const mesh = palm ? homePalms : homeRocks;
+          const index = palm ? palmsUsed++ : rocksUsed++;
+          if (index >= 30) continue;
+          euler.set(0, r.range(0, Math.PI * 2), 0);
+          const s = palm ? r.range(0.85, 1.2) : r.range(0.7, 1.6);
+          matrix.compose(positionV.set(x, homeGround(x, z, terrain) - 0.05, z), quaternion.setFromEuler(euler), scaleV.set(s, s, s));
+          mesh.setMatrixAt(index, matrix);
+        }
+      });
+      homePalms.count = Math.min(30, palmsUsed);
+      homeRocks.count = Math.min(30, rocksUsed);
+      homePalms.visible = palmsUsed > 0;
+      homeRocks.visible = rocksUsed > 0;
+      homePalms.instanceMatrix.needsUpdate = true;
+      homeRocks.instanceMatrix.needsUpdate = true;
+    },
+    terrainOf(islandId) {
+      return terrains.get(islandId);
+    },
     groundAt(islandId, x, z) {
       const terrain = terrains.get(islandId);
       if (!terrain) return 1;
@@ -553,6 +669,7 @@ export function createIslands(world: World): IslandScene {
     },
     dispose() {
       for (const item of disposables) item.dispose();
+      homeGeometry?.dispose();
     },
   };
 }

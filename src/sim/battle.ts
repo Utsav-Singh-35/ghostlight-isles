@@ -19,8 +19,6 @@ import {
   cleanExtras,
   extraPosition,
   isBonus,
-  mineSlotPosition,
-  slotPosition,
   toLevel,
   type BonusType,
   type DefenseLevel,
@@ -45,6 +43,8 @@ import {
   type TroopType,
 } from './troops';
 import { collisionRadius, resolveCollisions, type World } from './world';
+import { cleanShape, farReach, hullDiscs, landDiscs, landingSpot, shoreGap, type Disc, type IslandShape } from './shape';
+import { defenseSpot } from './placement';
 import { ABILITIES, FLEET, KRAKEN, SEA, SUPPORT_BOAT, TROOPS } from './balance';
 import { classStats, isShipClass, type ShipClass } from './fleet';
 import { isAbility, type AbilityId } from './abilities';
@@ -57,6 +57,7 @@ import {
   landingPoint,
   newCaptain,
   rowTicks,
+  shipShoreGap,
   shoreReach,
   stepCaptain,
   type CaptainEvent,
@@ -120,6 +121,8 @@ export interface BattleIsland {
   readonly seed: number;
   readonly slotCount: number;
   readonly mineSlotCount: number;
+  /** Hills beyond the main circle (island-shapes). Missing means round, as in every older setup. */
+  readonly shape?: IslandShape;
 }
 
 export interface BattleSetup {
@@ -417,7 +420,8 @@ function eventFields(raw: BattleSetup, mode: BattleMode): Pick<BattleSetup, 'mod
 /** Clamps every number in a setup into range, so any setup is safe to run. */
 export function sanitizeSetup(raw: BattleSetup): BattleSetup {
   const island = raw.island;
-  const slotCount = clamp(Math.round(finiteOr(island.slotCount, 6)), 1, 16);
+  // Up to 20 tower spots: a level 3 Last Light with all its land has 18 (island-shapes).
+  const slotCount = clamp(Math.round(finiteOr(island.slotCount, 6)), 1, 20);
   const mineSlotCount = clamp(Math.round(finiteOr(island.mineSlotCount, 3)), 0, 8);
   const mode: BattleMode = MODES.includes(raw.mode) ? raw.mode : 'assault';
   const ambush = mode === 'ambush';
@@ -431,6 +435,8 @@ export function sanitizeSetup(raw: BattleSetup): BattleSetup {
       seed: Math.floor(finiteOr(island.seed, 0)) >>> 0,
       slotCount,
       mineSlotCount,
+      // A shape, cleaned (island-shapes); none at sea in an ambush, and none when nothing in it is sound.
+      ...(!ambush && cleanShape(island.shape) ? { shape: cleanShape(island.shape)! } : {}),
     },
     defenses: ambush ? [] : cleanDefenses(raw.defenses ?? [], slotCount, mineSlotCount),
     loadout: {
@@ -519,13 +525,25 @@ function makeArena(setup: BattleSetup): World {
   return {
     seed: setup.seed,
     radius: BATTLE.arenaRadius,
-    islands: [{ id: 0, name: 'battle', kind: island.living ? 'home' : 'haunted', x: 0, z: 0, radius: island.radius, seed: island.seed }],
+    islands: [{ id: 0, name: 'battle', kind: island.living ? 'home' : 'haunted', x: 0, z: 0, radius: island.radius, seed: island.seed, ...(island.shape ? { shape: island.shape } : {}) }],
     spawn: { x: 0, z: 0, heading: 0 },
   };
 }
 
 function orbitRing(arena: World): number {
   return collisionRadius(arena.islands[0]!) + GHOSTS.orbitMargin;
+}
+
+/** A shaped battle island's hull and beach discs, worked out once per setup; null for a round island (island-shapes). */
+const shapedCache = new WeakMap<BattleSetup, { readonly hull: Disc[]; readonly beach: Disc[] } | null>();
+function shapedOf(setup: BattleSetup): { readonly hull: Disc[]; readonly beach: Disc[] } | null {
+  let shaped = shapedCache.get(setup);
+  if (shaped === undefined) {
+    const shape = setup.island.shape;
+    shaped = shape ? { hull: hullDiscs(setup.island.radius, shape), beach: landDiscs(setup.island.radius, shape, TROOPS.beach) } : null;
+    shapedCache.set(setup, shaped);
+  }
+  return shaped;
 }
 
 /** Sets up a battle. The setup is sanitized first. */
@@ -543,7 +561,8 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
   if (!ambush) structures.push({ id: nextId++, type: 'keep', level: toLevel(island.level), slot: -1, x: 0, z: 0, hp: keepHp, maxHp: keepHp, cooldown: 0, destroyed: false });
   else nextId++;
   for (const d of setup.defenses) {
-    const p = d.type === 'mine' ? mineSlotPosition(island.radius, d.slot, island.mineSlotCount) : slotPosition(island.radius, d.slot, island.slotCount);
+    // A placed spot (free-placement), or the slot position as before.
+    const p = defenseSpot(d, island.radius, island.slotCount, island.mineSlotCount, island.shape);
     const hp = d.type === 'mine' ? 1 : at(DEFENSES[d.type].hp, d.level);
     structures.push({ id: nextId++, type: d.type, level: d.level, slot: d.slot, x: p.x, z: p.z, hp, maxHp: hp, cooldown: secondsToTicks(0.4 + rng.next()), destroyed: false });
   }
@@ -558,9 +577,12 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
   // An ambush is fought like an assault with nothing ashore: the island's ghosts come for the ship.
   const assault = setup.mode !== 'siege';
   const spawnDistance = ambush ? collisionRadius(arena.islands[0]!) + SEA.ambushSpawn - SEA.reefRadius : assault ? BATTLE.playerSpawnDistance : collisionRadius(arena.islands[0]!) + BATTLE.siegeSpawnMargin;
+  // A shaped island's hills may reach past the usual start: start beyond them (island-shapes).
+  const shaped = shapedOf(setup);
+  const startAt = shaped ? Math.max(spawnDistance, farReach(shaped.hull, angle) + BATTLE.spawnClearance) : spawnDistance;
   const ship: ShipState = {
-    x: Math.sin(angle) * spawnDistance,
-    z: Math.cos(angle) * spawnDistance,
+    x: Math.sin(angle) * startAt,
+    z: Math.cos(angle) * startAt,
     heading: wrapAngle(assault ? angle + Math.PI : angle + Math.PI / 2),
     speed: BATTLE.startSpeed,
     sailLevel: 1,
@@ -593,12 +615,13 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
     for (let i = 0; i < count; i++) {
       const a = offset + (i / Math.max(1, count)) * TAU + rng.range(-0.3, 0.3);
       const orbit = i % 2 === 0 ? 1 : -1;
+      const spawnAt = !shaped ? spawnRadius : assault ? farReach(shaped.hull, a) + GHOSTS.orbitMargin : Math.max(spawnRadius, farReach(shaped.hull, a) + BATTLE.spawnClearance);
       ghosts.push({
         id: nextId++,
         kind: 'ghost',
         ship: {
-          x: Math.sin(a) * spawnRadius,
-          z: Math.cos(a) * spawnRadius,
+          x: Math.sin(a) * spawnAt,
+          z: Math.cos(a) * spawnAt,
           heading: wrapAngle(assault ? a + (orbit * Math.PI) / 2 : a + Math.PI),
           speed: GHOST_SHIP.maxSpeed * 0.6,
           sailLevel: 2,
@@ -632,7 +655,7 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
     for (const type of Object.keys(garrison) as TroopType[]) {
       for (let i = 0; i < (garrison[type] ?? 0); i++) {
         const a = offset + (k++ / posted) * TAU;
-        const group = spawnGroup({ [type]: 1 }, 'island', Math.sin(a) * ringR, Math.cos(a) * ringR, 0.6, nextId++, troopRng, beach);
+        const group = spawnGroup({ [type]: 1 }, 'island', Math.sin(a) * ringR, Math.cos(a) * ringR, 0.6, nextId++, troopRng, beach, shaped?.beach);
         troops.push(...group);
       }
     }
@@ -674,7 +697,7 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
 
   // The kraken's tentacles wait under the water beside the island's towers, after every other id.
   const towers = structures.filter((s) => s.type !== 'keep' && s.type !== 'mine' && !isBonus(s.type));
-  const tentacles = setup.kraken ? spawnTentacles(setup.kraken.level, island.radius, towers, setup.seed, nextId) : [];
+  const tentacles = setup.kraken ? spawnTentacles(setup.kraken.level, island.radius, towers, setup.seed, nextId, island.shape) : [];
   nextId += tentacles.length;
 
   return {
@@ -730,8 +753,7 @@ export function canLand(state: BattleState): boolean {
   if (state.landing || state.player.sunk || state.setup.mode !== 'assault') return false;
   if (troopTotal(withoutDeckhands(state.aboard)) === 0) return false;
   const reach = state.boats.some((b) => !b.sunk) ? TROOPS.boatLandReach : TROOPS.landReach;
-  const s = state.player.ship;
-  return Math.hypot(s.x, s.z) - collisionRadius(state.arena.islands[0]!) <= reach;
+  return shipShoreGap(state) <= reach;
 }
 
 function withoutDeckhands(counts: TroopCounts): TroopCounts {
@@ -762,9 +784,9 @@ function ghostSteer(ghost: Combatant, ring: number): ShipInput {
 }
 
 /** A fort's own ghost: patrols the ring around its island, and hunts the attacker once it comes within `reach` of the ring. */
-function guardSteer(ghost: Combatant, player: Combatant, ring: number, reach: number = GHOSTS.guardReach): ShipInput {
+function guardSteer(ghost: Combatant, player: Combatant, ring: number, reach: number = GHOSTS.guardReach, playerRing = ring): ShipInput {
   const p = player.ship;
-  if (player.sunk || Math.hypot(p.x, p.z) > ring + reach) return ghostSteer(ghost, ring);
+  if (player.sunk || Math.hypot(p.x, p.z) > playerRing + reach) return ghostSteer(ghost, ring);
   const { x, z, heading } = ghost.ship;
   const dx = p.x - x;
   const dz = p.z - z;
@@ -897,11 +919,15 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     player.ship = resolveCollisions(arena, stepShip(player.ship, order, TICK_SECONDS, classStats(loadout.shipClass)));
   }
   const ring = orbitRing(arena);
+  // Round a shaped island the ring follows its hills (island-shapes); a round one keeps the old circle.
+  const shaped = shapedOf(setup);
+  const ringAt = (x: number, z: number) => (shaped ? farReach(shaped.hull, Math.atan2(x, z)) + GHOSTS.orbitMargin : ring);
   for (const g of ghosts) {
     if (g.sunk) continue;
     const stats = g.slowedUntil > tick ? SLOWED_GHOST : GHOST_SHIP;
     // Ambushers hunt the ship wherever it sails.
-    const steer = assault ? guardSteer(g, player, ring, ambush ? Infinity : GHOSTS.guardReach) : ghostSteer(g, ring);
+    const own = ringAt(g.ship.x, g.ship.z);
+    const steer = assault ? guardSteer(g, player, own, ambush ? Infinity : GHOSTS.guardReach, ringAt(player.ship.x, player.ship.z)) : ghostSteer(g, own);
     g.ship = resolveCollisions(arena, stepShip(g.ship, steer, TICK_SECONDS, stats));
   }
 
@@ -925,11 +951,13 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   if (input.flags & FLAG.land && canLand(state)) {
     const s = state.player.ship;
     const d = Math.max(1e-6, Math.hypot(s.x, s.z));
-    landing = { tick: tick + secondsToTicks(TROOPS.rowSeconds), x: (s.x / d) * beach * 0.95, z: (s.z / d) * beach * 0.95, done: false };
+    // On a shaped island the boats make for the nearest beach (island-shapes).
+    const at = shaped ? landingSpot(shaped.beach, s.x, s.z, 0.95) : { x: (s.x / d) * beach * 0.95, z: (s.z / d) * beach * 0.95 };
+    landing = { tick: tick + secondsToTicks(TROOPS.rowSeconds), x: at.x, z: at.z, done: false };
   }
   if (landing && !landing.done && tick >= landing.tick) {
     const party = capCounts(withoutDeckhands(aboard), room());
-    const group = spawnGroup(party, 'player', landing.x, landing.z, 3, nextId, troopRng, beach);
+    const group = spawnGroup(party, 'player', landing.x, landing.z, 3, nextId, troopRng, beach, shaped?.beach);
     nextId += group.length;
     troops.push(...group);
     aboard = aboard.deckhand ? { deckhand: aboard.deckhand } : {};
@@ -939,14 +967,14 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   // Each ghost ship lands its boarders once, on the shore nearest it.
   if (siege && (setup.boarders ?? 0) > 0) {
     for (const g of ghosts) {
-      if (g.sunk || boarded.includes(g.id) || Math.hypot(g.ship.x, g.ship.z) > ring + 6) continue;
+      if (g.sunk || boarded.includes(g.id) || Math.hypot(g.ship.x, g.ship.z) > ringAt(g.ship.x, g.ship.z) + 6) continue;
       boarded.push(g.id);
       const n = Math.min(room(), setup.boarders ?? 0);
       if (n === 0) continue;
       const d = Math.max(1e-6, Math.hypot(g.ship.x, g.ship.z));
-      const x = (g.ship.x / d) * beach * 0.95;
-      const z = (g.ship.z / d) * beach * 0.95;
-      const group = spawnGroup({ rattler: n }, 'ghost', x, z, 2, nextId, troopRng, beach);
+      const spot = shaped ? landingSpot(shaped.beach, g.ship.x, g.ship.z, 0.95) : { x: (g.ship.x / d) * beach * 0.95, z: (g.ship.z / d) * beach * 0.95 };
+      const { x, z } = spot;
+      const group = spawnGroup({ rattler: n }, 'ghost', x, z, 2, nextId, troopRng, beach, shaped?.beach);
       nextId += group.length;
       troops.push(...group);
       events.push({ type: 'landed', x, z, count: group.length });
@@ -973,7 +1001,8 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
       walk: input.walk,
       siege,
       beach,
-      shore,
+      ...(shaped ? { land: shaped.beach } : {}),
+      gap: shaped ? shoreGap(shaped.hull, player.ship.x, player.ship.z) : Math.hypot(player.ship.x, player.ship.z) - shore,
       reach: shoreReach(state),
       wallRadius: state.wallRadius,
       gate,
@@ -993,7 +1022,7 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     const forTroops = structures
       .filter((s) => !s.destroyed && s.type !== 'mine')
       .map((s) => ({ id: s.id, x: s.x, z: s.z, radius: s.type === 'keep' ? TROOPS.keepRadius : isBonus(s.type) ? 1.6 : 2.4, hp: s.hp, maxHp: s.maxHp, destroyed: false, side: 'island' as TroopSide, repairable: !(s.type === 'keep' || isBonus(s.type)) }));
-    events.push(...stepTroops({ tick, siege, beachRadius: beach, wallRadius: state.wallRadius, structures: forTroops }, troops, gate));
+    events.push(...stepTroops({ tick, siege, beachRadius: beach, wallRadius: state.wallRadius, structures: forTroops, ...(shaped ? { land: shaped.beach } : {}) }, troops, gate));
     for (const ts of forTroops) byStructure.get(ts.id)!.hp = ts.hp;
   }
   // Support boats: in formation behind the ship, then on station off the shore; grapeshot at troops only.
@@ -1002,12 +1031,13 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     const p = player.ship;
     let tx: number;
     let tz: number;
-    if (landing || Math.hypot(p.x, p.z) - shore < 70) {
+    if (landing || (shaped ? shoreGap(shaped.hull, p.x, p.z) : Math.hypot(p.x, p.z) - shore) < 70) {
       const ref = landing ?? p;
       const spreadSide = (i % 2 === 0 ? 1 : -1) * (0.22 + 0.2 * Math.floor(i / 2));
       const a = Math.atan2(ref.x, ref.z) + spreadSide;
-      tx = Math.sin(a) * (shore + TROOPS.boatStation);
-      tz = Math.cos(a) * (shore + TROOPS.boatStation);
+      const station = shaped ? farReach(shaped.hull, a) + TROOPS.boatStation : shore + TROOPS.boatStation;
+      tx = Math.sin(a) * station;
+      tz = Math.cos(a) * station;
     } else {
       const side = i % 2 === 0 ? 1 : -1;
       tx = p.x - Math.sin(p.heading) * 12 + Math.cos(p.heading) * side * 7;
@@ -1034,7 +1064,7 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   const escortRing = shore + FLEET.escortRing;
   for (const e of escorts) {
     if (e.sunk) continue;
-    const steer = ghostSteer({ ship: e.ship, orbit: e.orbit } as Combatant, escortRing);
+    const steer = ghostSteer({ ship: e.ship, orbit: e.orbit } as Combatant, shaped ? farReach(shaped.hull, Math.atan2(e.ship.x, e.ship.z)) + FLEET.escortRing : escortRing);
     e.ship = resolveCollisions(arena, stepShip(e.ship, steer, TICK_SECONDS, classStats(e.shipClass)));
   }
 
@@ -1538,10 +1568,10 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   if (captain && player.sunk && !state.player.sunk) {
     const wreck = player.ship;
     const before = captain.place;
-    captain = abandonShip(captain, tick, wreck, beach);
+    captain = abandonShip(captain, tick, wreck, beach, shaped?.beach);
     if (captain.place !== before) events.push({ type: 'captain', what: 'abandons', x: wreck.x, z: wreck.z });
     if (assault && !landing && troopTotal(withoutDeckhands(aboard)) > 0) {
-      const p = landingPoint(wreck.x, wreck.z, beach);
+      const p = shaped ? landingSpot(shaped.beach, wreck.x, wreck.z, 0.95) : landingPoint(wreck.x, wreck.z, beach);
       landing = { tick: tick + rowTicks(Math.hypot(p.x - wreck.x, p.z - wreck.z)), x: p.x, z: p.z, done: false, start: tick };
     }
   }

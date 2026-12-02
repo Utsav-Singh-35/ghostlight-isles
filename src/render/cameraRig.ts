@@ -20,6 +20,8 @@ export class CameraRig {
   private pitch = 0.3;
   private distance = 30;
   private dragging = false;
+  /** While true the base view stops turning by itself (choosing a spot to place a defense). */
+  hold = false;
   private lastDrag = -Infinity;
   private lastX = 0;
   private lastY = 0;
@@ -121,7 +123,7 @@ export class CameraRig {
       distance = 34;
     } else if (mode === 'base') {
       // Overlook the island slowly, unless the player is dragging.
-      if (!this.dragging && time - this.lastDrag > 4) this.yaw = wrapAngle(this.yaw + dt * 0.05);
+      if (!this.dragging && !this.hold && time - this.lastDrag > 4) this.yaw = wrapAngle(this.yaw + dt * 0.05);
       yaw = this.yaw;
       pitch = Math.max(this.pitch, 0.55);
       distance = this.distance;
