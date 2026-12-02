@@ -1,5 +1,6 @@
 import { SHIP } from '../sim/balance';
 import { FLAG, type BattleInput } from '../sim/battle';
+import { walkCode } from '../sim/captain';
 import type { ShipInput } from '../sim/ship';
 
 const RAISE = ['KeyW', 'ArrowUp'];
@@ -8,7 +9,7 @@ const PORT = ['KeyA', 'ArrowLeft'];
 const STARBOARD = ['KeyD', 'ArrowRight'];
 const SAILING_KEYS = new Set([...RAISE, ...LOWER, ...PORT, ...STARBOARD]);
 /** Keys the game uses, so the browser doesn't scroll or switch focus on them. */
-const CAPTURED = new Set([...SAILING_KEYS, 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyB', 'KeyG', 'KeyT', 'KeyL', 'KeyC', 'KeyH', 'KeyV', 'KeyX', 'Space', 'Tab']);
+const CAPTURED = new Set([...SAILING_KEYS, 'KeyQ', 'KeyE', 'KeyR', 'KeyF', 'KeyB', 'KeyG', 'KeyT', 'KeyL', 'KeyC', 'KeyH', 'KeyV', 'KeyX', 'KeyJ', 'Space', 'Tab']);
 
 /** Keyboard state for sailing and battles, plus one-shot key handlers for menus. */
 export class Keyboard {
@@ -26,6 +27,12 @@ export class Keyboard {
   lock = 0;
   /** While false, sailing and battle keys are ignored (menus and the title screen). */
   enabled = true;
+  /** True while the captain is on his feet: W, A, S and D walk him instead of sailing the ship. */
+  onFoot = false;
+  /** The world heading W walks him toward: the camera's view heading plus its drag. */
+  walkFrame = 0;
+  /** A press of J, kept until the next battle tick. */
+  private captainPress = false;
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement | null;
@@ -41,6 +48,9 @@ export class Keyboard {
     this.held.add(event.code);
     if (event.repeat) return;
     if (event.code === 'KeyL') this.land = true;
+    if (event.code === 'KeyJ') this.captainPress = true;
+    // On foot, W and S walk; the sail order waits for the captain's return.
+    if (this.onFoot) return;
     if (RAISE.includes(event.code)) this.sailLevel = Math.min(SHIP.maxSailLevel, this.sailLevel + 1);
     if (LOWER.includes(event.code)) this.sailLevel = Math.max(0, this.sailLevel - 1);
   };
@@ -81,6 +91,28 @@ export class Keyboard {
     return { rudder, sailLevel: this.sailLevel };
   }
 
+  /** The walk code for the keys held now: 0 when none (or opposite ones) are held. */
+  walk(): number {
+    if (!this.enabled) return 0;
+    const ahead = (this.holding(RAISE) ? 1 : 0) - (this.holding(LOWER) ? 1 : 0);
+    const left = (this.holding(PORT) ? 1 : 0) - (this.holding(STARBOARD) ? 1 : 0);
+    if (ahead === 0 && left === 0) return 0;
+    // Left is a quarter turn to port of ahead: heading + pi/2.
+    return walkCode(this.walkFrame + Math.atan2(left, ahead));
+  }
+
+  /** Sends J with the next battle tick, as a press of J does (the captain card's button). */
+  requestCaptain(): void {
+    this.captainPress = true;
+  }
+
+  /** Takes a press of J made since the last call. */
+  takeCaptainPress(): boolean {
+    const pressed = this.captainPress;
+    this.captainPress = false;
+    return pressed;
+  }
+
   /** Lands the party with the next battle tick, as a press of L does. */
   requestLand(): void {
     this.land = true;
@@ -105,11 +137,16 @@ export class Keyboard {
       if (this.held.has('KeyV')) flags |= FLAG.rockets;
       if (this.held.has('KeyX')) flags |= FLAG.ability;
       if (this.land || this.held.has('KeyL')) flags |= FLAG.land;
+      if (this.held.has('Space')) flags |= FLAG.strike;
+      if (this.captainPress) flags |= FLAG.captain;
     }
     this.land = false;
+    this.captainPress = false;
     if (this.salt) flags |= FLAG.salt;
     if (this.retreat) flags |= FLAG.retreat;
     this.retreat = false;
+    // On foot, the arrows walk him: the ship's helm is unmanned, so they don't steer her.
+    if (this.onFoot) return { rudder: 0, sailLevel: this.sailLevel, flags, target: this.lock, walk: this.walk() };
     return { rudder, sailLevel, flags, target: this.lock };
   }
 

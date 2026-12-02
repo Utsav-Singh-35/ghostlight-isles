@@ -77,6 +77,11 @@ export class CameraRig {
     return this.distance;
   }
 
+  /** How far the player has dragged the view round the target's heading, radians. */
+  get lookYaw(): number {
+    return this.yaw;
+  }
+
   setAspect(aspect: number): void {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();

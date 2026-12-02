@@ -15,7 +15,7 @@ export interface Projector {
 
 export interface Labels {
   /** `selected` is the island whose fort report is open, or null. */
-  update(ship: ShipState, projector: Projector, anchors: readonly THREE.Vector3[], selected?: number | null): void;
+  update(ship: ShipState, projector: Projector, anchors: readonly THREE.Vector3[], selected?: number | null, clear?: { readonly left: number; readonly right: number }): void;
   setVisible(visible: boolean): void;
   /** Captured islands are labelled "Yours". */
   setCaptured(ids: readonly number[]): void;
@@ -47,7 +47,7 @@ export function createLabels(parent: HTMLElement, world: World, onSelect: (islan
   let captured = new Set<number>();
 
   return {
-    update(ship, projector, anchors, selected = null) {
+    update(ship, projector, anchors, selected = null, clear) {
       const nearby = world.islands
         .map((island) => ({ island, distance: Math.hypot(island.x - ship.x, island.z - ship.z) - island.radius }))
         .filter((entry) => entry.distance < LABEL_RANGE)
@@ -57,7 +57,9 @@ export function createLabels(parent: HTMLElement, world: World, onSelect: (islan
       pool.forEach((slot, i) => {
         const entry = nearby[i];
         const anchor = entry ? anchors[entry.island.id] : undefined;
-        if (!visible || !entry || !anchor || !projector.project(anchor, point).visible) {
+        // Labels keep to the open middle of the screen, never over the HUD's side columns.
+        const blocked = clear !== undefined && (point.x < clear.left + 70 || point.x > clear.right - 70);
+        if (!visible || !entry || !anchor || !projector.project(anchor, point).visible || blocked) {
           slot.label.hidden = true;
           return;
         }

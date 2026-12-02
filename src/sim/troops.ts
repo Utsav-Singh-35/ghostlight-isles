@@ -8,7 +8,8 @@ import type { Rng } from './rng';
 
 export type LivingTroop = 'deckhand' | 'buccaneer' | 'shieldbearer' | 'archer' | 'powderMonkey' | 'brute' | 'surgeon';
 export type GhostTroop = 'rattler' | 'grabber' | 'wraithArcher' | 'bosun';
-export type TroopType = LivingTroop | GhostTroop;
+/** The captain ashore is a troop too, but never one you recruit, count or lose. */
+export type TroopType = LivingTroop | GhostTroop | 'captain';
 
 export const LIVING_TROOPS: readonly LivingTroop[] = ['deckhand', 'buccaneer', 'shieldbearer', 'archer', 'powderMonkey', 'brute', 'surgeon'];
 export const GHOST_TROOPS: readonly GhostTroop[] = ['rattler', 'grabber', 'wraithArcher', 'bosun'];
@@ -26,6 +27,7 @@ export const TROOP_NAMES: Readonly<Record<TroopType, string>> = {
   grabber: 'Drowned Grabber',
   wraithArcher: 'Wraith Archer',
   bosun: 'Headless Bosun',
+  captain: 'Captain',
 };
 
 /** How many of each troop type. Missing types mean none. */
@@ -146,7 +148,8 @@ export function spawnGroup(counts: TroopCounts, side: TroopSide, x: number, z: n
   return out;
 }
 
-function toBeach(x: number, z: number, beachRadius: number): { x: number; z: number } {
+/** A point pulled back inside the beach. */
+export function toBeach(x: number, z: number, beachRadius: number): { x: number; z: number } {
   const d = Math.hypot(x, z);
   if (d <= beachRadius || d < 1e-9) return { x, z };
   return { x: (x / d) * beachRadius, z: (z / d) * beachRadius };
@@ -202,6 +205,8 @@ export function stepTroops(world: TroopWorld, troops: Array<Mutable<Troop>>, gat
 
   for (const t of alive) {
     if (t.dead || t.hp <= 0) continue;
+    // The captain moves and strikes on the player's orders (captain.ts), never by himself.
+    if (t.type === 'captain') continue;
     t.cooldown = Math.max(0, t.cooldown - 1);
     const stats = TROOPS.types[t.type];
     const enemyTroops = alive.filter((o) => !o.dead && o.hp > 0 && hostile(t.side, o.side, siege));
@@ -437,9 +442,10 @@ function separate(alive: ReadonlyArray<Mutable<Troop>>, world: TroopWorld, gate:
       // Exactly on top of each other: part along a fixed direction from their ids.
       const ux = d > 1e-9 ? dx / d : Math.sin(a.id * 2.399 + b.id);
       const uz = d > 1e-9 ? dz / d : Math.cos(a.id * 2.399 + b.id);
-      const push = (min - d) / 2;
-      nudge(a, -ux * push, -uz * push, world, gate);
-      nudge(b, ux * push, uz * push, world, gate);
+      // The captain goes where the player sends him: the other troop steps aside the whole way.
+      const push = (min - d) / (a.type === 'captain' || b.type === 'captain' ? 1 : 2);
+      if (a.type !== 'captain') nudge(a, -ux * push, -uz * push, world, gate);
+      if (b.type !== 'captain') nudge(b, ux * push, uz * push, world, gate);
     }
   }
 }

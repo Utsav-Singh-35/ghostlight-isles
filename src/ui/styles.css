@@ -1984,3 +1984,312 @@ kbd {
 .captain-bar .cc-visit .cc-line {
   font-size: 0.8rem;
 }
+
+/* ---- Layout (Dec 2): a column down each side and one small strip at the bottom centre ----
+   The owner asked for every HUD piece in a left or right column, and anything central small and
+   at the bottom. These rules place the pieces; they replace the older absolute positions above. */
+:root {
+  --hud-col: min(19.5rem, 27vw);
+}
+
+.hud-col {
+  position: absolute;
+  top: 0.85rem;
+  bottom: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: var(--hud-col);
+  pointer-events: none;
+}
+
+.hud-col-left {
+  left: 0.85rem;
+}
+
+.hud-col-right {
+  right: 0.85rem;
+}
+
+.hud-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 0;
+}
+
+.hud-stack-end {
+  justify-content: flex-end;
+}
+
+.hud-bottom {
+  position: absolute;
+  left: 50%;
+  bottom: 0.85rem;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  width: max-content;
+  max-width: calc(100% - 2 * var(--hud-col) - 3.4rem);
+  pointer-events: none;
+}
+
+.hud-notes,
+.hud-bottom-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.hud-col [hidden],
+.hud-bottom [hidden] {
+  display: none !important;
+}
+
+.hud-piece {
+  animation: hud-fade-in 0.6s ease;
+}
+
+@keyframes hud-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Sea: the name and captain on the left, the menu on the right, a small compass at the bottom. */
+.captain-bar {
+  position: static;
+}
+
+.orders {
+  width: auto;
+  margin-top: 0.4rem;
+}
+
+.cc-visit,
+.captain-bar .cc-visit {
+  position: static;
+  width: auto;
+  transform: none;
+}
+
+.hud-menu {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.hud-menu .hud-base {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.76rem;
+}
+
+.hud-keys {
+  position: static;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid rgba(227, 217, 194, 0.12);
+  border-radius: 12px;
+  background: rgba(5, 10, 20, 0.45);
+}
+
+.hud-panel {
+  position: static;
+  transform: none;
+  gap: 1rem;
+  padding: 0.35rem 0.95rem;
+  border-radius: 12px;
+}
+
+.hud-panel > div {
+  min-width: 4rem;
+}
+
+.hud-panel .hud-big {
+  font-size: 1.02rem;
+}
+
+.hud-panel .hud-small {
+  margin-top: 0.05rem;
+  font-size: 0.6rem;
+}
+
+.hud-panel .hud-pips {
+  height: 1.2rem;
+}
+
+.hud-panel .pip {
+  width: 1rem;
+  height: 0.65rem;
+}
+
+.notice {
+  position: static;
+  transform: none;
+  max-width: 100%;
+  padding: 0.35rem 0.85rem;
+  font-size: 0.82rem;
+}
+
+.context-prompt {
+  position: static;
+  order: 2;
+  max-width: none;
+}
+
+.choice-card {
+  position: static;
+  order: 1;
+  width: auto;
+  max-height: 62vh;
+  overflow: auto;
+  transform: none;
+}
+
+.toasts {
+  position: static;
+  align-items: stretch;
+}
+
+.toast {
+  max-width: none;
+}
+
+/* Battle: what to do on the left, guns and the captain on the right, the hull at the bottom. */
+.bh-top,
+.bh-side,
+.bh-captain,
+.bh-vitals {
+  border: 1px solid var(--panel-edge);
+  border-radius: 12px;
+  background: var(--panel);
+  backdrop-filter: blur(4px);
+}
+
+.bh-top {
+  position: static;
+  width: auto;
+  max-width: none;
+  padding: 0.6rem 0.8rem;
+  text-align: left;
+  transform: none;
+}
+
+.bh-title {
+  font-size: 1.08rem;
+}
+
+.bh-objective {
+  font-size: 0.8rem;
+}
+
+.bh-top .bh-tip {
+  width: auto;
+  margin: 0.5rem 0 0;
+  padding: 0.35rem 0.6rem;
+  border-radius: 10px;
+  font-size: 0.78rem;
+  text-align: left;
+}
+
+.bh-lines {
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.5rem;
+  font-size: 0.78rem;
+}
+
+.bh-side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.55rem 0.7rem;
+}
+
+.bh-retreat {
+  position: static;
+  align-self: flex-end;
+}
+
+.bh-weapons {
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem 0.65rem;
+}
+
+.bh-weapons .bh-meter-label {
+  font-size: 0.64rem;
+}
+
+.bh-weapons .bh-meter-text {
+  font-size: 0.68rem;
+}
+
+.bh-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.bh-land {
+  align-self: stretch;
+}
+
+.bh-captain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.6rem 0.8rem;
+  border-color: rgba(61, 139, 255, 0.45);
+}
+
+.bh-captain-ready {
+  border-color: rgba(255, 179, 71, 0.8);
+  box-shadow: 0 0 18px rgba(255, 179, 71, 0.3);
+}
+
+.bh-captain-title {
+  font: 400 0.98rem var(--title-font);
+  color: #ffe2a8;
+}
+
+.bh-captain-line {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--bone);
+}
+
+.bh-captain-action {
+  align-self: stretch;
+  padding: 0.4rem 0.9rem;
+  border: 1px solid var(--lantern);
+  border-radius: 999px;
+  font: 600 0.86rem var(--ui-font);
+  color: #1a1208;
+  background: var(--lantern);
+  box-shadow: 0 0 14px rgba(255, 179, 71, 0.55);
+  cursor: pointer;
+}
+
+.bh-vitals {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: 24rem;
+  max-width: 100%;
+  padding: 0.4rem 0.8rem;
+}
+
+.bh-vitals .bh-hull {
+  grid-template-columns: 3.9rem 1fr auto;
+}
+
+.bh-bar-captain .bh-fill {
+  background: linear-gradient(90deg, #3d8bff, #a9d0ff);
+}

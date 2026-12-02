@@ -345,13 +345,38 @@ export const REWARDS = {
   rivalFill: 0.6,
 } as const;
 
+/** The captain on foot: in battle (a troop of type `captain`) and on the player's islands at sea. */
+export const CAPTAIN = {
+  hp: 420,
+  /** Walking speed ashore, metres per second. */
+  speed: 5.2,
+  /** One cutlass strike: damage to each enemy troop in the arc, and to one structure or the gate. */
+  strikeDamage: 34,
+  structureDamage: 14,
+  /** How far the cutlass reaches (metres, to a troop's body or a structure's edge) and how wide it sweeps (radians). */
+  reach: 2.6,
+  arc: 2.1,
+  strikeSeconds: 0.55,
+  /** The jolly boat takes at least this long, and longer from farther out at this speed (m/s). */
+  rowSeconds: 3,
+  rowSpeed: 9,
+  /** He can row back to the ship from this close to the beach's edge, metres. */
+  shoreBand: 7,
+  /** How many walking directions an input can name. */
+  walkDirections: 64,
+  /** At sea: how far off an island's shore the ship can put him ashore, and the ground kept clear round its centre. */
+  seaLandReach: 30,
+  keepRadius: 4.5,
+} as const;
 /**
  * Troops: the landing party aboard, the garrison ashore and a fort's ghost troops. Health, damage
  * per hit, reach (metres to the target's edge), seconds between hits, walking speed (m/s), space
- * taken, and the price at the Tavern. Ghost troops can't be recruited.
+ * taken, and the price at the Tavern. Ghost troops can't be recruited. The captain is listed for
+ * code that reads any troop's stats; he is never recruited or counted.
  */
 export const TROOPS = {
   types: {
+    captain: { hp: CAPTAIN.hp, damage: CAPTAIN.strikeDamage, range: CAPTAIN.reach, cooldownSeconds: CAPTAIN.strikeSeconds, speed: CAPTAIN.speed, space: 0, cost: { gold: 0, ectoplasm: 0 }, minHome: 9 },
     deckhand: { hp: 40, damage: 0, range: 1.6, cooldownSeconds: 1, speed: 3.0, space: 1, cost: { gold: 40, ectoplasm: 0 }, minHome: 1 },
     buccaneer: { hp: 70, damage: 12, range: 1.6, cooldownSeconds: 1, speed: 3.4, space: 1, cost: { gold: 50, ectoplasm: 0 }, minHome: 1 },
     shieldbearer: { hp: 220, damage: 6, range: 1.8, cooldownSeconds: 1, speed: 2.4, space: 3, cost: { gold: 120, ectoplasm: 0 }, minHome: 1 },

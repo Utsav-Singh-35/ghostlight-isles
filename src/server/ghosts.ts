@@ -25,6 +25,7 @@ export function siegeSetup(profile: Profile, seed: number): BattleSetup {
     party: crewOf(profile).ship,
     garrison: crewOf(profile).island,
     boarders: TROOPS.boarders[fleetFor(profile).level - 1] ?? 1,
+    captain: true,
   };
 }
 

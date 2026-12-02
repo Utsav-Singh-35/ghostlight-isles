@@ -22,7 +22,7 @@ Judges may stop at 3:00, so the game is on screen within the first five seconds 
 | 1:58–2:12 | Press **R**, raid a captain by username; a broadside; the result card with stars; then **L** for the log, the bounties and the leaderboard | "You can raid real players while they're offline. You fight a saved copy of their island, and the server replays your battle before it pays any loot, so results can't be faked." |
 | 2:12–2:20 | A sunk ship waking in Davy Jones' Locker: teal, blurred, bubbles, the Ferryman's offer | "Sink, and you wake in Davy Jones' Locker. Solve the escape in ninety seconds, or pay the Ferryman." |
 | 2:20–2:47 | Kiro: the `.kiro/specs` folder; a property in `cinematic-look`; `npm run check:specs` passing; the commit gate blocking a commit; the push gate running the smoke test | "I built it with Kiro, spec first. Twenty-two specs and a hundred and twenty-three numbered properties, each one a property-based test. Even the colour grade is tested, so the film look can never turn a ghost the wrong colour. Nine hooks run the tests, keep secrets out of chat and the repo, and play the game in Chrome before every push." |
-| 2:47–2:55 | The live URL and the repo over the sailing view | "Ghostlight Isles. Play it free at [your URL]. Built for Kiroween 2026." |
+| 2:47–2:55 | The live URL and the repo over the sailing view | "Ghostlight Isles. Play it free at ghostlight-isles.netlify.app. Built for Kiroween 2026." |
 
 About 370 words of voice-over, which fits 2:45 at a brisk, calm pace. If a take runs long, shorten the raid scene first, then the costume shot.
 

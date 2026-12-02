@@ -10,6 +10,7 @@ import { createIslands, type IslandScene, type LightAnchor } from './islands';
 import { createOcean, type Ocean, type Shore } from './ocean';
 import { PALETTE } from './palette';
 import { createShipModel, type ShipModel } from './shipMesh';
+import { CAPTAIN_FOOT_SCALE, CAPTAIN_HELM_SCALE, CaptainFigure } from './captainFigure';
 import { createSky, type Sky } from './sky';
 import { StructureSet, fortDefenseViews, type StructureView } from './structureMeshes';
 import { IslandGarrisons } from './garrisons';
@@ -62,7 +63,26 @@ export interface Frame {
   readonly sea?: SeaView;
   /** How deep in a fog bank the ship is, 0 to 1: the fog thickens. */
   readonly fogBoost?: number;
+  /** Where the captain is; at the helm when left out. */
+  readonly captain?: CaptainView;
 }
+
+/** The captain as the renderer draws him. Positions are world coordinates, already interpolated. */
+export interface CaptainView {
+  readonly mode: 'helm' | 'foot' | 'boat' | 'fallen' | 'none';
+  readonly x: number;
+  readonly z: number;
+  readonly facing: number;
+  /** The island under him at sea, or -1 in a battle. */
+  readonly islandId: number;
+  readonly moving: boolean;
+  /** Changes on each strike, so a new value swings the cutlass once. */
+  readonly struck: number;
+  /** At the helm: wave instead of standing easy (the title screen). */
+  readonly wave?: boolean;
+}
+
+const AT_HELM: CaptainView = { mode: 'helm', x: 0, z: 0, facing: 0, islandId: -1, moving: false, struck: -1 };
 
 export interface ScreenPoint {
   x: number;
@@ -70,7 +90,7 @@ export interface ScreenPoint {
   visible: boolean;
 }
 
-// Low over the sea (about 13°), so it sits inside the chase camera's view.
+// Low over the sea (about 13Â°), so it sits inside the chase camera's view.
 const MOON_DIRECTION = new THREE.Vector3(-0.35, 0.25, 1.0).normalize();
 /**
  * On High the moonlight that casts shadows comes from higher (about 30 degrees) than the moon you
@@ -102,6 +122,9 @@ export class GameRenderer {
   private readonly garrisons: IslandGarrisons;
   private ship: ShipModel;
   private shipLook = 'brig';
+  /** The captain: at the helm, on foot or in the jolly boat. */
+  private readonly captain = new CaptainFigure();
+  private lastStruck = -1;
   private readonly seaEvents = new SeaEvents();
   private fogDensity = FOG_DENSITY;
   private fogBoost = 0;
@@ -209,6 +232,7 @@ export class GameRenderer {
 
     this.ship = createShipModel();
     this.scene.add(this.ship.group);
+    this.ship.group.add(this.captain.group);
 
     this.glows = createGlows(this.islands.glows, [
       { position: new THREE.Vector3(), kind: 'lantern', size: 1.9 },
@@ -286,6 +310,11 @@ export class GameRenderer {
     return this.battle !== null;
   }
 
+  /** True once the captain's model has loaded. */
+  get captainReady(): boolean {
+    return this.captain.ready;
+  }
+
   /** Lines up every character on Last Light's beach, facing the sea. */
   showLineup(): void {
     if (this.lineup) return;
@@ -308,9 +337,11 @@ export class GameRenderer {
     this.shipLook = look;
     this.scene.remove(this.ship.group);
     this.ship.dispose();
+    const atHelm = this.captain.group.parent !== null && this.captain.group.parent !== this.scene;
     this.ship = createShipModel(shipClass, false, costume);
     this.shipLight.color.copy(this.ship.lanternColor);
     this.scene.add(this.ship.group);
+    if (atHelm) this.ship.group.add(this.captain.group);
   }
 
   /** Shows the captain's crew ashore walking round Last Light's barracks. */
@@ -367,6 +398,7 @@ export class GameRenderer {
     this.ship.setSail(ship.sail);
     this.ship.animate(time);
     this.ship.group.updateMatrixWorld();
+    this.placeCaptain(frame.captain ?? AT_HELM, time, dt, sunk);
 
     const sternLantern = this.ship.group.localToWorld(this.tmp.copy(this.ship.sternLantern));
     this.shipLight.position.copy(sternLantern);
@@ -470,6 +502,37 @@ export class GameRenderer {
     }
   }
 
+  /** Puts the captain at the helm, on his feet, in the jolly boat or where he fell, in the pose that matches. */
+  private placeCaptain(view: CaptainView, time: number, dt: number, sunk: boolean): void {
+    const figure = this.captain;
+    if (this.battle) this.battle.drawCaptain = !figure.ready;
+    const ground = (x: number, z: number) => (this.battle ? this.battle.heightAt(x, z) : view.islandId >= 0 ? this.islands.groundAt(view.islandId, x, z) : 0);
+    if (view.mode === 'helm') {
+      if (figure.group.parent !== this.ship.group) this.ship.group.add(figure.group);
+      figure.group.position.copy(this.ship.helm);
+      figure.group.rotation.set(0, 0, 0);
+      figure.setMode(sunk ? 'hidden' : 'helm', CAPTAIN_HELM_SCALE);
+      figure.play(view.wave ? 'wave' : 'idle');
+    } else {
+      if (figure.group.parent !== this.scene) this.scene.add(figure.group);
+      if (view.mode === 'boat') {
+        figure.group.position.set(view.x, sampleWaveHeight(view.x, view.z, time) - 0.15, view.z);
+        figure.setMode('boat', CAPTAIN_HELM_SCALE);
+        figure.play('idle');
+      } else if (view.mode === 'foot' || view.mode === 'fallen') {
+        figure.group.position.set(view.x, ground(view.x, view.z), view.z);
+        figure.setMode(view.mode === 'foot' ? 'foot' : 'helm', CAPTAIN_FOOT_SCALE);
+        figure.play(view.mode === 'fallen' ? 'fall' : view.moving ? 'run' : 'idle');
+        if (view.mode === 'foot' && view.struck !== this.lastStruck && view.struck >= 0) figure.play('strike');
+      } else {
+        figure.setMode('hidden', 1);
+      }
+      figure.group.rotation.set(0, view.facing, 0);
+    }
+    this.lastStruck = view.struck;
+    figure.update(dt);
+  }
+
   /** The island the bats circle: the battle island, or the nearest haunted island within 600 m. */
   private batIsland(x: number, z: number): THREE.Vector3 | null {
     if (this.battle) return this.batFocus.set(0, 6, 0);
@@ -563,6 +626,7 @@ export class GameRenderer {
     this.lineup?.set.dispose();
     this.garrisons.dispose();
     this.ship.dispose();
+    this.captain.dispose();
     this.seaEvents.dispose();
     this.postfx?.dispose();
     this.bats.dispose();

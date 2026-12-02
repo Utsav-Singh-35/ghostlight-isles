@@ -1,0 +1,14 @@
+# Implementation Plan
+- [x] 1. The model: the Quaternius Pirate Captain packed under 300 KB by `scripts/pack-model.mjs`, credited
+  - _Requirements: 1.2_
+- [x] 2. Rules: `CAPTAIN`, the `captain` troop type, `src/sim/captain.ts`, the captain in `battle.ts` (helm, rowing, walking, strikes, abandoning ship, the end), input codes
+  - _Requirements: 3.1 to 3.6, 4.1 to 4.6, 5.1, 5.2, 6.1 to 6.3, 7.1 to 7.3_
+  - [x]* 2.1 Properties 1 to 9
+- [x] 3. At sea: `ShoreWalk`, landing on your islands, walking, back aboard
+  - _Requirements: 2.1 to 2.6_
+  - [x]* 3.1 Property 10
+- [x] 4. Server: the captain in every capture, raid and siege setup
+  - _Requirements: 7.4_
+- [x] 5. In the game: the figure at the helm and ashore, animations, the camera, J and Space, the captain card and prompts, the siege fast-forward rule
+  - _Requirements: 1.1, 1.3, 1.4, 2.6, 6.4_
+- [x] 6. Smoke check and docs

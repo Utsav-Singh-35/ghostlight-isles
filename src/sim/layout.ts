@@ -230,6 +230,7 @@ export function fortSetup(island: Island, loadout: Loadout, seed: number, party:
     party,
     garrison: { ...TROOPS.fortGarrison[i]! },
     walls: { radius: walls.radius, gateX: walls.gateX, gateZ: walls.gateZ, gateHp: TROOPS.gateHp[i]! },
+    captain: true,
   };
 }
 

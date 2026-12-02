@@ -126,6 +126,24 @@ Recruit fighters at the **Tavern** (base panel) and post each one **aboard** (th
 
 **Raids:** a raided captain's island troops defend it, but the defender loses none: the raider fights a copy.
 
+## The captain (code)
+The player's own character, Quaternius's CC0 Pirate Captain (tricorn, cutlass, hook, peg leg and a parrot), stands at the wheel. Spec: `captain-ashore`. Numbers in `CAPTAIN`.
+
+| Rule | Number |
+|---|---|
+| Health, kept between trips ashore | 420 |
+| Walking speed | 5.2 m/s |
+| Cutlass: damage to each enemy troop in the arc / to one structure or the gate | 34 / 14 |
+| Cutlass reach and sweep | 2.6 m, 2.1 rad (about 120 degrees) |
+| Time between strikes | 0.55 s |
+| Jolly boat: at least, and rowing speed beyond that | 3 s, 9 m/s |
+| Back aboard from the outer part of the beach | 7 m |
+| At sea: land from this close to your island's shore | 30 m |
+
+- **At sea:** J by Last Light or a captured island rows him ashore; W A S D walk him (relative to the camera, kept on the beach and clear of the lighthouse), and J at the water's edge rows him back. The ship furls her sails and waits. Haunted islands refuse: "The dead hold this shore. Take the fort first."
+- **In battle:** J within landing reach (25 m, 60 m with a gunboat afloat) sends him ashore; there he is a troop of your side, so towers and enemy troops attack him and Surgeons heal him. Space swings the cutlass at the nearest enemy in reach. While he is away the helm is unmanned: the ship furls her sails and her guns and your power stay silent. If he falls, the crew takes the helm.
+- **Abandon ship:** when the flagship sinks with him aboard, he rows for the nearest beach, and a party still aboard goes with him. An assault then lasts while he, a troop of the party or an escort fights on, and ends `sunk` only when the whole attacking side is beaten.
+
 ## Fleet and ship classes (code)
 A captain owns up to **4 ships**, sails one as the **flagship** and up to **2 as escorts**. A new captain has one brig. Build ships at the shipwright; choose the flagship and which ships sail there too.
 

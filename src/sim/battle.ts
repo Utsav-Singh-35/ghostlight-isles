@@ -49,6 +49,19 @@ import { ABILITIES, FLEET, KRAKEN, SEA, SUPPORT_BOAT, TROOPS } from './balance';
 import { classStats, isShipClass, type ShipClass } from './fleet';
 import { isAbility, type AbilityId } from './abilities';
 import { isUp, spawnTentacles, stepTentacles, type KrakenEvent, type Tentacle } from './kraken';
+import {
+  abandonShip,
+  captainFighting,
+  cleanWalk,
+  helmManned,
+  landingPoint,
+  newCaptain,
+  rowTicks,
+  shoreReach,
+  stepCaptain,
+  type CaptainEvent,
+  type CaptainState,
+} from './captain';
 
 /** Assault: your ship against an island. Siege: the ghost fleet (or the kraken) against Last Light. Ambush: ghost ships against your ship at sea. */
 export type BattleMode = 'assault' | 'siege' | 'ambush';
@@ -130,11 +143,13 @@ export interface BattleSetup {
   readonly modifiers?: BattleModifiers;
   /** A kraken rises off the island (sieges only), at this level. */
   readonly kraken?: { readonly level: number };
+  /** The captain can go ashore and fights on after the ship sinks (captain-ashore). Missing on older setups. */
+  readonly captain?: boolean;
 }
 
-/** Input flag bits. */
-export const FLAG = { port: 1, starboard: 2, barrel: 4, bats: 8, salt: 16, retreat: 32, mortar: 64, land: 128, harpoon: 256, rockets: 512, ability: 1024 } as const;
-const ALL_FLAGS = 2047;
+/** Input flag bits. `captain` is J (go ashore or back aboard); `strike` is Space (the captain's cutlass). */
+export const FLAG = { port: 1, starboard: 2, barrel: 4, bats: 8, salt: 16, retreat: 32, mortar: 64, land: 128, harpoon: 256, rockets: 512, ability: 1024, captain: 2048, strike: 4096 } as const;
+const ALL_FLAGS = 8191;
 /** The Will-o'-Wisp's decoy, as a target id no entity uses. */
 export const DECOY_ID = -1;
 /** Highest structure or ship id a lock can name. */
@@ -146,13 +161,18 @@ export interface BattleInput {
   readonly flags: number;
   /** The locked target's id, or 0 (or left out) for none. */
   readonly target?: number;
+  /** The captain's walk code while he is ashore: 0 stands still (captain.ts `walkHeading`). */
+  readonly walk?: number;
 }
 
-/** A change in the player's input: [tick it applies from, rudder, sail level, flags, locked target]. Old four-number events have no lock. */
-export type InputEvent = readonly [tick: number, rudder: number, sailLevel: number, flags: number, target?: number];
+/**
+ * A change in the player's input: [tick it applies from, rudder, sail level, flags, locked target, walk code].
+ * Old four-number events have no lock, and five-number events no walk code.
+ */
+export type InputEvent = readonly [tick: number, rudder: number, sailLevel: number, flags: number, target?: number, walk?: number];
 
 /** The input a battle starts with, before the first event. */
-export const DEFAULT_INPUT: BattleInput = { rudder: 0, sailLevel: 1, flags: 0, target: 0 };
+export const DEFAULT_INPUT: BattleInput = { rudder: 0, sailLevel: 1, flags: 0, target: 0, walk: 0 };
 
 export interface Combatant {
   readonly id: number;
@@ -225,6 +245,7 @@ export type BattleEvent =
   | { readonly type: 'powder'; readonly id: number; readonly x: number; readonly z: number }
   | { readonly type: 'bats' }
   | KrakenEvent
+  | CaptainEvent
   | { readonly type: 'ability'; readonly ability: AbilityId; readonly x: number; readonly z: number; readonly targetId: number | null; readonly count: number };
 
 export type BattleEndReason = 'destroyed' | 'sunk' | 'retreat' | 'time' | 'repelled' | 'overrun' | 'dawn';
@@ -278,6 +299,8 @@ export interface Landing {
   readonly z: number;
   /** True once the party is ashore. */
   readonly done: boolean;
+  /** The tick the boats put off, when that isn't `TROOPS.rowSeconds` before `tick` (abandoning a sunk ship). */
+  readonly start?: number;
 }
 
 export interface BattleState {
@@ -326,6 +349,8 @@ export interface BattleState {
   readonly wisp: { readonly x: number; readonly z: number } | null;
   /** The Black Spot's mark, or 0. */
   readonly marked: number;
+  /** The captain, in setups that have him (captain-ashore); null in old setups and ambushes. */
+  readonly captain: CaptainState | null;
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -426,6 +451,8 @@ export function sanitizeSetup(raw: BattleSetup): BattleSetup {
     },
     ...troopFields(raw),
     ...eventFields(raw, mode),
+    // The captain goes ashore in assaults and sieges; an ambush at sea has no shore for him.
+    ...(raw.captain === true && !ambush ? { captain: true } : {}),
     fleet: {
       count: clamp(Math.round(finiteOr(raw.fleet.count, 0)), 0, GHOSTS.maxFleet),
       level: clamp(Math.round(finiteOr(raw.fleet.level, 1)), 1, GHOSTS.maxLevel),
@@ -684,6 +711,7 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
     abilityUntil: 0,
     wisp: null,
     marked: 0,
+    captain: setup.captain ? newCaptain() : null,
   };
 }
 
@@ -753,6 +781,7 @@ export function sanitizeBattleInput(input: BattleInput): Required<BattleInput> {
     sailLevel: clamp(Math.round(finiteOr(input.sailLevel, 1)), 0, 2),
     flags: Math.round(clamp(finiteOr(input.flags, 0), 0, ALL_FLAGS)) & ALL_FLAGS,
     target: clamp(Math.round(finiteOr(input.target ?? 0, 0)), 0, MAX_TARGET_ID),
+    walk: cleanWalk(input.walk ?? 0),
   };
 }
 
@@ -861,9 +890,11 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   const visible = new Set<number>();
   for (const g of state.ghosts) if (!g.sunk && isRevealed(state, g)) visible.add(g.id);
 
-  // 1. Ships move.
+  // 1. Ships move. With the captain away, nobody is at the helm: she furls her sails and holds.
+  const manned = helmManned(state.captain);
   if (!player.sunk) {
-    player.ship = resolveCollisions(arena, stepShip(player.ship, { rudder: input.rudder, sailLevel: input.sailLevel }, TICK_SECONDS, classStats(loadout.shipClass)));
+    const order = manned ? { rudder: input.rudder, sailLevel: input.sailLevel } : { rudder: 0, sailLevel: 0 };
+    player.ship = resolveCollisions(arena, stepShip(player.ship, order, TICK_SECONDS, classStats(loadout.shipClass)));
   }
   const ring = orbitRing(arena);
   for (const g of ghosts) {
@@ -928,6 +959,34 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
       tr.hp = 0;
       events.push({ type: 'fallen', id: tr.id, troop: tr.type, side: tr.side, x: tr.x, z: tr.z });
     }
+  }
+  // The captain's own turn: the jolly boat, J, walking and his cutlass (captain.ts).
+  let captain = state.captain;
+  if (captain) {
+    const ofCaptain = structures
+      .filter((s) => s.type !== 'mine')
+      .map((s) => ({ id: s.id, x: s.x, z: s.z, radius: s.type === 'keep' ? TROOPS.keepRadius : isBonus(s.type) ? 1.6 : 2.4, hp: s.hp, destroyed: s.destroyed, enemy: assault }));
+    const turn = stepCaptain(captain, {
+      tick,
+      toggle: (input.flags & FLAG.captain) !== 0,
+      strike: (input.flags & FLAG.strike) !== 0,
+      walk: input.walk,
+      siege,
+      beach,
+      shore,
+      reach: shoreReach(state),
+      wallRadius: state.wallRadius,
+      gate,
+      ship: { x: player.ship.x, z: player.ship.z, sunk: player.sunk },
+      troops,
+      structures: ofCaptain,
+      nextId,
+    });
+    captain = turn.captain;
+    nextId = turn.nextId;
+    events.push(...turn.events);
+    const byStructure = new Map(structures.map((s) => [s.id, s]));
+    for (const s of ofCaptain) byStructure.get(s.id)!.hp = s.hp;
   }
   if (troops.length > 0) {
     const byStructure = new Map(structures.map((s) => [s.id, s]));
@@ -1035,7 +1094,8 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
   // 2. The player's weapons.
   player.reloadPort = Math.max(0, player.reloadPort - 1);
   player.reloadStarboard = Math.max(0, player.reloadStarboard - 1);
-  if (!player.sunk) {
+  // The guns answer only a manned helm; the captain's power only the captain himself, aboard.
+  if (!player.sunk && manned) {
     const s = player.ship;
     const fx = Math.sin(s.heading);
     const fz = Math.cos(s.heading);
@@ -1202,12 +1262,12 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     }
     // The captain's power (X). It is spent only when it does something.
     const power = loadout.ability;
-    if (input.flags & FLAG.ability && power && abilityCooldown === 0) {
+    if (input.flags & FLAG.ability && power && abilityCooldown === 0 && (captain === null || captain.place === 'aboard')) {
       let used = false;
       if (power === 'deadMansCall') {
         // Your own fallen rise once each: the party in an assault, the garrison in a siege.
         const mine: TroopSide = assault ? 'player' : 'island';
-        const raised = troops.filter((t) => t.dead && t.side === mine && t.risenUntil === undefined && t.type !== 'deckhand');
+        const raised = troops.filter((t) => t.dead && t.side === mine && t.risenUntil === undefined && t.type !== 'deckhand' && t.type !== 'captain');
         for (const t of raised) {
           t.dead = false;
           t.hp = Math.max(1, Math.round(t.maxHp * ABILITIES.deadMansCall.hpShare));
@@ -1473,6 +1533,18 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
       events.push({ type: 'sunk', id: c.id, kind: c.kind, x: c.ship.x, z: c.ship.z });
     }
   }
+  // The flagship went down this tick: her captain takes to the jolly boat for the nearest beach,
+  // and in an assault the party still aboard rows ashore with him.
+  if (captain && player.sunk && !state.player.sunk) {
+    const wreck = player.ship;
+    const before = captain.place;
+    captain = abandonShip(captain, tick, wreck, beach);
+    if (captain.place !== before) events.push({ type: 'captain', what: 'abandons', x: wreck.x, z: wreck.z });
+    if (assault && !landing && troopTotal(withoutDeckhands(aboard)) > 0) {
+      const p = landingPoint(wreck.x, wreck.z, beach);
+      landing = { tick: tick + rowTicks(Math.hypot(p.x - wreck.x, p.z - wreck.z)), x: p.x, z: p.z, done: false, start: tick };
+    }
+  }
   for (const bt of [...boats, ...escorts]) {
     if (!bt.sunk && bt.hp <= 0) {
       bt.sunk = true;
@@ -1485,6 +1557,15 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     if (!tr.dead && tr.hp <= 0) {
       tr.dead = true;
       events.push({ type: 'fallen', id: tr.id, troop: tr.type, side: tr.side, x: tr.x, z: tr.z });
+    }
+  }
+  // The captain fell: he stays down, and the crew takes the helm if she still floats.
+  if (captain && captain.place === 'ashore') {
+    const id = captain.id;
+    const me = troops.find((t) => t.id === id && t.type === 'captain');
+    if (!me || me.dead) {
+      captain = { ...captain, place: 'fallen', hp: 0 };
+      events.push({ type: 'captain', what: 'falls', x: me?.x ?? 0, z: me?.z ?? 0 });
     }
   }
   // Tentacles cut this tick sink back for good.
@@ -1526,6 +1607,7 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     abilityUntil,
     wisp,
     marked,
+    captain,
   };
 
   // 9. Has the battle ended? Treasure vaults and powder stores don't count.
@@ -1536,7 +1618,8 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     else if (tick >= state.limit) reason = 'dawn';
   } else if (assault) {
     if (structures.every((s) => s.type === 'mine' || isBonus(s.type) || s.destroyed)) reason = 'destroyed';
-    else if (player.sunk) reason = 'sunk';
+    // With a captain, a sunk ship ends the assault only once nobody of the attacking side fights on.
+    else if (player.sunk && !(captain && attackersFightOn(captain, troops, landing, escorts))) reason = 'sunk';
     else if (tick >= state.limit) reason = 'time';
   } else if (structures.some((s) => s.type === 'keep' && s.destroyed)) {
     reason = 'overrun';
@@ -1588,11 +1671,24 @@ function finish(state: BattleState, reason: BattleEndReason): BattleState {
   };
 }
 
+/**
+ * True while anyone of the attacking side still fights: the captain in the jolly boat or on his
+ * feet, a troop of the party alive ashore, the party rowing in, or an escort afloat.
+ */
+export function attackersFightOn(captain: CaptainState, troops: readonly Troop[], landing: Landing | null, escorts: readonly Escort[]): boolean {
+  if (captainFighting(captain)) return true;
+  if (troops.some((t) => t.side === 'player' && t.type !== 'captain' && !t.dead && t.hp > 0)) return true;
+  if (landing && !landing.done) return true;
+  return escorts.some((e) => !e.sunk);
+}
+
 /** The captain's troops that died: the party's, and in a siege the garrison's (it is theirs). */
 function troopLosses(state: BattleState): { ship: TroopCounts; island: TroopCounts } {
   const ship: TroopCounts = {};
   const island: TroopCounts = {};
   for (const t of state.troops) {
+    // The captain is never lost crew.
+    if (t.type === 'captain') continue;
     // A troop raised by Dead Man's Call is still one of the dead.
     if (!t.dead && t.risenUntil === undefined) continue;
     if (t.side === 'player') ship[t.type] = (ship[t.type] ?? 0) + 1;
@@ -1602,7 +1698,7 @@ function troopLosses(state: BattleState): { ship: TroopCounts; island: TroopCoun
 }
 
 function sameInput(a: BattleInput, b: BattleInput): boolean {
-  return a.rudder === b.rudder && a.sailLevel === b.sailLevel && a.flags === b.flags && (a.target ?? 0) === (b.target ?? 0);
+  return a.rudder === b.rudder && a.sailLevel === b.sailLevel && a.flags === b.flags && (a.target ?? 0) === (b.target ?? 0) && (a.walk ?? 0) === (b.walk ?? 0);
 }
 
 /**
@@ -1611,7 +1707,7 @@ function sameInput(a: BattleInput, b: BattleInput): boolean {
  */
 export function recordInput(events: InputEvent[], last: BattleInput, tick: number, rawInput: BattleInput): BattleInput {
   const input = sanitizeBattleInput(rawInput);
-  if (!sameInput(input, last)) events.push([tick, input.rudder, input.sailLevel, input.flags, input.target]);
+  if (!sameInput(input, last)) events.push(input.walk ? [tick, input.rudder, input.sailLevel, input.flags, input.target, input.walk] : [tick, input.rudder, input.sailLevel, input.flags, input.target]);
   return input;
 }
 
@@ -1621,13 +1717,13 @@ export function sanitizeEvents(raw: unknown): InputEvent[] {
   const limit = secondsToTicks(BATTLE.maxTimeLimitSeconds);
   const out: InputEvent[] = [];
   for (const entry of raw.slice(0, BATTLE.maxInputEvents)) {
-    // Four numbers (no lock) or five (with the locked target).
-    if (!Array.isArray(entry) || (entry.length !== 4 && entry.length !== 5)) continue;
-    const [tick, rudder, sailLevel, flags, target = 0] = entry as unknown[];
-    if (typeof tick !== 'number' || typeof rudder !== 'number' || typeof sailLevel !== 'number' || typeof flags !== 'number' || typeof target !== 'number') continue;
+    // Four numbers (no lock), five (with the locked target) or six (with the captain's walk code).
+    if (!Array.isArray(entry) || entry.length < 4 || entry.length > 6) continue;
+    const [tick, rudder, sailLevel, flags, target = 0, walk = 0] = entry as unknown[];
+    if (typeof tick !== 'number' || typeof rudder !== 'number' || typeof sailLevel !== 'number' || typeof flags !== 'number' || typeof target !== 'number' || typeof walk !== 'number') continue;
     if (!Number.isFinite(tick)) continue;
-    const input = sanitizeBattleInput({ rudder, sailLevel, flags, target });
-    out.push([clamp(Math.round(tick), 1, limit), input.rudder, input.sailLevel, input.flags, input.target]);
+    const input = sanitizeBattleInput({ rudder, sailLevel, flags, target, walk });
+    out.push(input.walk ? [clamp(Math.round(tick), 1, limit), input.rudder, input.sailLevel, input.flags, input.target, input.walk] : [clamp(Math.round(tick), 1, limit), input.rudder, input.sailLevel, input.flags, input.target]);
   }
   // A stable sort keeps the original order of events on the same tick; the last one wins.
   return out.sort((a, b) => a[0] - b[0]);
@@ -1643,7 +1739,7 @@ export function runBattle(setup: BattleSetup, rawEvents: unknown): BattleState {
     const tick = state.tick + 1;
     while (i < events.length && events[i]![0] <= tick) {
       const e = events[i]!;
-      input = { rudder: e[1], sailLevel: e[2], flags: e[3], target: e[4] ?? 0 };
+      input = { rudder: e[1], sailLevel: e[2], flags: e[3], target: e[4] ?? 0, walk: e[5] ?? 0 };
       i++;
     }
     state = stepBattle(state, input);

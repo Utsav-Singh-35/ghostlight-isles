@@ -391,6 +391,8 @@ const BUILDERS: Readonly<Record<TroopType, () => THREE.BufferGeometry>> = {
   grabber,
   wraithArcher,
   bosun,
+  // The captain is drawn from his own model (captainFigure.ts); this stands in only if it can't load.
+  captain: buccaneer,
 };
 
 /** Every troop is drawn this many times its real size, so a figure reads from the battle camera. */

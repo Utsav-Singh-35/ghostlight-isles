@@ -32,6 +32,7 @@ export function raidSetup(homeLevel: DefenseLevel, defenses: readonly PlacedDefe
     timeLimitSeconds: BATTLE.timeLimitSeconds,
     party,
     garrison,
+    captain: true,
   };
 }
 

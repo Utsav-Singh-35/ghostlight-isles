@@ -5,9 +5,9 @@ Every model, texture, sound and font file under `public/` that we did not make o
 
 | File | Author | Source | License |
 |---|---|---|---|
-| (none yet) | | | |
+| `public/models/quaternius/captain.glb` | [Quaternius](https://quaternius.com/) (Pirate Captain, from the Pirate Kit) | [Poly Pizza](https://poly.pizza/m/sN18LyyHAU) | CC0 |
 
-All 3D models in the game so far are built in code (`src/render/`), so they are our own work under the project's MIT license.
+The captain faces +Z. `scripts/pack-model.mjs` packed the original 651 KB GLB to 298 KB: five of its fourteen animations (Idle, Run, Sword, Death, Wave), 8-bit normals, joints and weights, and 16-bit positions and texture coordinates (KHR_mesh_quantization). Every other 3D model is built in code (`src/render/`), so it is our own work under the project's MIT license.
 
 ## Libraries
 | Library | License |

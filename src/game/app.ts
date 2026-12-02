@@ -30,12 +30,13 @@ import type { Island } from '../sim/world';
 import { ContextPrompt, type PromptAction } from '../ui/prompt';
 import { PuzzleView } from '../ui/puzzleView';
 import { Toasts } from '../ui/toast';
-import { GameRenderer, type Quality, type RenderStats } from '../render/gameRenderer';
+import { GameRenderer, type CaptainView, type Quality, type RenderStats } from '../render/gameRenderer';
 import { BattleHud } from '../ui/battleHud';
 import { AccountPanel, type AccountTab } from '../ui/accountPanel';
 import { CaptainBar } from '../ui/captainBar';
 import { el } from '../ui/dom';
 import { createHud, type Hud } from '../ui/hud';
+import { createLayout, type HudLayout } from '../ui/layout';
 import { createIntro, type Intro } from '../ui/intro';
 import { LABEL_RANGE, createLabels, type Labels } from '../ui/labels';
 import { createNotice, showFatal, type Notice } from '../ui/notice';
@@ -48,6 +49,7 @@ import { SeaEventsController } from './events';
 import { costumeOf, COSTUME_SLOT_NAMES } from '../sim/costumes';
 import { ABILITY_NAMES } from '../sim/abilities';
 import { ambushSetup } from '../sim/sea';
+import { canGoAshoreAtSea, captainFighting, captainTroop, returnAboard, shoreWalkAtShore, startShoreWalk, stepShoreWalk, type ShoreWalk } from '../sim/captain';
 
 export type Mode = 'intro' | 'sail' | 'battle';
 
@@ -106,6 +108,7 @@ export class App {
   readonly renderer: GameRenderer;
   readonly keyboard: Keyboard;
   private readonly overlay: HTMLElement;
+  private readonly layout: HudLayout;
   private readonly hud: Hud;
   private readonly labels: Labels;
   private readonly aground: Notice;
@@ -128,6 +131,13 @@ export class App {
   private watchFight = false;
   /** Whether this battle's landing has started, so the camera follows it only once. */
   private sawLanding = false;
+  /** The captain on one of your islands at sea (null while he is aboard), and a tick ago. */
+  private shoreWalk: ShoreWalk | null = null;
+  private prevShoreWalk: ShoreWalk | null = null;
+  /** The view heading while the captain is on foot: looking inland from where he landed. W walks that way. */
+  private footView = 0;
+  /** The captain's place in battle on the last frame, to turn the camera when it changes. */
+  private captainPlace: string | null = null;
   private readonly fleetNotice: Notice;
   private readonly locker: LockerView;
   /** The open sea's events: flares, fog ambushes, drifters, maps, the kraken, callers and bargains. */
@@ -180,7 +190,9 @@ export class App {
 
     this.overlay = el('div', 'overlay');
     root.append(this.overlay);
-    this.hud = createHud(this.overlay, options.quality, onSwitchQuality, [
+    // Everything sits in a column down each side, or small at the bottom centre (the owner's layout, Dec 2).
+    this.layout = createLayout(this.overlay);
+    this.hud = createHud(this.layout, options.quality, onSwitchQuality, [
       { label: 'Base (Tab)', title: 'Build defenses on Last Light and refit your ship', run: () => this.toggleBase() },
       { label: 'Raid (R)', title: "Attack another captain's island while they're away", run: () => void this.openRaids() },
       { label: 'Log (L)', title: 'Reports and the leaderboard', run: () => void this.openLog('reports') },
@@ -193,24 +205,26 @@ export class App {
       },
     ]);
     this.labels = createLabels(this.overlay, this.world, (id) => this.selectIsland(id));
-    this.aground = createNotice(this.overlay, 'notice-aground');
-    this.slow = createNotice(this.overlay, 'notice-slow');
+    this.aground = createNotice(this.layout.notes, 'notice-aground');
+    this.slow = createNotice(this.layout.notes, 'notice-slow');
     this.battleHud = new BattleHud(
+      this.layout,
       this.overlay,
       () => this.keyboard.requestRetreat(),
       (id) => {
         this.keyboard.lock = this.keyboard.lock === id ? 0 : id;
       },
       () => this.keyboard.requestLand(),
+      () => this.keyboard.requestCaptain(),
     );
     this.results = new ResultScreen(this.overlay, (tone) => {
       if (tone !== 'neutral') this.sound.play(tone);
     });
-    this.captainBar = new CaptainBar(this.overlay, () => this.toggleAccount());
-    this.notice = createNotice(this.overlay, 'notice-info');
-    this.prompt = new ContextPrompt(this.overlay);
+    this.captainBar = new CaptainBar(this.layout.left, () => this.toggleAccount());
+    this.notice = createNotice(this.layout.notes, 'notice-info');
+    this.prompt = new ContextPrompt(this.layout.rightEnd);
     this.puzzle = new PuzzleView(this.overlay, (cue) => this.sound.play(cue));
-    this.toasts = new Toasts(this.overlay);
+    this.toasts = new Toasts(this.layout.right);
     const command = (path: string, body: Record<string, unknown>, done: string, effect: Effect = 'build') =>
       void this.guarded(async () => {
         await this.session?.request('POST', path, body);
@@ -258,13 +272,17 @@ export class App {
         },
         battleLines: (result) => battleLines(result, this.runner?.current.setup.mode ?? 'assault'),
       },
-      this.overlay,
+      this.layout.rightEnd,
       this.captainBar.column,
+      this.layout.notes,
     );
     this.keyboard.on('KeyF', () => {
       if (this.mode === 'sail') this.events.fireFlare(this.time);
     });
-    this.fleetNotice = createNotice(this.overlay, 'notice-fleet');
+    this.fleetNotice = createNotice(this.layout.notes, 'notice-fleet');
+    this.keyboard.on('KeyJ', () => {
+      if (this.mode === 'sail' && !this.puzzle.visible && !this.results.visible && !this.locker.visible) this.toggleShore();
+    });
     this.locker = new LockerView(this.overlay, this.renderer.renderer.domElement, {
       escape: () => void this.escapeLocker(),
       pay: () => void this.payFerryman(),
@@ -843,6 +861,17 @@ export class App {
       this.prompt.hide();
       return;
     }
+    // Ashore, the prompt is about getting back to the ship.
+    const walk = this.shoreWalk;
+    if (walk) {
+      const island = this.world.islands[walk.islandId]!;
+      const name = island.kind === 'home' ? 'Last Light' : island.name;
+      if (walk.place === 'rowing') this.prompt.show(`Rowing ashore to ${name}`, 'The jolly boat pulls for the beach.', []);
+      else if (walk.place === 'returning') this.prompt.show('Rowing back to the ship', 'The jolly boat pulls for your ship.', []);
+      else if (shoreWalkAtShore(walk, island)) this.prompt.show(`Ashore on ${name}`, 'W A S D walk. Your ship waits off the beach.', [{ code: 'KeyJ', key: 'J', label: 'Back to the ship', run: () => this.toggleShore() }]);
+      else this.prompt.show(`Ashore on ${name}`, ['W A S D walk.', 'Walk to the shore to go back aboard.'], []);
+      return;
+    }
     // A fort report the player opened by clicking a label comes first, then a drifter or a dig spot.
     if (this.showFortReport()) return;
     const event = this.events.prompt();
@@ -858,7 +887,7 @@ export class App {
     }
     const actions: PromptAction[] = [];
     if (island.kind === 'home') {
-      this.prompt.show('Last Light, your home', 'The lighthouse keeps the dead away while its lanterns burn.', this.homeActions());
+      this.prompt.show('Last Light, your home', 'The lighthouse keeps the dead away while its lanterns burn.', [...this.homeActions(), ...this.ashoreActions(island)]);
       return;
     }
     if (!session) {
@@ -870,7 +899,7 @@ export class App {
       return;
     }
     if (session.profile.captured.includes(island.id)) {
-      this.prompt.show(`${island.name}, yours`, `Pays ${ECONOMY.tributePerMinute} gold a minute in tribute.`, actions);
+      this.prompt.show(`${island.name}, yours`, `Pays ${ECONOMY.tributePerMinute} gold a minute in tribute.`, [...actions, ...this.ashoreActions(island)]);
       return;
     }
     if (session.profile.sunk) {
@@ -1020,14 +1049,157 @@ export class App {
   private step(): void {
     if (this.mode === 'battle' && this.runner) {
       const runner = this.runner;
-      const siegeWithoutShip = runner.current.setup.mode === 'siege' && runner.current.player.sunk;
+      const state = runner.current;
+      // On his feet, WASD walk the captain relative to the camera; aboard, they sail the ship.
+      this.keyboard.onFoot = captainTroop(state.captain, state.troops) !== null;
+      this.keyboard.walkFrame = this.footView + this.renderer.rig.lookYaw;
+      // A siege without a ship hurries on to dawn, unless the captain fights on ashore.
+      const siegeWithoutShip = state.setup.mode === 'siege' && state.player.sunk && !captainFighting(state.captain);
       const ticks = siegeWithoutShip ? SIEGE_FAST_FORWARD : 1;
       for (let i = 0; i < ticks; i++) runner.step(this.keyboard.battleInput());
       if (runner.result && !this.finishing) this.finishBattle();
       return;
     }
     this.previous = this.current;
-    this.current = stepWorld(this.world, this.current, this.keyboard.shipInput(), TICK_SECONDS);
+    let order = this.keyboard.shipInput();
+    const walk = this.shoreWalk;
+    if (walk) {
+      // The captain is ashore at sea: the ship waits, sails furled, and WASD walk him.
+      const island = this.world.islands[walk.islandId]!;
+      this.prevShoreWalk = walk;
+      this.keyboard.walkFrame = this.footView + this.renderer.rig.lookYaw;
+      const next = stepShoreWalk(walk, island, this.mode === 'sail' && !this.basePanel.visible ? this.keyboard.walk() : 0, TICK_SECONDS);
+      if (walk.place === 'rowing' && next?.place === 'ashore') this.toasts.show(`Ashore on ${island.kind === 'home' ? 'Last Light' : island.name}. W A S D walk; J at the shore takes you back aboard.`, 'neutral', 4);
+      this.shoreWalk = next;
+      if (!next) this.backAboardAtSea();
+      order = { rudder: 0, sailLevel: 0 };
+    }
+    this.current = stepWorld(this.world, this.current, order, TICK_SECONDS);
+  }
+
+  /** J at sea: over the side to one of your islands, or back aboard from its shore. */
+  private toggleShore(): void {
+    if (this.basePanel.visible) return;
+    const walk = this.shoreWalk;
+    if (walk) {
+      if (walk.place !== 'ashore') return;
+      const island = this.world.islands[walk.islandId]!;
+      if (!shoreWalkAtShore(walk, island)) {
+        this.toasts.show('Walk to the shore to go back aboard.', 'neutral', 2.5);
+        return;
+      }
+      this.shoreWalk = returnAboard(walk, island, this.current.ship);
+      this.prevShoreWalk = this.shoreWalk;
+      return;
+    }
+    const island = this.nearbyIsland();
+    if (!island) {
+      this.toasts.show('Sail close to one of your islands to go ashore.', 'neutral', 2.5);
+      return;
+    }
+    if (!this.ownsIsland(island)) {
+      this.toasts.show('The dead hold this shore. Take the fort first.', 'bad', 3);
+      return;
+    }
+    if (!canGoAshoreAtSea(island, this.current.ship, true)) {
+      this.toasts.show('Sail closer to the shore to go ashore.', 'neutral', 2.5);
+      return;
+    }
+    const next = startShoreWalk(island, this.current.ship);
+    this.shoreWalk = next;
+    this.prevShoreWalk = next;
+    // Look inland from where he lands; W walks that way.
+    this.footView = Math.atan2(island.x - next.x, island.z - next.z);
+    this.keyboard.onFoot = true;
+    this.keyboard.sailLevel = 0;
+    this.renderer.rig.setView(0.34, 15);
+    this.hud.setKeys('foot');
+    this.toasts.show('Your captain rows ashore.', 'neutral', 2.5);
+  }
+
+  /** The captain is back at the helm at sea. */
+  private backAboardAtSea(): void {
+    this.shoreWalk = null;
+    this.prevShoreWalk = null;
+    this.keyboard.onFoot = false;
+    this.renderer.rig.setView(0.3, 30);
+    this.hud.setKeys('sail');
+  }
+
+  /** Last Light and the forts you have taken. */
+  private ownsIsland(island: Island): boolean {
+    return island.kind === 'home' || (this.session?.profile.captured.includes(island.id) ?? false);
+  }
+
+  /** J's prompt action by one of your islands, when the ship is close enough. */
+  private ashoreActions(island: Island): PromptAction[] {
+    return canGoAshoreAtSea(island, this.current.ship, this.ownsIsland(island)) ? [{ code: 'KeyJ', key: 'J', label: 'Go ashore', run: () => this.toggleShore() }] : [];
+  }
+
+  /** Where the captain is at sea, interpolated: at the helm, in the jolly boat or on foot. */
+  private seaCaptain(alpha: number): CaptainView {
+    const w = this.shoreWalk;
+    if (!w) return { mode: 'helm', x: 0, z: 0, facing: 0, islandId: -1, moving: false, struck: -1, wave: this.mode === 'intro' };
+    const p = this.prevShoreWalk ?? w;
+    if (w.place === 'ashore') {
+      const from = p.place === 'ashore' ? p : w;
+      return { mode: 'foot', x: from.x + (w.x - from.x) * alpha, z: from.z + (w.z - from.z) * alpha, facing: w.facing, islandId: w.islandId, moving: w.moving, struck: -1 };
+    }
+    const now = 1 - w.left / w.total;
+    const before = p.place === w.place && p.total === w.total ? 1 - p.left / p.total : now;
+    const share = Math.min(1, Math.max(0, before + (now - before) * alpha));
+    return {
+      mode: 'boat',
+      x: w.fromX + (w.x - w.fromX) * share,
+      z: w.fromZ + (w.z - w.fromZ) * share,
+      facing: Math.atan2(w.x - w.fromX, w.z - w.fromZ),
+      islandId: w.islandId,
+      moving: false,
+      struck: -1,
+    };
+  }
+
+  /** Where the captain is in battle, interpolated between the last two ticks. */
+  private battleCaptain(prev: BattleState, current: BattleState, alpha: number): CaptainView {
+    const c = current.captain;
+    const helm: CaptainView = { mode: 'helm', x: 0, z: 0, facing: 0, islandId: -1, moving: false, struck: -1 };
+    if (!c || c.place === 'aboard') return helm;
+    if (c.place === 'rowing' || c.place === 'returning') {
+      const share = Math.min(1, Math.max(0, (current.tick - 1 + alpha - c.since) / Math.max(1, c.until - c.since)));
+      return { ...helm, mode: 'boat', x: c.fromX + (c.x - c.fromX) * share, z: c.fromZ + (c.z - c.fromZ) * share, facing: Math.atan2(c.x - c.fromX, c.z - c.fromZ) };
+    }
+    const me = current.troops.find((t) => t.id === c.id && t.type === 'captain');
+    if (!me) return { ...helm, mode: 'none' };
+    const before = prev.troops.find((t) => t.id === c.id) ?? me;
+    const x = before.x + (me.x - before.x) * alpha;
+    const z = before.z + (me.z - before.z) * alpha;
+    return { mode: c.place === 'fallen' ? 'fallen' : 'foot', x, z, facing: me.facing, islandId: -1, moving: Math.hypot(me.x - before.x, me.z - before.z) > 1e-4, struck: me.struckAt };
+  }
+
+  /** The camera and a word when the captain's place changes in battle. */
+  private onCaptainPlace(state: BattleState): void {
+    const c = state.captain;
+    const place = c?.place ?? null;
+    if (place === this.captainPlace) return;
+    const was = this.captainPlace;
+    this.captainPlace = place;
+    if (!c || was === null) return;
+    if (place === 'rowing') {
+      this.footView = Math.atan2(-c.x, -c.z);
+      this.renderer.rig.setView(0.34, 16);
+      this.toasts.show(state.player.sunk ? 'Abandon ship! Your captain rows for the beach.' : 'Your captain rows ashore.', state.player.sunk ? 'bad' : 'neutral', 3);
+    } else if (place === 'ashore') {
+      this.toasts.show('Ashore. W A S D walk, hold Space to swing your cutlass; J at the shore takes you back aboard.', 'neutral', 4);
+    } else if (place === 'aboard') {
+      this.renderer.rig.setView(0.5, 52);
+      this.toasts.show('Back at the helm.', 'neutral', 2);
+    } else if (place === 'fallen') {
+      this.toasts.show(state.player.sunk ? 'Your captain has fallen.' : 'Your captain has fallen. The crew holds the helm.', 'bad', 4);
+      if (state.player.sunk) {
+        this.watchFight = true;
+        this.renderer.rig.setView(0.62, 22);
+      } else this.renderer.rig.setView(0.5, 52);
+    }
   }
 
   private render(alpha: number, frameSeconds: number): void {
@@ -1047,14 +1219,19 @@ export class App {
       const boats = this.renderer.battleLayer?.landingBoats ?? [];
       const rowing = runner.current.landing && !runner.current.landing.done && boats.length > 0;
       const fight = !this.watchFight ? null : rowing ? { x: boats.reduce((s, b) => s + b.x, 0) / boats.length, z: boats.reduce((s, b) => s + b.z, 0) / boats.length } : fightCentre(runner.current);
+      // The camera goes with the captain in the jolly boat and on his feet, looking inland.
+      this.onCaptainPlace(runner.current);
+      const captain = this.battleCaptain(runner.prev, runner.current, alpha);
+      const onFoot = captain.mode === 'foot' || captain.mode === 'boat';
       this.renderer.render({
         ship,
         time: this.time,
         dt: frameSeconds,
-        mode: 'battle',
-        ...(fight ? { cameraTarget: { x: fight.x, z: fight.z, heading: 0, speed: 0 } } : {}),
+        mode: onFoot ? 'chase' : 'battle',
+        ...(onFoot ? { cameraTarget: { x: captain.x, z: captain.z, heading: this.footView, speed: 0 } } : fight ? { cameraTarget: { x: fight.x, z: fight.z, heading: 0, speed: 0 } } : {}),
         bloodMoon: blood,
         battle: { prev: runner.prev, current: runner.current, alpha, events },
+        captain,
       });
       const right = this.renderer.screenRight();
       this.sound.battle(events, { x: ship.x, z: ship.z, rightX: right.x, rightZ: right.z }, runner.current.setup.island.radius);
@@ -1071,22 +1248,31 @@ export class App {
       const base = this.basePanel.visible;
       const lineup = this.renderer.lineupSpot;
       const sea = this.events.view(this.time);
+      const captain = this.seaCaptain(alpha);
+      const onFoot = captain.mode === 'foot' || captain.mode === 'boat';
       this.renderer.render({
         ship,
         time: this.time,
         dt: frameSeconds,
         mode: this.mode === 'intro' ? 'intro' : base || lineup ? 'base' : 'chase',
-        ...(lineup ? { cameraTarget: { x: lineup.x, z: lineup.z, heading: 0, speed: 0 } } : base ? { cameraTarget: { x: home.x + 20, z: home.z, heading: 0, speed: 0 } } : {}),
+        ...(lineup
+          ? { cameraTarget: { x: lineup.x, z: lineup.z, heading: 0, speed: 0 } }
+          : base
+            ? { cameraTarget: { x: home.x + 20, z: home.z, heading: 0, speed: 0 } }
+            : onFoot
+              ? { cameraTarget: { x: captain.x, z: captain.z, heading: this.footView, speed: 0 } }
+              : {}),
         bloodMoon: this.bloodAmount,
         sea: sea.sea,
         fogBoost: sea.fogBoost,
+        captain,
       });
       this.watchMoon(frameSeconds);
       if (this.mode === 'sail') this.events.frame(sea.sea);
       else this.events.hide();
       this.sound.frame({ dt: frameSeconds, speed: ship.speed / SHIP.maxSpeed, blood: this.bloodAmount, underwater: this.locker.visible });
       this.hud.update(ship, this.keyboard.sailLevel);
-      this.labels.update(ship, this.renderer, this.renderer.labelAnchors, this.selected);
+      this.labels.update(ship, this.renderer, this.renderer.labelAnchors, this.selected, this.layout.clearSpan());
       const stuck = this.mode === 'sail' && this.current.ship.sail > 0.1 ? isAground(this.world, this.current.ship) : null;
       this.aground.show(stuck ? `Aground on ${stuck.name}. Steer away with A or D.` : null);
       this.updatePrompt();
@@ -1129,6 +1315,11 @@ export class App {
     this.keyboard.lock = 0;
     this.watchFight = false;
     this.sawLanding = false;
+    // A battle calls the captain back to the helm at once, and forgets any J pressed at sea.
+    if (this.shoreWalk) this.backAboardAtSea();
+    this.keyboard.onFoot = false;
+    this.keyboard.takeCaptainPress();
+    this.captainPlace = null;
     this.hud.setVisible(false);
     this.labels.setVisible(false);
     this.captainBar.setVisible(false);
@@ -1174,6 +1365,9 @@ export class App {
     this.keyboard.lock = 0;
     this.watchFight = false;
     this.sawLanding = false;
+    this.keyboard.onFoot = false;
+    this.captainPlace = null;
+    this.hud.setKeys('sail');
     this.hud.setVisible(true);
     this.labels.setVisible(true);
     this.captainBar.setVisible(this.session !== null);
@@ -1216,6 +1410,7 @@ export class App {
           timeLimitSeconds: KRAKEN.timeLimitSeconds,
           garrison: { buccaneer: 2, deckhand: 1 },
           kraken: { level: 1 },
+          captain: true,
         },
         finish: (result) => this.practiceResult(result, name),
       });
@@ -1245,6 +1440,7 @@ export class App {
           timeLimitSeconds: 150,
           garrison: { buccaneer: 3, archer: 1, deckhand: 1 },
           boarders: 2,
+          captain: true,
         },
         finish: (result) => this.practiceResult(result, name),
       });
@@ -1299,8 +1495,19 @@ export class App {
           escorts: s.escorts.filter((e) => !e.sunk).length,
           landing: s.landing,
           shipAt: { x: Math.round(s.player.ship.x), z: Math.round(s.player.ship.z) },
+          shipSunk: s.player.sunk,
+          sailLevel: s.player.ship.sailLevel,
+          captain: s.captain
+            ? (() => {
+                const me = captainTroop(s.captain, s.troops);
+                return { place: s.captain.place, hp: me ? me.hp : s.captain.hp, x: me ? me.x : null, z: me ? me.z : null, struckAt: me ? me.struckAt : null };
+              })()
+            : null,
+          enemiesFallen: s.troops.filter((x) => x.side === 'island' && x.dead).length,
         };
       },
+      shore: () => (this.shoreWalk ? { place: this.shoreWalk.place, islandId: this.shoreWalk.islandId, x: this.shoreWalk.x, z: this.shoreWalk.z } : null),
+      captainModel: () => this.renderer.captainReady,
       resultShowing: () => this.results.visible,
       sea: () => this.events.debug(),
       powers: () => {

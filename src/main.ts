@@ -94,6 +94,8 @@ function main(): void {
     moon: debug.moon,
     sound: debug.sound,
     orders: debug.orders,
+    shore: debug.shore,
+    captainModel: debug.captainModel,
   });
 }
 

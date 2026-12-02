@@ -6,7 +6,7 @@ Draft for the Devpost "How I used Kiro" field. Facts come from `Documents/kiro-u
 
 I built Ghostlight Isles solo for Kiroween 2026: a 3D pirate base-building game in the browser with asynchronous raids, a ghost fleet and a server that replays every battle. I brought the idea and made the calls (3D over 2D, MongoDB accounts, asynchronous raids over live multiplayer). Kiro's agent wrote the specs, the code, the tests and the tooling, and checked its own work in a real browser.
 
-The repo shows the result: 22 specs with 123 numbered correctness properties, 203 unit and property tests, a 96-check browser smoke test, and one commit per working feature.
+The repo shows the result: 23 specs with 133 numbered correctness properties, 222 unit and property tests, a 112-check browser smoke test, and one commit per working feature.
 
 ## Kiro surfaces
 
@@ -51,7 +51,7 @@ Nine hooks in `.kiro/hooks/` automate the checks I would otherwise forget. They 
 | **Spec before code** | `PostFileCreate` (`src/sim`, `src/server`) | Asks which spec covers a new module, and to write one first if none does. |
 | **Asset credits** | `PostFileCreate` (`public/`) | Checks that every third-party asset is credited with an allowed license. |
 
-The commit and push gates only fire for real `git` commands, not for a commit message or a file that happens to contain the words. The spec check (`npm run check:specs`) is what keeps "123 properties, each one tested" true: it fails if any property in a design has no test tagged `Feature: <spec>, Property N`, or if the README states the wrong count. Its first run found two properties that never said which requirement they validated.
+The commit and push gates only fire for real `git` commands, not for a commit message or a file that happens to contain the words. The spec check (`npm run check:specs`) is what keeps "133 properties, each one tested" true: it fails if any property in a design has no test tagged `Feature: <spec>, Property N`, or if the README states the wrong count. Its first run found two properties that never said which requirement they validated.
 
 ## Steering
 

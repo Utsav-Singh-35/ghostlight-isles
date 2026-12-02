@@ -6,12 +6,12 @@ Built solo with [Kiro](https://kiro.dev) for [Kiroween 2026](https://kiroween.de
 
 ![Sailing at night toward a haunted island](Documents/screenshots/02-sailing.png)
 
-**Play:** live link coming soon (deployed from `main` on Netlify). Nothing to install; a guest captain is created on your first visit.
+**Play:** https://ghostlight-isles.netlify.app/ (deployed from `main` on Netlify). Nothing to install; a guest captain is created on your first visit.
 
 ## Try it in two minutes
 
 1. Press **Set sail**. The **Captain's orders** card under your name tells you the next thing to try and ticks itself off as you go.
-2. Sail at the green-lit island ahead, **Coffin Rock**, a level-1 fort. Press **1**, then circle it firing **Q** and **E** until its ghost light falls (about 40 seconds). It's yours, and it pays tribute.
+2. Sail at the green-lit island ahead, **Coffin Rock**, a level-1 fort. Press **1**, then circle it firing **Q** and **E** until its ghost light falls (about 40 seconds). Or sail close and press **J**: your captain rows ashore, and you fight on foot with **W A S D** and **Space**. The fort is yours once it falls, and it pays tribute.
 3. Press **Summon the Blood Moon**. The night turns red, a bell tolls, and the ghost fleet comes for Last Light. Salt Shot is loaded for you: sail close to light the ghosts with your lantern, then sink them with **Q** and **E**.
 4. Press **R** at sea to raid a rival captain's island, then **L** to read the Captain's Log and the leaderboard.
 
@@ -28,6 +28,7 @@ Short on time? The title screen also has **Try a fort battle**, **Fight the krak
 - **Accounts:** play as a guest at once. **Sign up** (title screen, the top-right button or the line under your name) picks a unique username and password and keeps everything your guest has; **Log in** brings a saved captain back on any device. Every captain is saved in MongoDB; passwords are salted PBKDF2 hashes and logins are signed tokens.
 - **Raiding real players:** search any captain by username, see how tough their island is (1 to 5 stars) before you sail, and raid back whoever raided you from your log. New captains try every weapon in their first three battles.
 - **Fleet:** own up to four ships (sloop, brig or galleon), choose your flagship and sail two escorts beside it that fight on their own. Fit a Harpoon Gun and a Rocket Volley alongside the cannons, mortar, Witchfire and bats.
+- **Your captain:** a pirate captain with a tricorn, a cutlass, a hook and a parrot stands at your wheel. Press **J** by one of your islands to row him ashore and walk it. In a battle, J sends him over the side to fight on foot (**W A S D** to walk, **Space** to swing the cutlass) while the ship waits unmanned; J at the water's edge rows him back. If the ship sinks he takes the jolly boat for the beach, and the raid goes on until the whole attacking side is beaten.
 - **Crew and landing parties:** recruit Buccaneers, Shieldbearers, Lantern Archers, Powder Monkeys, Anchor Brutes, Surgeons and Deckhands at the Tavern, and post each aboard or ashore. In battle, press L near the shore to row the party in: they fight the fort's skeletons and wraiths behind its walls, and a Powder Monkey can blow the gate. Support gunboats clear the beach with grapeshot, and in a siege your garrison fights ghost boarders.
 - **Capturing islands:** break a haunted island's fort from your ship before dawn. Forts come in five levels, built from their seed as wooden stockades, ruins, curtain walls or star forts around a ghost spire, a broken lighthouse or a skull tower. Click a fort's name for its report. The reward adds gold for every gun silenced, for time left before dawn, for island ghosts sunk and for treasure vaults cracked; powder stores blow up the towers beside them. Captured islands pay gold every minute.
 - **Forts get harder the further you sail:** five fort levels, set by distance from Last Light. Harder islands are bigger, with taller walls, more and stronger towers, mines, a bigger keep and ghost ships that rise from the island to hunt you. A new ship takes the level-1 forts; level 5 needs a fully refitted ship.
@@ -109,7 +110,7 @@ npm run dev        # http://localhost:5173, with the game server at /api
 
 ## How it's built
 
-- **TypeScript, Three.js and Vite**, with no game engine. Every model, texture and sound is made in code, so the whole game is about 200 KB gzipped.
+- **TypeScript, Three.js and Vite**, with no game engine. Every texture and sound and every model but one is made in code; the captain is Quaternius's CC0 Pirate Captain, packed from 651 KB to 298 KB by `scripts/pack-model.mjs` (core glTF and KHR_mesh_quantization, which three.js reads with no decoder).
 - **A deterministic simulation** in `src/sim/`: pure functions, a fixed 30 ticks per second and seeded randomness only. A battle is fully decided by its seed, the defender's layout and the attacker's inputs, which is what lets the server replay it.
 - **One server, three places.** The game server's rules in `src/server/` use only web standards, so the same handler runs as a Netlify Function, inside Vite's dev and preview servers, and in the browser when offline.
 - **The client is never trusted.** The server replays every fort battle, raid and siege, checks every puzzle answer, and charges every cost itself.
@@ -120,7 +121,7 @@ npm run dev        # http://localhost:5173, with the game server at /api
 
 Everything Kiro uses lives in [`.kiro/`](.kiro), and a running log of what each feature caught is in [Documents/kiro-usage-log.md](Documents/kiro-usage-log.md).
 
-- **Specs:** [twenty-two specs](.kiro/specs), one per game system, each written before its code: EARS requirements, a design with numbered correctness properties (123 in all), and tasks.
+- **Specs:** [twenty-three specs](.kiro/specs), one per game system, each written before its code: EARS requirements, a design with numbered correctness properties (133 in all), and tasks.
 - **Property-based tests:** every correctness property is a fast-check test with the same number and name. They found a floating-point bug in the wave phases, and they keep the server and the rules from drifting apart. Example and balance tests from the same specs found forts whose keeps were out of reach, twice.
 - **Steering:** product, tech and structure rules always load; simulation, rendering and testing conventions load only for matching files; the game design loads automatically for gameplay work, so balance numbers are always at hand.
 - **Hooks:** nine, on five triggers: a session brief; a guard that keeps secrets out of chat; a commit gate (no staged secrets or `.env`, and tests, types, specs and asset credits must pass); a push gate (the build and the browser smoke test must pass); simulation tests after every rules change; design-doc sync when a number changes; a look-and-budget check for rendering changes; spec-before-code for new modules; and a credit check for new assets. `npm run check:hooks` tests the hooks themselves.

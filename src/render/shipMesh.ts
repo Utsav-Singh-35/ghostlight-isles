@@ -115,7 +115,8 @@ function addFigurehead(b: MeshBuilder, kind: string): void {
   }
 }
 
-function hullGeometry(shipClass: ShipClass = 'brig', look: HullLook = PLAIN_HULL): THREE.BufferGeometry {
+/** `helmsman` false leaves the wheel free for the captain's own figure (the player's flagship). */
+function hullGeometry(shipClass: ShipClass = 'brig', look: HullLook = PLAIN_HULL, helmsman = true): THREE.BufferGeometry {
   const b = new MeshBuilder();
   const loops = STATIONS.map(sectionLoop);
   const last = loops[0]!.length - 1;
@@ -188,7 +189,7 @@ function hullGeometry(shipClass: ShipClass = 'brig', look: HullLook = PLAIN_HULL
   addFigurehead(b, look.figurehead);
 
   // The two crew: a helmsman at the wheel and a lookout at the bow.
-  addFigure(b, [0, deckHeight(-3.7), -3.7], PALETTE.crewCoatBlue, 0);
+  if (helmsman) addFigure(b, [0, deckHeight(-3.7), -3.7], PALETTE.crewCoatBlue, 0);
   addFigure(b, [0.55, deckHeight(3.9), 3.9], PALETTE.crewCoatRed, 0.4);
 
   return b.build();
@@ -280,6 +281,8 @@ export interface ShipModel {
   /** Lantern positions in the model's own space. */
   readonly sternLantern: THREE.Vector3;
   readonly bowLantern: THREE.Vector3;
+  /** Where the captain stands at the wheel, facing forward. */
+  readonly helm: THREE.Vector3;
   /** The lantern colour this ship burns (its costume's). */
   readonly lanternColor: THREE.Color;
   /** 0 furled, 1 fully set. */
@@ -298,7 +301,7 @@ export function createShipModel(shipClass: ShipClass = 'brig', escort = false, c
   group.name = escort ? 'escort-ship' : 'player-ship';
   group.scale.setScalar(FLEET.classes[shipClass].scale);
   const hullMaterial = vertexColorMaterial();
-  const hull = new THREE.Mesh(hullGeometry(shipClass, look), hullMaterial);
+  const hull = new THREE.Mesh(hullGeometry(shipClass, look, escort), hullMaterial);
   group.add(hull);
 
   const sailMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide });
@@ -340,6 +343,7 @@ export function createShipModel(shipClass: ShipClass = 'brig', escort = false, c
     group,
     sternLantern,
     bowLantern,
+    helm: new THREE.Vector3(0, deckHeight(-3.75), -3.75),
     lanternColor,
     setSail(deployment) {
       const d = Math.min(1, Math.max(0, deployment));

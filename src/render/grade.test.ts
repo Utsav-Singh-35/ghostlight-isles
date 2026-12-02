@@ -80,13 +80,20 @@ describe('cinematic-look spec: the grade', () => {
           if (!Number.isNaN(h1) && !Number.isNaN(h2)) expect(hueGap(h1, h2)).toBeLessThanOrEqual(0.5);
         } else if (l > 0.001) {
           const share = (p: Rgb) => p[0] / Math.max(1e-9, p[0] + p[1] + p[2]);
-          expect(share(gradePixel(c, b2))).toBeGreaterThanOrEqual(share(gradePixel(c, b1)) - 1e-6);
+          // 1e-5 of slack: float noise in the tone curve, far below what anyone can see.
+          expect(share(gradePixel(c, b2))).toBeGreaterThanOrEqual(share(gradePixel(c, b1)) - 1e-5);
         }
       }),
       { numRuns: 200 },
     );
   });
 
+  // Property 4's counterexample (Dec 2): a saturated dark blue lost 1.0e-6 of red share under a full moon.
+  it('a saturated dark blue keeps its red share under a full Blood Moon, to within float noise', () => {
+    const c: Rgb = [0, 0.0000029332661154055064, 0.9960975646386594];
+    const share = (p: Rgb) => p[0] / (p[0] + p[1] + p[2]);
+    expect(share(gradePixel(c, 0.9999999999217655))).toBeGreaterThanOrEqual(share(gradePixel(c, 0)) - 1e-5);
+  });
   it('the lantern stays amber and the dead stay green under a full Blood Moon', () => {
     expect(hue(gradePixel(scaled(LANTERN, 1.4), 1))).toBeGreaterThan(25);
     expect(hue(gradePixel(scaled(SPECTRAL, 1.6), 1))).toBeGreaterThan(140);

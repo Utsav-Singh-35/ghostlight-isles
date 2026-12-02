@@ -426,6 +426,77 @@ async function main() {
     check((await fort.evaluate(() => window.__ghostlight.mode)) === 'sail', 'Back to the sea returns to sailing');
     await fort.close();
 
+    // The captain: J takes him ashore at the fort, W walks him, Space swings his cutlass, and the
+    // ship waits unmanned; at the shore J rows him back to the helm.
+    const lead = await openGame(browser, base, '?seed=smoke-test&scenario=practice-fort', errors);
+    await lead.waitForFunction(() => window.__ghostlight.captainModel(), null, { timeout: 20000 }).catch(() => {});
+    check(await lead.evaluate(() => window.__ghostlight.captainModel()), "the captain's model loads");
+    await lead.keyboard.press('KeyW');
+    await lead.keyboard.press('KeyW');
+    for (let s = 0; s < 40; s++) {
+      await sleep(500);
+      if (await lead.locator('.bh-captain-action:not([hidden])').count()) break;
+    }
+    check(await lead.locator('.bh-captain-action', { hasText: 'Go ashore (J)' }).isVisible(), 'near the shore, the captain card offers "Go ashore (J)"');
+    await lead.keyboard.press('KeyJ');
+    await lead.waitForFunction(() => window.__ghostlight.battle()?.captain?.place === 'ashore', null, { timeout: 15000 }).catch(() => {});
+    const landed = await lead.evaluate(() => window.__ghostlight.battle());
+    check(landed?.captain?.place === 'ashore', 'J rows the captain ashore in the jolly boat');
+    check(await lead.locator('.bh-captain-action', { hasText: 'Back to the ship (J)' }).isVisible(), 'on the beach, the captain card offers "Back to the ship (J)"');
+    await lead.keyboard.down('KeyW');
+    await lead.keyboard.down('Space');
+    await sleep(3000);
+    await lead.keyboard.up('KeyW');
+    await sleep(1200);
+    const walked = await lead.evaluate(() => window.__ghostlight.battle());
+    await lead.screenshot({ path: join(SHOTS, '22-captain-ashore.png') });
+    await lead.keyboard.up('Space');
+    const inland = landed?.captain && walked?.captain ? Math.hypot(walked.captain.x - landed.captain.x, walked.captain.z - landed.captain.z) : 0;
+    check(inland > 6, `W walks the captain inland (${inland.toFixed(1)} m)`);
+    check(walked?.captain?.struckAt > 0, 'Space swings his cutlass');
+    check(walked?.sailLevel === 0, 'with nobody at the helm, the ship furls her sails');
+    check(await lead.locator('.bh-tip', { hasText: 'Nobody is at the helm' }).isVisible(), 'the HUD says the helm is unmanned');
+    await lead.keyboard.down('KeyS');
+    await sleep(3400);
+    await lead.keyboard.up('KeyS');
+    await lead.keyboard.press('KeyJ');
+    await lead.waitForFunction(() => window.__ghostlight.battle()?.captain?.place === 'aboard', null, { timeout: 15000 }).catch(() => {});
+    check((await lead.evaluate(() => window.__ghostlight.battle()?.captain?.place)) === 'aboard', 'back at the shore, J rows him back to the helm');
+    const leadStats = await lead.evaluate(() => window.__ghostlight.stats());
+    check(leadStats.drawCalls <= BUDGET.drawCalls, `Captain ashore: ${leadStats.drawCalls} draw calls (budget ${BUDGET.drawCalls})`);
+    await lead.close();
+
+    // At sea: J by Last Light lands him, he walks, and the HUD keeps to its side columns.
+    const stroll = await openGame(browser, base, '?seed=smoke-test&skipIntro', errors);
+    await stroll.waitForFunction(() => window.__ghostlight.captainModel(), null, { timeout: 20000 }).catch(() => {});
+    await sleep(1500);
+    check(await stroll.locator('.context-prompt .cp-action', { hasText: 'Go ashore' }).isVisible(), 'by Last Light, the prompt offers "J Go ashore"');
+    await stroll.keyboard.press('KeyJ');
+    await stroll.waitForFunction(() => window.__ghostlight.shore()?.place === 'ashore', null, { timeout: 15000 }).catch(() => {});
+    const ashoreAt = await stroll.evaluate(() => window.__ghostlight.shore());
+    check(ashoreAt?.place === 'ashore', 'J rows the captain ashore on Last Light');
+    await stroll.keyboard.down('KeyW');
+    await sleep(2000);
+    await stroll.keyboard.up('KeyW');
+    const strolled = await stroll.evaluate(() => window.__ghostlight.shore());
+    check(ashoreAt && strolled && Math.hypot(strolled.x - ashoreAt.x, strolled.z - ashoreAt.z) > 5, 'W walks him across the island');
+    check((await stroll.evaluate(() => window.__ghostlight.ship().sailLevel)) === 0, 'the ship waits with her sails furled');
+    await stroll.screenshot({ path: join(SHOTS, '23-captain-at-sea.png') });
+    // Nothing of the HUD sits in the middle of the screen: only the small strip at the bottom.
+    const middle = await stroll.evaluate(() => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const pieces = [...document.querySelectorAll('.hud-col > * > *, .hud-bottom')].filter((e) => e instanceof HTMLElement && e.offsetParent !== null);
+      return pieces
+        .map((e) => ({ name: e.className, r: e.getBoundingClientRect() }))
+        .filter(({ r }) => r.width > 0 && r.left < w * 0.66 && r.right > w * 0.34 && r.top < h * 0.7)
+        .map(({ name }) => name);
+    });
+    check(middle.length === 0, `the HUD keeps to its side columns and a bottom strip${middle.length ? ` (in the middle: ${middle.join(', ')})` : ''}`);
+    const strip = await stroll.evaluate(() => document.querySelector('.hud-bottom')?.getBoundingClientRect().height ?? 0);
+    check(strip < 200, `the bottom strip is small (${Math.round(strip)} px tall)`);
+    await stroll.close();
+
     // A siege under the Blood Moon: the ghosts close in on Last Light.
     const siege = await openGame(browser, base, '?seed=smoke-test&scenario=practice-siege', errors);
     await sleep(14000);

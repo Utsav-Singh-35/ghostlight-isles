@@ -70,4 +70,4 @@ Every sound in the game is made in code with the Web Audio API: the sea is filte
 
 Write the rules down first, give each one a number and a test, and let hooks run the tests. The agent writes code quickly; the specs and checks are what made it safe to accept that code.
 
-You can play Ghostlight Isles at **[your URL]**, and the code, specs and hooks are at https://github.com/Utsav-Singh-35/ghostlight-isles. Thanks for reading, and thanks to the Kiroween 2026 organizers for the excuse to build something spooky.
+You can play Ghostlight Isles at **https://ghostlight-isles.netlify.app/**, and the code, specs and hooks are at https://github.com/Utsav-Singh-35/ghostlight-isles. Thanks for reading, and thanks to the Kiroween 2026 organizers for the excuse to build something spooky.

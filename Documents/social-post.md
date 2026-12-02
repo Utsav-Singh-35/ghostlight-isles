@@ -16,5 +16,5 @@ My favorite thing in Kiro was spec-driven development with property-based tests.
 
 How it changed my workflow: I stopped asking "does this feature work?" and started asking "which rule says so?" When something failed, the fix was either the code or one sentence in a spec. That's how the tests found a floating-point bug in the wave math that only shows up at t = 5e-324 seconds, and forts whose keeps no ship could reach.
 
-Play it: [game URL]
+Play it: https://ghostlight-isles.netlify.app/
 Code, specs and hooks: https://github.com/Utsav-Singh-35/ghostlight-isles

@@ -1,13 +1,15 @@
 import * as THREE from 'three';
-import { ABILITIES, TICK_SECONDS, TROOPS, WEAPONS } from '../sim/balance';
+import { ABILITIES, CAPTAIN, TICK_SECONDS, TROOPS, WEAPONS } from '../sim/balance';
 import { ABILITY_NAMES } from '../sim/abilities';
 import { isUp } from '../sim/kraken';
 import { abilityActive, canLand, isRevealed, reloadTicks, revealRadius, secondsToTicks, timeLeft, type BattleState } from '../sim/battle';
+import { canGoAboard, canGoAshore, captainTroop, helmManned, shoreReach } from '../sim/captain';
 import { troopTotal } from '../sim/troops';
 import { DEFENSE_NAMES } from '../sim/base';
 import type { BattleLayer } from '../render/battleLayer';
 import { el, setText } from './dom';
 import type { Projector } from './labels';
+import type { HudLayout } from './layout';
 
 export interface BattleHudInfo {
   readonly title: string;
@@ -41,6 +43,7 @@ function setMeter(m: Meter, share: number, text: string, state: 'ready' | 'busy'
 }
 
 const seconds = (ticks: number) => `${Math.ceil(ticks * TICK_SECONDS)} s`;
+const CAPTAIN_MAX_HP = CAPTAIN.hp;
 
 /** What a target is called on the HUD. */
 export function targetName(state: BattleState, id: number): string | null {
@@ -57,7 +60,7 @@ export function targetName(state: BattleState, id: number): string | null {
 
 /** Everything the player needs during a fight, in words as well as bars. */
 export class BattleHud {
-  private readonly root: HTMLElement;
+  private readonly pieces: HTMLElement[];
   private readonly title: HTMLElement;
   private readonly objective: HTMLElement;
   private readonly clock: HTMLElement;
@@ -77,15 +80,22 @@ export class BattleHud {
   private readonly land: HTMLButtonElement;
   private readonly retreat: HTMLButtonElement;
   private readonly tip: HTMLElement;
+  private readonly captainCard: HTMLElement;
+  private readonly captainLine: HTMLElement;
+  private readonly captainAction: HTMLButtonElement;
+  private readonly captainVitals: HTMLElement;
+  private readonly captainFill: HTMLElement;
+  private readonly captainText: HTMLElement;
   private readonly bars: Array<{ hit: HTMLButtonElement; root: HTMLElement; fill: HTMLElement }> = [];
   private readonly point = { x: 0, y: 0, visible: false };
   private readonly anchor = new THREE.Vector3();
 
-  /** `onLock` hears a click on a health bar: lock that target. */
-  constructor(parent: HTMLElement, onRetreat: () => void, private readonly onLock: (id: number) => void = () => {}, onLand: () => void = () => {}) {
-    this.root = el('div', 'battle-hud');
-    this.root.hidden = true;
-
+  /**
+   * The fight's HUD round the edges: what to do on the left, the guns and the captain's card on
+   * the right, the hull (and the captain's health ashore) in a small strip at the bottom centre.
+   * `onLock` hears a click on a health bar: lock that target. `onCaptain` is the card's J button.
+   */
+  constructor(layout: HudLayout, overlay: HTMLElement, onRetreat: () => void, private readonly onLock: (id: number) => void = () => {}, onLand: () => void = () => {}, onCaptain: () => void = () => {}) {
     const top = el('div', 'bh-top');
     this.title = el('div', 'bh-title');
     this.objective = el('div', 'bh-objective');
@@ -97,13 +107,22 @@ export class BattleHud {
     this.retreat.title = 'Leave the battle now. You keep what you destroyed.';
     this.retreat.addEventListener('click', onRetreat);
 
-    const panel = el('div', 'bh-panel');
+    const vitals = el('div', 'bh-vitals');
     const hull = el('div', 'bh-hull');
     const hullBar = el('div', 'bh-bar bh-bar-hull');
     this.hullFill = el('div', 'bh-fill');
     hullBar.append(this.hullFill);
     this.hullText = el('span', 'bh-meter-text');
     hull.append(el('span', 'bh-meter-label', 'Hull'), hullBar, this.hullText);
+    this.captainVitals = el('div', 'bh-hull bh-captain-hp');
+    const captainBar = el('div', 'bh-bar bh-bar-captain');
+    this.captainFill = el('div', 'bh-fill');
+    captainBar.append(this.captainFill);
+    this.captainText = el('span', 'bh-meter-text');
+    this.captainVitals.append(el('span', 'bh-meter-label', 'Captain'), captainBar, this.captainText);
+    this.captainVitals.hidden = true;
+    vitals.append(hull, this.captainVitals);
+    const side = el('div', 'bh-side');
     const weapons = el('div', 'bh-weapons');
     this.port = meter(weapons, 'Q', 'Port guns');
     this.starboard = meter(weapons, 'E', 'Starboard guns');
@@ -122,8 +141,20 @@ export class BattleHud {
     this.land.hidden = true;
     this.land.addEventListener('click', onLand);
     const lines = el('div', 'bh-lines');
-    lines.append(this.ammo, this.target, this.party, this.land);
-    panel.append(hull, weapons, lines);
+    lines.append(this.ammo, this.target, this.party);
+    side.append(this.retreat, weapons);
+
+    // The captain's card: where he is, and J to go ashore or back aboard, as a button too.
+    this.captainCard = el('div', 'bh-captain');
+    this.captainCard.hidden = true;
+    this.captainLine = el('div', 'bh-captain-line');
+    this.captainAction = el('button', 'bh-captain-action');
+    this.captainAction.type = 'button';
+    this.captainAction.hidden = true;
+    this.captainAction.addEventListener('click', onCaptain);
+    this.captainCard.append(el('div', 'bh-captain-title', 'Your captain'), this.captainLine, this.captainAction);
+    const actions = el('div', 'bh-actions');
+    actions.append(this.land, this.captainCard);
 
     this.tip = el('div', 'bh-tip');
     const bars = el('div', 'bh-bars');
@@ -145,20 +176,25 @@ export class BattleHud {
       this.bars.push({ hit, root, fill });
     }
     // The tip sits under the clock in the same column, so a long objective can wrap without the two overlapping.
-    top.append(this.tip);
-    this.root.append(bars, top, this.retreat, panel);
-    parent.append(this.root);
+    top.append(this.tip, lines);
+    overlay.prepend(bars);
+    layout.left.append(top);
+    layout.right.append(side);
+    layout.rightEnd.append(actions);
+    layout.bottom.append(vitals);
+    this.pieces = [bars, top, side, actions, vitals];
+    for (const piece of this.pieces) piece.hidden = true;
   }
 
   show(info: BattleHudInfo, assault: boolean): void {
     setText(this.title, info.title);
     setText(this.objective, info.objective);
     this.retreat.hidden = !assault;
-    this.root.hidden = false;
+    for (const piece of this.pieces) piece.hidden = false;
   }
 
   hide(): void {
-    this.root.hidden = true;
+    for (const piece of this.pieces) piece.hidden = true;
   }
 
   update(state: BattleState, layer: BattleLayer, projector: Projector, salt: boolean, lock = 0): void {
@@ -235,6 +271,7 @@ export class BattleHud {
     const landable = canLand(state);
     this.land.hidden = !landable;
     if (landable) setText(this.land, `Land your party of ${troopTotal(state.aboard) - (state.aboard.deckhand ?? 0)} (L)`);
+    this.updateCaptain(state);
 
     const saltLoaded = salt && loadout.salt > 0;
     setText(this.ammo, loadout.salt ? `R: ${saltLoaded ? 'Salt Shot loaded (strong against ghosts)' : 'Cannonballs loaded (strong against towers)'}` : 'Cannonballs loaded');
@@ -246,7 +283,11 @@ export class BattleHud {
     const veiled = afloat.some((g) => !isRevealed(state, g));
     const seen = afloat.some((g) => isRevealed(state, g));
     const rising = state.tentacles.filter((tn) => isUp(tn, state.tick)).length;
-    if (p.sunk) tip = 'Your ship sank. The towers fight on without you.';
+    const manned = helmManned(state.captain);
+    const fighting = captainTroop(state.captain, state.troops) !== null;
+    if (p.sunk && (fighting || state.captain?.place === 'rowing')) tip = 'Your ship is lost, but the fight goes on while you stand. Hold Space to swing your cutlass.';
+    else if (p.sunk) tip = 'Your ship sank. The towers fight on without you.';
+    else if (!manned) tip = 'Nobody is at the helm: your ship furls her sails and holds her fire until you are back aboard.';
     else if (state.wisp) tip = "Will-o'-Wisp: the enemy's guns aim at the false light. Strike now.";
     else if (state.marked) tip = 'Black Spot: the marked target takes double damage. Pour fire into it.';
     else if (rising > 0) tip = 'Kraken! Cut each tentacle before it drags a tower down. The mortar and rockets aim at tentacles by themselves.';
@@ -283,6 +324,45 @@ export class BattleHud {
       place(layer.tentacleAnchor(state, i, this.anchor), tn.hp / tn.maxHp, 'enemy', tn.id);
     });
     for (let i = n; i < this.bars.length; i++) this.bars[i]!.hit.hidden = true;
+  }
+
+  private updateCaptain(state: BattleState): void {
+    const card = captainLine(state);
+    this.captainCard.hidden = state.captain === null;
+    setText(this.captainLine, card.line);
+    this.captainAction.hidden = card.action === null;
+    if (card.action) setText(this.captainAction, card.action);
+    this.captainCard.classList.toggle('bh-captain-ready', card.action !== null);
+    this.captainVitals.hidden = card.hp === null;
+    if (card.hp !== null) {
+      this.captainFill.style.transform = `scaleX(${Math.max(0, card.hp / CAPTAIN_MAX_HP).toFixed(3)})`;
+      setText(this.captainText, `${Math.ceil(card.hp)} / ${CAPTAIN_MAX_HP}`);
+    }
+  }
+}
+
+/** The captain's card in words: where he is, and what J does now (null when it does nothing). */
+export function captainLine(state: BattleState): { line: string; action: string | null; hp: number | null } {
+  const c = state.captain;
+  if (!c) return { line: '', action: null, hp: null };
+  const sunk = state.player.sunk;
+  const me = captainTroop(c, state.troops);
+  switch (c.place) {
+    case 'aboard':
+      if (canGoAshore(state)) return { line: 'At the helm. The shore is close enough for the jolly boat.', action: 'Go ashore (J)', hp: null };
+      return { line: `At the helm. Sail within ${shoreReach(state)} m of the shore, then press J to go ashore and fight on foot.`, action: null, hp: null };
+    case 'rowing':
+      return { line: sunk ? 'Abandon ship! The jolly boat rows for the beach.' : 'The jolly boat rows you ashore.', action: null, hp: null };
+    case 'returning':
+      return { line: 'The jolly boat rows you back to the ship.', action: null, hp: null };
+    case 'fallen':
+      return { line: sunk ? 'Your captain has fallen.' : 'Your captain has fallen. The crew holds the helm: the ship is yours to command.', action: null, hp: null };
+    case 'ashore': {
+      const hp = me ? me.hp : 0;
+      if (canGoAboard(state)) return { line: 'Ashore at the water\'s edge. W A S D walk, hold Space to swing your cutlass.', action: 'Back to the ship (J)', hp };
+      if (sunk) return { line: 'Your ship is lost. Fight on: W A S D walk, hold Space to swing your cutlass.', action: null, hp };
+      return { line: 'Ashore. W A S D walk, hold Space to swing your cutlass. Walk to the shore to go back aboard.', action: null, hp };
+    }
   }
 }
 

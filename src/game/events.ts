@@ -58,15 +58,19 @@ export class SeaEventsController {
   /** The Blood Moon whose bargain the captain waved away. */
   private declined: string | null = null;
 
-  /** `column` is the captain's column on the left: the caller's card stacks under the orders there. */
+  /**
+   * `cards` is the foot of the right column (the bargain card), `column` the captain's column on the
+   * left (the caller's card stacks under the orders there) and `notes` the notices over the bottom strip.
+   */
   constructor(
     private readonly host: EventHost,
-    overlay: HTMLElement,
+    cards: HTMLElement,
     column: HTMLElement,
+    notes: HTMLElement,
   ) {
-    this.bargainCard = new ChoiceCard(overlay, 'cc-bargain');
+    this.bargainCard = new ChoiceCard(cards, 'cc-bargain');
     this.visitCard = new ChoiceCard(column, 'cc-visit');
-    this.krakenNotice = createNotice(overlay, 'notice-kraken');
+    this.krakenNotice = createNotice(notes, 'notice-kraken');
   }
 
   private now(): number {

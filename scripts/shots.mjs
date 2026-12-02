@@ -119,6 +119,63 @@ try {
       await page.screenshot({ path: join(out, `${what}.png`) });
       console.log(what, JSON.stringify(await page.evaluate(() => window.__ghostlight.stats())), JSON.stringify(await page.evaluate(() => window.__ghostlight.sea())), JSON.stringify(await page.evaluate(() => window.__ghostlight.costume())));
       await page.close();
+    } else if (what === 'helm' || what === 'seashore') {
+      // The captain at the wheel, then (seashore) rowed ashore on Last Light and walking inland.
+      const page = await open('?calm&skipIntro');
+      await page.waitForFunction(() => window.__ghostlight.captainModel(), null, { timeout: 20000 }).catch(() => {});
+      await sleep(1500);
+      if (what === 'helm') {
+        await page.screenshot({ path: join(out, 'helm-a.png') });
+        // Orbit round to the ship's quarter and close in, to see him at the wheel.
+        await page.mouse.move(640, 300);
+        await page.mouse.down();
+        await page.mouse.move(820, 330, { steps: 12 });
+        await page.mouse.up();
+        for (let k = 0; k < 3; k++) { await page.mouse.wheel(0, -400); await sleep(80); }
+        await sleep(1200);
+        await page.screenshot({ path: join(out, 'helm-b.png') });
+      } else {
+        await page.keyboard.press('KeyJ');
+        await sleep(1800);
+        await page.screenshot({ path: join(out, 'seashore-row.png') });
+        await page.waitForFunction(() => window.__ghostlight.shore()?.place === 'ashore', null, { timeout: 15000 }).catch(() => {});
+        await sleep(600);
+        await page.screenshot({ path: join(out, 'seashore-a.png') });
+        await page.keyboard.down('KeyW');
+        await sleep(2500);
+        await page.keyboard.up('KeyW');
+        await sleep(400);
+        await page.screenshot({ path: join(out, 'seashore-b.png') });
+        console.log(what, JSON.stringify(await page.evaluate(() => window.__ghostlight.shore())));
+      }
+      console.log(what, JSON.stringify(await page.evaluate(() => window.__ghostlight.stats())));
+      await page.close();
+    } else if (what === 'ashore') {
+      // Practice fort 1: sail in, J over the side, walk inland and swing the cutlass, then back to the shore.
+      const page = await open('?calm&scenario=practice-fort-1');
+      await page.waitForFunction(() => window.__ghostlight.captainModel(), null, { timeout: 20000 }).catch(() => {});
+      await page.keyboard.press('KeyW');
+      await page.keyboard.press('KeyW');
+      for (let s = 0; s < 40; s++) {
+        await sleep(500);
+        await page.keyboard.press('KeyJ');
+        const c = (await page.evaluate(() => window.__ghostlight.battle()))?.captain;
+        if (c && c.place !== 'aboard') break;
+      }
+      await sleep(1200);
+      await page.screenshot({ path: join(out, 'ashore-row.png') });
+      await page.waitForFunction(() => window.__ghostlight.battle()?.captain?.place === 'ashore', null, { timeout: 15000 }).catch(() => {});
+      await sleep(500);
+      await page.screenshot({ path: join(out, 'ashore-a.png') });
+      await page.keyboard.down('KeyW');
+      await page.keyboard.down('Space');
+      await sleep(3500);
+      await page.keyboard.up('KeyW');
+      await sleep(1500);
+      await page.screenshot({ path: join(out, 'ashore-b.png') });
+      await page.keyboard.up('Space');
+      console.log(what, JSON.stringify(await page.evaluate(() => window.__ghostlight.stats())), JSON.stringify(await page.evaluate(() => window.__ghostlight.battle()?.captain)));
+      await page.close();
     } else if (what === 'sea') {
       const page = await open('?calm&skipIntro');
       await page.keyboard.press('KeyW');

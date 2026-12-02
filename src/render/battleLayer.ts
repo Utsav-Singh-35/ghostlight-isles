@@ -118,7 +118,10 @@ export class BattleLayer {
   private readonly props: THREE.InstancedMesh[];
   /** Troops, the fort's portcullis, the landing boat and the support gunboats. */
   private readonly troops = new TroopSet(TROOPS.maxTroops);
-  private heightAt: (x: number, z: number) => number = () => 0.5;
+  /** Terrain height on the battle island (the island's centre is the origin). */
+  heightAt: (x: number, z: number) => number = () => 0.5;
+  /** False once the captain's own model draws him; until then he is drawn as a troop. */
+  drawCaptain = true;
   private clock = 0;
   private gateMesh: THREE.Mesh | null = null;
   private readonly rowboatGeometry = rowboatGeometry();
@@ -308,7 +311,7 @@ export class BattleLayer {
 
     // Troops ashore, and the gate until it falls.
     const siege = current.setup.mode === 'siege';
-    const troopViews: TroopView[] = current.troops.map((troop) => ({ troop, team: teamOf(troop, siege) }));
+    const troopViews: TroopView[] = current.troops.filter((t) => this.drawCaptain || t.type !== 'captain').map((troop) => ({ troop, team: teamOf(troop, siege) }));
     if (this.gateMesh) this.gateMesh.visible = !current.gate?.destroyed;
 
     // The landing: up to four rowboats pull from the ship to the beach side by side, the party
@@ -322,7 +325,8 @@ export class BattleLayer {
         this.passengers = [];
         for (const type of TROOP_TYPES) for (let k = 0; k < (current.aboard[type] ?? 0); k++) if (type !== 'deckhand') this.passengers.push(type);
       }
-      const rowTicks = secondsToTicks(TROOPS.rowSeconds);
+      // A landing from a sinking ship rows as long as the captain's jolly boat does.
+      const rowTicks = landing.start !== undefined ? Math.max(1, landing.tick - landing.start) : secondsToTicks(TROOPS.rowSeconds);
       const p = clamp((current.tick - 1 + alpha - (landing.tick - rowTicks)) / rowTicks, 0, 1);
       const eased = p * p * (3 - 2 * p);
       const boats = clamp(Math.ceil(this.passengers.length / 4), 1, this.rowboats.length);
