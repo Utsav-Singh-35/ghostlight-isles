@@ -37,7 +37,7 @@ One lesson: calling `expect()` on every tick of thousands of simulated battles m
 
 ## Agent hooks
 
-Nine hooks in `.kiro/hooks/` automate the checks I would otherwise forget. They use five of Kiro's triggers, and the command hooks have their own self-test (`npm run check:hooks`).
+Fifteen hooks in `.kiro/hooks/` automate the checks I would otherwise forget. They use seven of Kiro's triggers, and the command hooks have their own self-test (`npm run check:hooks`, 26 cases).
 
 | Hook | Trigger | What it does |
 |---|---|---|
@@ -50,8 +50,22 @@ Nine hooks in `.kiro/hooks/` automate the checks I would otherwise forget. They 
 | **Look and budget check** | `PostFileSave` (`src/render`, `src/ui`) | Reminds the agent of the art direction and the 150-draw-call, 4-light budget, and to look at a screenshot (`npm run shots`) before committing. |
 | **Spec before code** | `PostFileCreate` (`src/sim`, `src/server`) | Asks which spec covers a new module, and to write one first if none does. |
 | **Asset credits** | `PostFileCreate` (`public/`) | Checks that every third-party asset is credited with an allowed license. |
+| **Wire in a new troop type** | `PostFileSave` (`troops.ts`) | If a troop type was added, wires it into every place a troop belongs: names, stats, Tavern line, ghost list, body and weapon arm, sound, design doc and tests, then lists the files it changed. |
+| **Wire in a new defense type** | `PostFileSave` (`layout.ts`) | The same for towers and mines: names, costs, stats, battle rules, layouts, placement, model, base-panel line and design doc. |
+| **Wire in a new server feature** | `PostFileCreate` (`src/server/`) | Imports a new module's routes into the API, checks every field it reads, calls it from the client and tests it through the test server. |
+| **Log shell writes** | `PreToolUse` and `PostToolUse` (shell) | Notes every watched file before a shell command and logs what the command wrote, because Kiro's file hooks don't see shell writes. |
+| **Finish line** | `Stop` | When a turn ends with uncommitted work, runs the type check, the spec check, the integration check and, if the game rules changed, the simulation tests, and sends any failure back to the agent. It reads changes from git, so shell writes count. |
 
 The commit and push gates only fire for real `git` commands, not for a commit message or a file that happens to contain the words. The spec check (`npm run check:specs`) is what keeps "155 properties, each one tested" true: it fails if any property in a design has no test tagged `Feature: <spec>, Property N`, or if the README states the wrong count. Its first run found two properties that never said which requirement they validated.
+### What earlier winners did, and what I took from it
+On Dec 3 I looked at what earlier Kiro hackathon winners put in `.kiro/`. Devpost's winner pages refuse scripted visits, so I could check only winners whose repos name their prize.
+- [Kiro InteractionKit](https://github.com/Harpita-P/Kiro-InteractionKit), the Kiroween 2025 Grand Prize winner, has specs for its two apps, five steering files, an MCP config and three hooks. The three hooks do one job each for hand, face and head gestures: when a gesture file is saved, the agent wires the new gesture into every place it belongs (the package's imports, the tracker's state, the controller, the test demo, the README) and lists the files it changed.
+- [BlueKai](https://github.com/kevinl95/BlueKai), an Influencer Judges' Choice winner, has specs for two features and no hooks.
+
+What I took, and what I changed:
+- Here, three kinds of piece get added in many files at once: troop types, defense types and server features. Each now has a "wire it in" hook like theirs, in Kiro's current hook format (theirs use the older `.kiro.hook` one).
+- An agent can skip a step in a prompt, so the steps a script can check became `npm run check:integration`, which the commit gate and the Finish line run. Writing it found two files that named the four ghost types one by one. `battle.ts` used such a list to decide which shots hurt ghosts, so a fifth ghost type would have been treated as living. Both files now call `isGhostTroop()`, and the check fails on any new list like it.
+- A Kiroween 2026 entrant [counted that their file hooks saw about 5% of the agent's writes](https://dev.to/edycutjong/my-kiro-hooks-saw-5-of-the-writes-here-is-how-i-found-out-3ife), because most writes went through the shell. The same held here: I edit many files through PowerShell, and changing `balance.ts` that way never woke the design-doc hook. The shell hooks now log what each command writes, and the Finish line reads changes from git, so shell writes get the same checks. When I tested the shell hooks, Kiro IDE showed none of their output to the agent, whether they exited with 0 or 1. So the Finish line enforces the checks, and the shell hooks only keep the log.
 
 ## Steering
 

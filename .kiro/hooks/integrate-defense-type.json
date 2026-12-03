@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Wire in a new defense type",
+      "trigger": "PostFileSave",
+      "description": "When src/sim/layout.ts is saved, asks the agent to check whether a tower or mine type was added and, if so, to wire it into every place a defense belongs, then list what it changed. Adapted from the Kiroween 2025 Grand Prize winner's auto-integrate hooks.",
+      "matcher": "src[\\\\/]sim[\\\\/]layout\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "src/sim/layout.ts was saved. Compare its TowerType and DefenseType unions with git (`git diff HEAD -- src/sim/layout.ts`). If no defense type was added, reply in one line and stop. For each new type, wire it in, following an existing one like `spiritLantern`:\n1. src/sim/layout.ts: TOWER_TYPES (towers only).\n2. src/sim/base.ts: DEFENSE_NAMES (the name players see).\n3. src/sim/balance.ts: COSTS (levels 1 to 3, and COSTS.unlockLevel) and its stats in DEFENSES.\n4. Battle rules: how it fires or explodes, in src/sim/battle.ts, with a property test.\n5. Where it appears: fortLayout and rivalLayout (src/sim/layout.ts) and the demo base and islands (DEMO in balance.ts), only if it should.\n6. Placement: placementProblem (src/sim/placement.ts) handles towers and mines differently; check the new type lands on the right side.\n7. Drawing: its builder and TYPES entry in src/render/structureMeshes.ts, lit warm for the living. Check it in the base view (`npm run shots -- .tmpview base`).\n8. src/ui/basePanel.ts: its line in ROLES (what it is good and bad against).\n9. Documents/game-design.md: add it to the defenses table.\nThen run `npm run check:integration` and `npm run test:sim`. Reply with the type you found and the files you changed."
+      }
+    }
+  ]
+}

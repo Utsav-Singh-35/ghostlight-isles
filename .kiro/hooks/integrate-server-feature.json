@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Wire in a new server feature",
+      "trigger": "PostFileCreate",
+      "description": "When a server module is created in src/server/, asks the agent to wire it into the API, the client and the tests, then list what it changed. Adapted from the Kiroween 2025 Grand Prize winner's auto-integrate hooks; `npm run check:integration` fails if a module with routes isn't imported.",
+      "matcher": "src[\\\\/]server[\\\\/][A-Za-z]+\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "A module was created in src/server/. If it registers no routes (a helper such as testServer.ts or memoryStore.ts), reply in one line and stop. Otherwise wire it in, following an existing feature such as src/server/base.ts:\n1. src/server/api.ts: `import './<name>';`, or none of its routes answer. If its routes change stats that bounties count, add them to COUNTS_STATS.\n2. Every route: check each field with stringField or intField, refuse with HttpError and a plain-words message, and change nothing when it refuses. The client is untrusted; the server has the last word on costs, rewards and battle results.\n3. The client: call it through session.request in src/game/app.ts. Offline play runs the same handler (src/net/backend.ts), so nothing else is needed there.\n4. Tests: src/server/<name>.test.ts through testServer, with a property test for every rule and an example for each refusal's message.\n5. The spec: list the routes in the design's \"Server and client\" section and each refusal in its error table.\nThen run `npm run check:integration` and the new tests. Reply with the routes you found and the files you changed."
+      }
+    }
+  ]
+}

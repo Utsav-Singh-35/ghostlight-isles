@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Finish line",
+      "trigger": "Stop",
+      "description": "When the agent finishes a turn with uncommitted changes, runs the type check, the spec check and the integration check, and sends any failure back so the agent fixes it before stopping. The same failure three times in a row lets the turn end, so a broken setup can't trap the agent.",
+      "timeout": 180,
+      "action": {
+        "type": "command",
+        "command": "node scripts/hooks/finish-line.mjs"
+      }
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Wire in a new troop type",
+      "trigger": "PostFileSave",
+      "description": "When src/sim/troops.ts is saved, asks the agent to check whether a troop type was added and, if so, to wire it into every place a troop type belongs, then list what it changed. Adapted from the Kiroween 2025 Grand Prize winner's auto-integrate hooks; `npm run check:integration` checks the parts a machine can.",
+      "matcher": "src[\\\\/]sim[\\\\/]troops\\.ts$",
+      "action": {
+        "type": "agent",
+        "prompt": "src/sim/troops.ts was saved. Compare its LivingTroop and GhostTroop unions with git (`git diff HEAD -- src/sim/troops.ts`). If no troop type was added, reply in one line and stop. For each new type, wire it in, following the existing types (a living one like `archer`, a ghost like `grabber`):\n1. src/sim/troops.ts: LIVING_TROOPS or GHOST_TROOPS, and TROOP_NAMES (the name players see).\n2. src/sim/balance.ts: TROOPS.types (health, damage, reach, cooldown, speed, space, cost, minHome). A ghost also goes into TROOPS.fortGarrison at the fort levels it guards, or into the siege boarders.\n3. Rules: anything new it does goes in stepTroops (src/sim/troops.ts). Tell ghosts apart only with isGhostTroop(), never a hand-made list of type names.\n4. A living type: its Tavern line in TROOP_ROLES (src/ui/basePanel.ts).\n5. Drawing: its body in BUILDERS and its weapon arm and swing in ARMS (src/render/troopMeshes.ts), in its side's colours, with a distinct silhouette. Check it in the crew lineup (`npm run shots -- .tmpview lineup`).\n6. Sound: cueOf in src/audio/cues.ts, if its blows should sound different.\n7. Documents/game-design.md: add it to the troops table.\n8. Tests: a property test for each new rule, tagged with its spec.\nThen run `npm run check:integration` and `npm run test:sim`. Reply with the type you found and the files you changed."
+      }
+    }
+  ]
+}

@@ -96,6 +96,11 @@ export function isLivingTroop(t: unknown): t is LivingTroop {
   return typeof t === 'string' && (LIVING_TROOPS as readonly string[]).includes(t);
 }
 
+/** True for the dead's troop types. Use this instead of listing ghost types, so a new one is never missed. */
+export function isGhostTroop(t: unknown): t is GhostTroop {
+  return typeof t === 'string' && (GHOST_TROOPS as readonly string[]).includes(t);
+}
+
 /** Cleans untrusted counts: known types only (living only, unless `ghosts`), whole numbers, at most `cap` in all. */
 export function cleanCounts(raw: unknown, ghosts = false, cap: number = TROOPS.maxTroops): TroopCounts {
   const out: TroopCounts = {};

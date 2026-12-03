@@ -32,6 +32,7 @@ import { stepShip, type ShipInput, type ShipState } from './ship';
 import {
   cleanCounts,
   hostile as hostileTroop,
+  isGhostTroop,
   spawnGroup,
   stepTroops,
   troopTotal,
@@ -844,8 +845,7 @@ function escortTarget(e: Escort): Target {
 }
 
 function troopTarget(t: Troop): Target {
-  const ghostly = t.type === 'rattler' || t.type === 'grabber' || t.type === 'wraithArcher' || t.type === 'bosun';
-  return { id: t.id, cls: ghostly ? 'ghost' : 'living', x: t.x, z: t.z, vx: 0, vz: 0, radius: TROOPS.hitRadius, reach: 0 };
+  return { id: t.id, cls: isGhostTroop(t.type) ? 'ghost' : 'living', x: t.x, z: t.z, vx: 0, vz: 0, radius: TROOPS.hitRadius, reach: 0 };
 }
 
 /** At most `room` troops from some counts, taking types in a fixed order. */

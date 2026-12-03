@@ -18,7 +18,7 @@ import { TroopSet, gunboatGeometry, portcullisGeometry, rowboatGeometry, type Te
 
 import { sampleWaveHeight } from './waves';
 import { TentacleSet } from './tentacles';
-import { GHOST_TROOPS, TROOP_TYPES, type Troop, type TroopType } from '../sim/troops';
+import { GHOST_TROOPS, TROOP_TYPES, isGhostTroop, type Troop, type TroopType } from '../sim/troops';
 
 /** Whose a troop is, as the player sees it: the dead are ghosts; in a siege the garrison is yours, in an assault the attackers are. */
 export function teamOf(t: Troop, siege: boolean): Team {
@@ -629,7 +629,7 @@ export class BattleLayer {
       case 'bats':
         break;
       case 'strike': {
-        const ghost = e.troop === 'rattler' || e.troop === 'grabber' || e.troop === 'wraithArcher' || e.troop === 'bosun';
+        const ghost = isGhostTroop(e.troop);
         const y = this.heightAt(e.toX, e.toZ) + 1.4;
         if (e.ranged) {
           const shooter = state.troops.find((t) => t.id === e.id);
@@ -657,7 +657,7 @@ export class BattleLayer {
         b.spawn('smoke', e.x, this.heightAt(e.x, e.z) + 2.5, e.z, 2.2, 2.2);
         break;
       case 'fallen': {
-        const ghost = e.side === 'ghost' || e.troop === 'rattler' || e.troop === 'grabber' || e.troop === 'wraithArcher' || e.troop === 'bosun';
+        const ghost = e.side === 'ghost' || isGhostTroop(e.troop);
         b.spawn(ghost ? 'spirit' : 'smoke', e.x, this.heightAt(e.x, e.z) + 1, e.z, ghost ? 0.9 : 0.5, 0.8);
         break;
       }

@@ -39,6 +39,8 @@ const checks = [
   ['npm run typecheck', 'type check'],
   ['npm run check:specs', 'spec check (every property has a tagged test, docs state the right counts)'],
   ['npm run check:assets', 'asset credit check'],
+  ['npm run check:integration', 'integration check (every troop and defense in the design doc, ghosts told apart in one place, every server module wired in)'],
+  ['npm run check:hooks', 'hook self-test'],
 ];
 for (const [command, label] of checks) {
   try {
