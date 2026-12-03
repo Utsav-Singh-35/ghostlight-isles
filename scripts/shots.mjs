@@ -64,6 +64,34 @@ try {
       await page.close();
       continue;
     }
+    if (what === 'pan') {
+      // base-building 3.5: in the base view, a left drag pans, a right drag turns, the wheel zooms out.
+      const page = await open('?calm&skipIntro');
+      await sleep(1500);
+      await page.keyboard.press('Tab');
+      await sleep(4000);
+      await page.mouse.move(900, 400);
+      await page.mouse.down();
+      await page.mouse.move(900, 650, { steps: 12 });
+      await page.mouse.up();
+      await sleep(1500);
+      await page.screenshot({ path: join(out, 'pan-a.png') });
+      await page.mouse.move(900, 400);
+      await page.mouse.down({ button: 'right' });
+      await page.mouse.move(1150, 400, { steps: 12 });
+      await page.mouse.up({ button: 'right' });
+      await sleep(1500);
+      await page.screenshot({ path: join(out, 'pan-b.png') });
+      for (let k = 0; k < 10; k++) {
+        await page.mouse.wheel(0, 400);
+        await sleep(60);
+      }
+      await sleep(1500);
+      await page.screenshot({ path: join(out, 'pan-c.png') });
+      console.log(what, JSON.stringify(await page.evaluate(() => window.__ghostlight.stats())));
+      await page.close();
+      continue;
+    }
     if (what === 'base') {
       const page = await open('?calm&skipIntro');
       await sleep(1500);

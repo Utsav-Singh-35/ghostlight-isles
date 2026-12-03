@@ -241,7 +241,11 @@ export class GameRenderer {
     this.fortDefenses.set(this.fortViews);
     this.islands.group.add(this.fortDefenses.group);
     // The troops who live on the islands: your garrison at the barracks, and the forts' ghosts.
-    this.garrisons = new IslandGarrisons(world, (id, x, z) => this.islands.groundAt(id, x, z));
+    this.garrisons = new IslandGarrisons(
+      world,
+      (id, x, z) => this.islands.groundAt(id, x, z),
+      (x, z) => this.terrainAt(x, z),
+    );
     this.islands.group.add(this.garrisons.group);
     this.scene.add(this.islands.group);
 
@@ -338,6 +342,7 @@ export class GameRenderer {
     this.islands.setHomeShape(shape);
     const home = this.worldIslands.find((i) => i.kind === 'home');
     if (home) this.buildField(home.id);
+    this.garrisons.setHomeShape(shape);
   }
 
   private buildField(islandId: number): void {
@@ -444,7 +449,12 @@ export class GameRenderer {
     if (atHelm) this.ship.group.add(this.captain.group);
   }
 
-  /** Shows the captain's crew ashore walking round Last Light's barracks. */
+  /** Where the crew ashore are walking on Last Light, in the world (for the smoke test). */
+  crewSpots(): Array<{ x: number; z: number }> {
+    return this.garrisons.homeSpots();
+  }
+
+  /** Shows the captain's crew ashore walking about Last Light. */
   setHomeGarrison(counts: TroopCounts): void {
     this.garrisons.setHome(counts);
   }
@@ -452,6 +462,9 @@ export class GameRenderer {
   /** Draws the player's defenses on Last Light. */
   setHomeDefenses(views: readonly StructureView[]): void {
     this.homeDefenses.set(views);
+    // The crew ashore walk round the towers (landing-parties 8.2).
+    const home = this.worldIslands.find((i) => i.kind === 'home');
+    if (home) this.garrisons.setHomeDefenses(views.filter((v) => v.type !== 'mine').map((v) => ({ x: v.x - home.x, z: v.z - home.z })));
   }
 
   /** Terrain height on an island in the open sea. */

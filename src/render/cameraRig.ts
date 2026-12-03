@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { clamp, wrapAngle } from '../sim/math';
+import { insideDiscs, toLand, type Disc } from '../sim/shape';
 
 export type CameraMode = 'intro' | 'chase' | 'battle' | 'base';
 
@@ -14,6 +15,39 @@ export interface CameraTarget {
 
 export const MIN_ZOOM = 14;
 export const MAX_ZOOM = 70;
+/** In the base view the wheel zooms out this far, to see all of Last Light with its land. Metres. */
+export const BASE_MAX_ZOOM = 160;
+/** The base view looks at a point no farther than this off Last Light's land. Metres. */
+export const BASE_PAN_MARGIN = 12;
+/** The camera's vertical field of view, degrees. */
+const FOV = 55;
+
+/** What `panBy` needs to know about the view: where the camera sits round its target, its tilt and zoom, and the viewport's height in pixels. */
+export interface PanView {
+  readonly around: number;
+  readonly pitch: number;
+  readonly distance: number;
+  readonly height: number;
+}
+
+/**
+ * Grab-style panning (base-building 3.5): the view moves against a drag of (dx, dy) pixels by the
+ * ground the pointer covered, so the ground under the pointer follows it. `pan` is the offset from
+ * `base`, the point the view would look at unpanned. `area` keeps the point looked at over the land
+ * (discs already grown by the margin): a pan that would leave it is pulled back to the nearest edge.
+ */
+export function panBy(pan: { readonly x: number; readonly z: number }, dx: number, dy: number, view: PanView, base: { readonly x: number; readonly z: number }, area: readonly Disc[] | null): { x: number; z: number } {
+  const across = (2 * view.distance * Math.tan((FOV * Math.PI) / 360)) / Math.max(1, view.height);
+  // Down the screen a pixel covers more ground the flatter the view.
+  const along = across / Math.max(0.2, Math.sin(view.pitch));
+  // The camera looks along (−sin a, −cos a); the screen's right is (cos a, −sin a).
+  const rightX = Math.cos(view.around);
+  const rightZ = -Math.sin(view.around);
+  let x = base.x + pan.x - rightX * dx * across - Math.sin(view.around) * dy * along;
+  let z = base.z + pan.z - rightZ * dx * across - Math.cos(view.around) * dy * along;
+  if (area && area.length > 0 && !insideDiscs(area, x, z)) ({ x, z } = toLand(x, z, area));
+  return { x: x - base.x, z: z - base.z };
+}
 /** The camera keeps this far above the ground, and its view of the target's chest (this high) this far above any ground between. */
 const VIEW_CLEARANCE = 1.5;
 const CHEST = 2;
@@ -46,6 +80,19 @@ export class CameraRig {
   private dragging = false;
   /** While true the base view stops turning by itself (choosing a spot to place a defense). */
   hold = false;
+  /** The base view's pan from the point it would look at, where it may go, and whether this drag pans. */
+  private panX = 0;
+  private panZ = 0;
+  private panArea: readonly Disc[] | null = null;
+  private panning = false;
+  /** True once the captain has panned, turned or zoomed this base view: it stops turning by itself. */
+  private touched = false;
+  /** The last frame's mode and view, which a drag between frames works from. */
+  private lastMode: CameraMode = 'intro';
+  private lastAround = 0;
+  private lastPitch = 0.3;
+  private baseX = 0;
+  private baseZ = 0;
   private lastDrag = -Infinity;
   private lastX = 0;
   private lastY = 0;
@@ -71,14 +118,26 @@ export class CameraRig {
 
     listen('pointerdown', (event) => {
       this.dragging = true;
+      // In the base view a left-button or one-finger drag pans; the right button or Shift turns.
+      this.panning = this.lastMode === 'base' && !event.shiftKey && (event.button === 0 || event.pointerType === 'touch');
       this.lastX = event.clientX;
       this.lastY = event.clientY;
       element.setPointerCapture(event.pointerId);
     });
     listen('pointermove', (event) => {
       if (!this.dragging) return;
-      this.yaw = wrapAngle(this.yaw - (event.clientX - this.lastX) * 0.006);
-      this.pitch = clamp(this.pitch + (event.clientY - this.lastY) * 0.004, 0.06, 1.1);
+      const dx = event.clientX - this.lastX;
+      const dy = event.clientY - this.lastY;
+      if (this.lastMode === 'base' && (dx !== 0 || dy !== 0)) this.touched = true;
+      if (this.panning) {
+        const view = { around: this.lastAround, pitch: this.lastPitch, distance: this.distance, height: element.clientHeight || 720 };
+        const next = panBy({ x: this.panX, z: this.panZ }, dx, dy, view, { x: this.baseX, z: this.baseZ }, this.panArea);
+        this.panX = next.x;
+        this.panZ = next.z;
+      } else {
+        this.yaw = wrapAngle(this.yaw - dx * 0.006);
+        this.pitch = clamp(this.pitch + dy * 0.004, 0.06, 1.1);
+      }
       this.lastX = event.clientX;
       this.lastY = event.clientY;
     });
@@ -92,7 +151,9 @@ export class CameraRig {
       'wheel',
       (event) => {
         event.preventDefault();
-        this.distance = clamp(this.distance * Math.exp(event.deltaY * 0.0012), MIN_ZOOM, MAX_ZOOM);
+        const base = this.lastMode === 'base';
+        if (base) this.touched = true;
+        this.distance = clamp(this.distance * Math.exp(event.deltaY * 0.0012), MIN_ZOOM, base ? BASE_MAX_ZOOM : MAX_ZOOM);
       },
       { passive: false },
     );
@@ -113,11 +174,19 @@ export class CameraRig {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Sets the look angle and distance, for example when a battle starts. */
+  /** Sets the look angle and distance, for example when a battle starts. Clears the base view's pan. */
   setView(pitch: number, distance: number): void {
     this.yaw = 0;
     this.pitch = clamp(pitch, 0.06, 1.3);
-    this.distance = clamp(distance, MIN_ZOOM, MAX_ZOOM);
+    this.distance = clamp(distance, MIN_ZOOM, BASE_MAX_ZOOM);
+    this.panX = 0;
+    this.panZ = 0;
+    this.touched = false;
+  }
+
+  /** Where the base view may look: Last Light's land discs grown by `BASE_PAN_MARGIN`, or null for anywhere. */
+  setPanArea(area: readonly Disc[] | null): void {
+    this.panArea = area;
   }
 
   /** Jumps straight to the desired view on the next update, instead of gliding there. */
@@ -138,16 +207,28 @@ export class CameraRig {
     focus?: { readonly x: number; readonly z: number },
   ): void {
     this.clock = time;
+    this.lastMode = mode;
     let yaw: number;
     let pitch: number;
     let distance: number;
+    if (mode === 'base') {
+      // The base view looks at its target plus the captain's pan, kept over the land.
+      this.baseX = target.x;
+      this.baseZ = target.z;
+      if (this.panArea && (this.panX !== 0 || this.panZ !== 0)) {
+        const kept = panBy({ x: this.panX, z: this.panZ }, 0, 0, { around: this.lastAround, pitch: this.lastPitch, distance: this.distance, height: 720 }, target, this.panArea);
+        this.panX = kept.x;
+        this.panZ = kept.z;
+      }
+      target = { ...target, x: target.x + this.panX, z: target.z + this.panZ };
+    }
     if (mode === 'intro') {
       yaw = time * 0.09 + 2.4;
       pitch = 0.16;
       distance = 34;
     } else if (mode === 'base') {
-      // Overlook the island slowly, unless the player is dragging.
-      if (!this.dragging && !this.hold && time - this.lastDrag > 4) this.yaw = wrapAngle(this.yaw + dt * 0.05);
+      // Overlook the island slowly, until the captain pans, turns or zooms it.
+      if (!this.dragging && !this.hold && !this.touched && time - this.lastDrag > 4) this.yaw = wrapAngle(this.yaw + dt * 0.05);
       yaw = this.yaw;
       pitch = Math.max(this.pitch, 0.55);
       distance = this.distance;
@@ -164,6 +245,8 @@ export class CameraRig {
     const framing = mode === 'battle' && focus !== undefined;
     const fromFocus = framing ? Math.atan2(target.x - focus.x, target.z - focus.z) : 0;
     const around = (framing ? fromFocus : target.heading + Math.PI) + yaw;
+    this.lastAround = around;
+    this.lastPitch = pitch;
     const flat = distance * Math.cos(pitch);
     // Someone on land: heights are measured from the ground under them (sea level for a ship).
     const base = target.y ?? 0;

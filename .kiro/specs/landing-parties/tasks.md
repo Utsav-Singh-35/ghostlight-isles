@@ -19,3 +19,6 @@
   - [x] 3.4 A lineup scenario for the character art, and smoke checks
   - _Requirements: 1, 2, 7.3_
 - [x] 4. Docs: game design, README, usage log
+- [x] 5. The crew about Last Light: walking the island instead of round the barracks (Dec 3, owner's request)
+  - _Requirements: 8.1 to 8.3_
+  - [x]* 5.1 Property 9

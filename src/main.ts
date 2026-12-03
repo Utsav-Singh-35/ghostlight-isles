@@ -98,6 +98,8 @@ function main(): void {
     shore: debug.shore,
     captainModel: debug.captainModel,
     view: debug.view,
+    camera: debug.camera,
+    crew: debug.crew,
     screenOf: debug.screenOf,
     placement: debug.placement,
     previewLand: debug.previewLand,

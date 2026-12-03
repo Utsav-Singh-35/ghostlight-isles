@@ -40,6 +40,10 @@ Building up Last Light and the ship. The captain places defenses on the home isl
 2. THE base panel SHALL list every slot with its defense, level, what it is strong against, and the cost of each action in words.
 3. THE Renderer SHALL draw the captain's defenses on Last Light, in the open sea and in battles, at the same slot positions.
 4. THE panel SHALL explain why an action is unavailable (cost, unlock level, slot full).
+5. WHILE the base view is open, THE Camera SHALL pan when the captain drags with the left mouse button or one finger, so that the ground under the pointer follows it; SHALL turn and tilt when they drag with the right mouse button or with Shift held; and the mouse wheel SHALL zoom out far enough to see all of Last Light with its land.
+6. THE Camera SHALL keep the point it looks at over Last Light, or the water just off it, however far the captain drags.
+7. WHEN the captain pans, turns or zooms the base view, THE Camera SHALL stop turning by itself until the base view is next opened.
+8. A click that moves the pointer no more than 6 px SHALL still place or move a defense.
 
 ### Requirement 4: A new captain's trial of every weapon
 **User Story:** As a new player, I want to try every weapon in my first battles, so that I learn what each is for before I spend gold on it.

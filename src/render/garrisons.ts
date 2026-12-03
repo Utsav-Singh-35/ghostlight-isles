@@ -1,9 +1,12 @@
 import * as THREE from 'three';
-import { TROOPS } from '../sim/balance';
+import { HOME_LANDMARKS, TROOPS, WORLD } from '../sim/balance';
 import { fortDifficulty, fortWalls } from '../sim/layout';
 import { TAU } from '../sim/math';
+import { createRng, hashSeed, type Rng } from '../sim/rng';
+import { landDiscs, type IslandShape } from '../sim/shape';
 import { TROOP_TYPES, type Troop, type TroopCounts, type TroopType } from '../sim/troops';
 import type { World } from '../sim/world';
+import { placeRoamer, stepRoamer, type RoamGround, type RoamObstacle, type Roamer } from './roam';
 import { MeshBuilder, placed } from './meshBuilder';
 import { PALETTE } from './palette';
 import { TroopSet, type Team, type TroopView } from './troopMeshes';
@@ -77,6 +80,23 @@ interface Walker {
 
 const SAMPLES = 32;
 
+/** One of the crew ashore walking about Last Light (landing-parties Requirement 8). */
+interface HomeWalker {
+  readonly troop: Troop & { x: number; z: number; facing: number };
+  readonly rng: Rng;
+  readonly speed: number;
+  roam: Roamer | null;
+  prevX: number;
+  prevZ: number;
+}
+
+/** The crew stroll at this share of their marching speed. */
+const STROLL = 0.6;
+/** What the crew keep out of on Last Light, metres: round the lighthouse, past each landmark's edge, round each tower. */
+const KEEP_CLEAR = 8;
+const LANDMARK_CLEAR = 1;
+const DEFENSE_CLEAR = 3;
+
 /**
  * The troops that live on the islands, idling in the open sea: Last Light's garrison walking round
  * its barracks, and each fort's ghost troops patrolling inside its walls. Drawn only.
@@ -85,13 +105,19 @@ export class IslandGarrisons {
   readonly group = new THREE.Group();
   private readonly set = new TroopSet(140, false);
   private readonly walkers: Walker[] = [];
-  private home: Walker[] = [];
+  private homeWalkers: HomeWalker[] = [];
+  private homeShape: IslandShape | undefined;
+  private homeObstacles: readonly RoamObstacle[] = [];
+  private ground: RoamGround | null = null;
+  private lastTime: number | null = null;
   private captured: ReadonlySet<number> = new Set();
   private nextId = 1;
 
+  /** `heightAt` gives the land's height at a world point, or -Infinity off the land (a HeightField). */
   constructor(
     private readonly world: World,
     private readonly groundAt: (islandId: number, x: number, z: number) => number,
+    private readonly heightAt: (x: number, z: number) => number = () => -Infinity,
   ) {
     this.group.name = 'island-garrisons';
     this.group.add(this.set.group);
@@ -105,19 +131,58 @@ export class IslandGarrisons {
     }
   }
 
-  /** Last Light's garrison, from the captain's crew ashore. */
+  /** Last Light's garrison, from the captain's crew ashore: each walks about the island on its own. */
   setHome(counts: TroopCounts): void {
     const home = this.world.islands[0]!;
-    for (const w of this.home) this.walkers.splice(this.walkers.indexOf(w), 1);
-    const x = home.x + BARRACKS_OFFSET.x;
-    const z = home.z + BARRACKS_OFFSET.z;
-    const loop = this.loop(home.id, x, z, 6.5, 0.22);
-    const before = this.walkers.length;
-    // Deckhands stand at the door; the rest walk the yard's walls, a few on watch.
-    const { deckhand = 0, ...rest } = counts;
-    this.add({ deckhand }, 'mine', this.loop(home.id, x - 5.2, z, 1.2, 0), home.id, 1);
-    this.add(rest, 'mine', loop, home.id, 0.25);
-    this.home = this.walkers.slice(before);
+    const out: HomeWalker[] = [];
+    for (const type of TROOP_TYPES) {
+      for (let i = 0; i < (counts[type] ?? 0); i++) {
+        // A walker's own stream, from its kind and number, so the same crew walks the same way.
+        const rng = createRng(hashSeed(`last-light-crew:${type}:${i}`));
+        const hp = TROOPS.types[type].hp;
+        const troop = { id: 60_000 + out.length, type, side: 'island' as const, x: home.x, z: home.z, hp, maxHp: hp, cooldown: 0, slowedUntil: 0, postX: home.x, postZ: home.z, facing: 0, struckAt: -100, dead: false };
+        out.push({ troop, rng, speed: TROOPS.types[type].speed * STROLL, roam: this.ground ? placeRoamer(this.ground, rng) : null, prevX: home.x, prevZ: home.z });
+      }
+    }
+    this.homeWalkers = out;
+    for (const w of out) this.place(w);
+  }
+
+  /** Last Light's land changed (island-shapes): the crew may walk the new ground. */
+  setHomeShape(shape: IslandShape | undefined): void {
+    this.homeShape = shape;
+    this.updateGround();
+  }
+
+  /** Last Light's towers, island-relative: the crew walk round them. */
+  setHomeDefenses(spots: ReadonlyArray<{ readonly x: number; readonly z: number }>): void {
+    this.homeObstacles = spots.map((s) => ({ x: s.x, z: s.z, r: DEFENSE_CLEAR }));
+    this.updateGround();
+  }
+
+  private updateGround(): void {
+    this.ground = {
+      beach: landDiscs(WORLD.homeIslandRadius, this.homeShape, TROOPS.beach),
+      obstacles: [{ x: 0, z: 0, r: KEEP_CLEAR }, ...HOME_LANDMARKS.map((l) => ({ x: l.x, z: l.z, r: l.radius + LANDMARK_CLEAR })), ...this.homeObstacles],
+    };
+    for (const w of this.homeWalkers) {
+      if (!w.roam) w.roam = placeRoamer(this.ground, w.rng);
+      this.place(w);
+    }
+  }
+
+  /** Where each of the crew ashore stands on Last Light, in the world (for the smoke test). */
+  homeSpots(): Array<{ x: number; z: number }> {
+    return this.homeWalkers.filter((w) => w.roam).map((w) => ({ x: w.troop.x, z: w.troop.z }));
+  }
+
+  /** Puts a walker's troop where its walk says, in the world. */
+  private place(w: HomeWalker): void {
+    const home = this.world.islands[0]!;
+    if (!w.roam) return;
+    w.troop.x = home.x + w.roam.x;
+    w.troop.z = home.z + w.roam.z;
+    w.troop.facing = w.roam.facing;
   }
 
   setCaptured(ids: ReadonlySet<number>): void {
@@ -126,6 +191,19 @@ export class IslandGarrisons {
 
   update(time: number): void {
     const views: TroopView[] = [];
+    const prev: Troop[] = [];
+    // The crew ashore walk on; a long gap (a battle, a hidden tab) is taken as one short step.
+    const dt = this.lastTime === null ? 0 : Math.min(0.1, Math.max(0, time - this.lastTime));
+    this.lastTime = time;
+    for (const w of this.homeWalkers) {
+      w.prevX = w.troop.x;
+      w.prevZ = w.troop.z;
+      if (this.ground && w.roam) w.roam = stepRoamer(w.roam, this.ground, w.speed, dt, w.rng) ?? w.roam;
+      this.place(w);
+      if (!w.roam) continue;
+      prev.push({ ...w.troop, x: w.prevX, z: w.prevZ });
+      views.push({ troop: w.troop, team: 'mine' });
+    }
     for (const w of this.walkers) {
       if (this.captured.has(w.islandId)) continue;
       const { loop, troop } = w;
@@ -136,17 +214,16 @@ export class IslandGarrisons {
       // Walkers face along the loop; sentries look slowly about.
       troop.facing = w.sentry ? w.phase + Math.sin(time * 0.4 + w.phase * 3) * 1.2 : a + Math.PI / 2;
       views.push({ troop, team: w.team });
+      prev.push(troop);
     }
-    const height = (x: number, z: number) => this.heightNear(x, z);
-    // Everyone walks; a standing sentry still reads as alive by its own sway.
-    this.set.update(
-      views.map((v) => v.troop),
-      views,
-      0.5,
-      0,
-      time,
-      height,
-    );
+    // The land's height where there is land to ask; the patrols' sampled loops elsewhere.
+    const height = (x: number, z: number) => {
+      const h = this.heightAt(x, z);
+      return Number.isFinite(h) ? h : this.heightNear(x, z);
+    };
+    // Everyone walks; a standing sentry still reads as alive by its own sway. Drawn at this frame's
+    // spots (alpha 1), with last frame's so the walkers' steps bob.
+    this.set.update(prev, views, 1, 0, time, height);
   }
 
   dispose(): void {

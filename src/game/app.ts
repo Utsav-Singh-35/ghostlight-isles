@@ -50,7 +50,8 @@ import { costumeOf, COSTUME_SLOT_NAMES } from '../sim/costumes';
 import { ABILITY_NAMES } from '../sim/abilities';
 import { ambushSetup } from '../sim/sea';
 import { canGoAshoreAtSea, captainFighting, captainTroop, returnAboard, shoreWalkAtShore, startShoreWalk, stepShoreWalk, type ShoreWalk } from '../sim/captain';
-import { farReach, homeShape, hullDiscs, landDiscs, shoreGap } from '../sim/shape';
+import { farReach, homeShape, hullDiscs, landDiscs, shapeReach, shoreGap } from '../sim/shape';
+import { BASE_PAN_MARGIN } from '../render/cameraRig';
 import { homeGround, placementProblem } from '../sim/placement';
 
 export type Mode = 'intro' | 'sail' | 'battle';
@@ -630,6 +631,16 @@ export class App {
     });
   }
 
+  /** Where the base view aims before any pan: the middle of Last Light's land, 20 m east so it clears the panel. */
+  private homeViewCentre(home: { readonly x: number; readonly z: number }): { x: number; z: number } {
+    const discs = landDiscs(WORLD.homeIslandRadius, homeShape(this.session?.profile.land), 1, home);
+    const minX = Math.min(...discs.map((d) => d.x - d.r));
+    const maxX = Math.max(...discs.map((d) => d.x + d.r));
+    const minZ = Math.min(...discs.map((d) => d.z - d.r));
+    const maxZ = Math.max(...discs.map((d) => d.z + d.r));
+    return { x: (minX + maxX) / 2 + 20, z: (minZ + maxZ) / 2 };
+  }
+
   /** The captain's defenses as they stand on Last Light in the open sea. */
   private homeViews(profile: PublicProfile): StructureView[] {
     const home = this.world.islands[0]!;
@@ -834,7 +845,11 @@ export class App {
       this.keyboard.setEnabled(false);
       this.prompt.hide();
       this.labels.setVisible(false);
-      this.renderer.rig.setView(0.75, 70);
+      // Far enough to see the land Last Light owns; drag pans over it, kept near its shores.
+      const shape = homeShape(this.session.profile.land);
+      const home = this.world.islands[0]!;
+      this.renderer.rig.setView(0.75, Math.min(130, 70 + (shapeReach(shape) - 1) * 45));
+      this.renderer.rig.setPanArea(landDiscs(WORLD.homeIslandRadius, shape, 1, home).map((d) => ({ ...d, r: d.r + BASE_PAN_MARGIN })));
       this.basePanel.open(this.session.profile, this.session.now());
       // The bottom strip moves right of the panel, so placing's words stay readable.
       this.overlay.classList.add('base-open');
@@ -844,6 +859,7 @@ export class App {
       this.overlay.classList.remove('base-open');
       this.keyboard.setEnabled(true);
       this.labels.setVisible(true);
+      this.renderer.rig.setPanArea(null);
       this.renderer.rig.setView(0.3, 30);
     }
   }
@@ -1378,7 +1394,7 @@ export class App {
         ...(lineup
           ? { cameraTarget: { x: lineup.x, z: lineup.z, heading: 0, speed: 0 } }
           : base
-            ? { cameraTarget: { x: home.x + 20, z: home.z, heading: 0, speed: 0 } }
+            ? { cameraTarget: { ...this.homeViewCentre(home), heading: 0, speed: 0 } }
             : onFoot
               ? { cameraTarget: { x: captain.x, z: captain.z, heading: this.footView, speed: 0, y: this.renderer.groundHeight(captain.x, captain.z) } }
               : {}),
@@ -1632,6 +1648,12 @@ export class App {
       captainModel: () => this.renderer.captainReady,
       /** How far the camera is above the ground, and its view of what it follows above the ground between (captain-ashore 1.5). */
       view: () => this.renderer.viewClearance(),
+      /** Where the camera is, and where the crew ashore are walking (base-building 3.5, landing-parties 8). */
+      camera: () => {
+        const p = this.renderer.rig.camera.position;
+        return { x: p.x, y: p.y, z: p.z };
+      },
+      crew: () => this.renderer.crewSpots(),
       /** Where a spot of Last Light (metres from its keep) is on screen, and the placement marker's state. */
       screenOf: (x: number, z: number) => this.renderer.screenOfHome(x, z),
       placement: () => this.lastPlacement,

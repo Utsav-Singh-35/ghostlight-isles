@@ -85,7 +85,12 @@ Captains now have a crew of fighters as well as a ship. Each crew member is post
 2. A raided captain SHALL lose no troops: raiders fight a saved copy of their island.
 3. THE Result card SHALL list the troops lost.
 
-## Out of scope
+### Requirement 8: The crew about Last Light
+**User Story:** As the keeper of Last Light, I want to see my crew ashore going about the island, so that it feels lived in.
+#### Acceptance Criteria
+1. WHILE the ship is at sea, THE Renderer SHALL show each troop of the captain's crew ashore walking about Last Light: to a random spot on its land (any plot it owns), a pause, then another spot.
+2. A walking troop SHALL stay on dry land, keep clear of the lighthouse, the barracks, the dock and every defense, and walk only along paths that stay on land and clear of them, so it never crosses water or walks through a building.
+3. THE Renderer SHALL only draw the walks; they change nothing in the game.## Out of scope
 - Giving troops orders. They choose their own targets; the captain chooses only when to land (L) and can watch the fight ashore (C).
 - Landing twice, or taking troops back aboard during a battle.
 - Landing in a siege or an ambush. A siege's party stays aboard, where its Deckhands still patch the hull; an ambush has no troops at all.

@@ -29,3 +29,6 @@
   - [x] 4.2 The trial on the captain bar and at the shipwright
   - _Requirements: 4.1 to 4.4_
   - [x]* 4.3 Property 5 and an example for old saves
+- [x] 5. Dragging the base view: pan, turn, zoom out to all of Last Light (Dec 3, owner's request)
+  - _Requirements: 3.5 to 3.8_
+  - [x]* 5.1 Properties 6, 7 and an example test of the drag buttons
