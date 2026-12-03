@@ -45,6 +45,15 @@ Captains place their towers, catapults, lanterns and mines where they want them 
 2. THE Battle SHALL clean untrusted spots: a spot that isn't two finite numbers within `PLACEMENT.maxSpot` of the keep SHALL be ignored, leaving the slot position.
 3. Old setups and old saves SHALL play and look exactly as before.
 
+### Requirement 5: Picking up a defense on the island
+**User Story:** As a captain, I want to click a building on Last Light and move it, so that I can rearrange my base where I see it instead of finding it in a list. (The owner's request, Dec 4.)
+#### Acceptance Criteria
+1. WHILE the base view is open and nothing is being placed, WHEN the captain clicks a defense on Last Light (a click that moves the pointer no more than 6 px), THE Game SHALL pick it up: enter the placement view for moving that defense, as Move in the base panel does, and name it and its level in the bottom strip.
+2. THE Game SHALL pick the defense drawn nearest the click: the one whose line on screen from its foot to its top passes nearest the pointer, within `PICK_PIXELS`; IF no defense is that close, THEN THE click SHALL pick up nothing.
+3. WHILE a defense is picked up, WHEN the captain clicks it again, presses Escape or chooses Cancel, THE Game SHALL put it back where it was and send nothing.
+4. A drag SHALL pan the view and pick up nothing. The lighthouse, the barracks and the dock SHALL never be picked up.
+5. WHILE the pointer is over a defense that a click would pick up, THE Game SHALL show the pointer as a hand.
+
 ## Out of scope
 - Placing defenses on haunted forts or rival islands (their layouts are generated).
 - Rotating defenses, walls built by the player, or undo.

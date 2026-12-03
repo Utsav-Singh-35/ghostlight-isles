@@ -102,6 +102,7 @@ function main(): void {
     crew: debug.crew,
     screenOf: debug.screenOf,
     placement: debug.placement,
+    placing: debug.placing,
     previewLand: debug.previewLand,
   });
 }

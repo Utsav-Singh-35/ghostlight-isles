@@ -33,6 +33,9 @@ A defense keeps its slot as a name and gains a spot. The rules for spots live in
 ## Replays
 Old setups' defenses have no spots, so every structure stands at its slot position, computed as before. A spot is a number in the setup, replayed as given; nothing about it is random.
 
+## Picking up a defense
+- `pickNearest(segments, x, y, reach)` in `src/render/pick.ts`: each defense on screen is a segment from its foot to its top (`GLOW_HEIGHT` of its type plus 1 m, so a tall Spirit Lantern can be clicked anywhere on it), or null when off screen; the pick is the segment nearest the pointer within `PICK_PIXELS` (26 CSS px), the first on a tie. `GameRenderer.homeDefenseSegments` projects them.
+- A click in the base view with nothing being placed picks up the defense under it and starts a move (`beginPlacement(type, slot)`), naming it and its level. While moving, a click that picks the same defense ends the move without a request. The pointer turns to a hand over a defense.
 ## Correctness properties
 **Property 1: The rules are exactly the rules.** *For any* shape, spot and other spots, `placementProblem` is null exactly when every condition of Requirement 1 holds for that kind, and otherwise names the first that fails. Validates Requirements 1.1, 1.2, 1.3.
 **Property 2: Building on a spot.** *For any* captain and request, the server adds a defense only at an allowed spot, below the spot limit, with the lowest free slot of its kind and the price taken; a refused request changes nothing. Validates Requirements 2.1, 2.3.
@@ -40,7 +43,9 @@ Old setups' defenses have no spots, so every structure stands at its slot positi
 **Property 4: Fixing spots never moves a defense.** *For any* captain, every defense stands in the same place before and after `fixSpots`, and raising Last Light or buying land leaves every defense where it stood. Validates Requirements 2.5, 4.3.
 **Property 5: Battles stand defenses where they were placed.** *For any* setup with spots, each structure stands at its defense's spot when the spot is clean, and at its slot position otherwise. Validates Requirements 4.1, 4.2.
 
+**Property 6: A click picks what it lands on.** *For any* defenses on screen (some off screen) and any click, `pickNearest` returns the defense whose foot-to-top segment passes nearest the click when that distance is at most the reach, and nothing when every one is farther. Validates Requirements 5.2.
 ## Testing strategy
 - `src/sim/placement.test.ts`: fast-check generates Last Light's land (any plots), spots from −160 to 160 m and existing layouts (Properties 1, 4, 5; 200 runs).
 - `src/server/placement.test.ts`: Properties 2 and 3 through the real handler, with random requests (bad types, bad numbers, taken spots, empty purses).
-- Smoke test: place a Cannon Tower by clicking Last Light in the base view, move it, and see a raid stand it there.
+- `src/render/pick.test.ts`: Property 6 generates up to 30 segments anywhere on a 1920 x 1080 screen (some null, some a single point), clicks anywhere and reaches of 1 to 60 px, and checks the pick against a brute-force search (300 runs). An example: a click on the top of a tall lantern picks it, not the short tower whose foot is nearer.
+- Smoke test: place a Cannon Tower by clicking Last Light in the base view, move it, and see a raid stand it there. The smoke test also clicks a built tower in the base view and checks that the move begins.

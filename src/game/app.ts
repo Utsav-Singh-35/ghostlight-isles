@@ -14,7 +14,8 @@ import { Session } from '../net/session';
 import { DEFENSES, ECONOMY, FORTS, LAND, REWARDS } from '../sim/balance';
 import { DEFENSE_NAMES, SHIP_PART_NAMES, crewOf, defenseCost, homeSpots } from '../sim/base';
 import { flagshipClass } from '../sim/fleet';
-import { fortDifficulty, fortLayout, fortSetup, type DefenseType } from '../sim/layout';
+import { fortDifficulty, fortLayout, fortSetup, type DefenseType, type PlacedDefense } from '../sim/layout';
+import { pickNearest } from '../render/pick';
 import type { StructureView } from '../render/structureMeshes';
 import { BasePanel } from '../ui/basePanel';
 import { SidePanel, ago, duration } from '../ui/sidePanel';
@@ -308,13 +309,19 @@ export class App {
     this.fleetNotice = createNotice(this.layout.notes, 'notice-fleet');
     this.placeNotice = createNotice(this.layout.notes, 'notice-place');
     // Choosing a spot: the marker follows the pointer, and a click (not a drag) places (free-placement).
+    // In the base view a click on a defense picks it up to move it, and the pointer is a hand over one (free-placement 5).
     const canvas = this.renderer.renderer.domElement;
     canvas.addEventListener('pointerdown', (e) => (this.pressedAt = { x: e.clientX, y: e.clientY }));
-    canvas.addEventListener('pointermove', (e) => this.placing && this.showPlacement(e.clientX, e.clientY));
+    canvas.addEventListener('pointermove', (e) => {
+      if (this.placing) this.showPlacement(e.clientX, e.clientY);
+      else canvas.style.cursor = this.basePanel.visible && !this.pressedAt && this.defenseUnder(e.clientX, e.clientY) ? 'pointer' : '';
+    });
     canvas.addEventListener('pointerup', (e) => {
       const from = this.pressedAt;
       this.pressedAt = null;
-      if (this.placing && from && Math.hypot(e.clientX - from.x, e.clientY - from.y) <= 6) void this.placeAt(e.clientX, e.clientY);
+      if (!from || e.button !== 0 || Math.hypot(e.clientX - from.x, e.clientY - from.y) > 6) return;
+      if (this.placing) void this.placeAt(e.clientX, e.clientY);
+      else this.pickUpAt(e.clientX, e.clientY);
     });
     this.keyboard.on('KeyJ', () => {
       if (this.mode === 'sail' && !this.puzzle.visible && !this.results.visible && !this.locker.visible) this.toggleShore();
@@ -955,9 +962,36 @@ export class App {
     this.placeNotice.show(at.problem ?? `${what} Esc cancels.`, { label: 'Cancel', run: () => this.endPlacement() });
   }
 
+  /** The defense drawn under the pointer in the base view, if any (free-placement 5.2). */
+  private defenseUnder(clientX: number, clientY: number): PlacedDefense | null {
+    const profile = this.session?.profile;
+    if (!profile || !this.basePanel.visible || this.mode !== 'sail') return null;
+    const spots = homeSpots(profile);
+    const rect = this.renderer.renderer.domElement.getBoundingClientRect();
+    const index = pickNearest(this.renderer.homeDefenseSegments(spots.map((s) => ({ x: s.x, z: s.z, type: s.d.type }))), clientX - rect.left, clientY - rect.top);
+    return index === null ? null : spots[index]!.d;
+  }
+
+  /** A click on a defense in the base view picks it up: the move begins, as Move in the panel does. */
+  private pickUpAt(clientX: number, clientY: number): void {
+    const picked = this.defenseUnder(clientX, clientY);
+    if (!picked) return;
+    this.beginPlacement(picked.type, picked.slot);
+    if (!this.placing) return;
+    this.renderer.renderer.domElement.style.cursor = '';
+    this.placeNotice.show(`Moving the ${DEFENSE_NAMES[picked.type]} (level ${picked.level}): click a clear spot on Last Light. Click it again or press Esc to leave it where it is.`, { label: 'Cancel', run: () => this.endPlacement() });
+  }
+
   /** A click on a spot: build or move there, if the spot is allowed. */
   private async placeAt(clientX: number, clientY: number): Promise<void> {
     const placing = this.placing;
+    // A click on the defense being moved puts it back (free-placement 5.3).
+    const under = placing?.slot === undefined ? null : this.defenseUnder(clientX, clientY);
+    if (placing && under && under.type === placing.type && under.slot === placing.slot) {
+      this.endPlacement();
+      this.toasts.show(`The ${DEFENSE_NAMES[placing.type]} stays where it was`, 'neutral', 2);
+      return;
+    }
     const at = this.placementAt(clientX, clientY);
     if (!placing || !at) return;
     if (at.problem) {
@@ -1694,6 +1728,7 @@ export class App {
       /** Where a spot of Last Light (metres from its keep) is on screen, and the placement marker's state. */
       screenOf: (x: number, z: number) => this.renderer.screenOfHome(x, z),
       placement: () => this.lastPlacement,
+      placing: () => this.placing,
       /** Draws Last Light with some plots, for screenshots only: the captain's land doesn't change. */
       previewLand: (plots: string[]) => this.renderer.setHomeShape(homeShape(plots)),
       resultShowing: () => this.results.visible,

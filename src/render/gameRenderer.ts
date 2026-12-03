@@ -13,7 +13,9 @@ import { createShipModel, type ShipModel } from './shipMesh';
 import { CAPTAIN_FOOT_SCALE, CAPTAIN_HELM_SCALE, CaptainFigure } from './captainFigure';
 import { HeightField } from './heightField';
 import { createSky, type Sky } from './sky';
-import { StructureSet, fortDefenseViews, type StructureView } from './structureMeshes';
+import { GLOW_HEIGHT, StructureSet, fortDefenseViews, type StructureView } from './structureMeshes';
+import type { ScreenSegment } from './pick';
+import type { DefenseType } from '../sim/layout';
 import { IslandGarrisons } from './garrisons';
 import { TroopSet } from './troopMeshes';
 import type { ShipClass } from '../sim/fleet';
@@ -399,6 +401,22 @@ export class GameRenderer {
     return p ? { x: p.x - home.x, z: p.z - home.z, y: 0.12 } : null;
   }
 
+  /**
+   * Each defense on Last Light (metres from its keep) as the line on screen from its foot to its top,
+   * in CSS pixels, or null when it is off screen: what a click picks (free-placement 5).
+   */
+  homeDefenseSegments(spots: ReadonlyArray<{ readonly x: number; readonly z: number; readonly type: DefenseType }>): Array<ScreenSegment | null> {
+    const home = this.worldIslands.find((i) => i.kind === 'home');
+    if (!home) return spots.map(() => null);
+    const foot: ScreenPoint = { x: 0, y: 0, visible: false };
+    const top: ScreenPoint = { x: 0, y: 0, visible: false };
+    return spots.map((s) => {
+      const y = s.type === 'mine' ? 0.1 : this.islands.groundAt(home.id, home.x + s.x, home.z + s.z);
+      this.project(new THREE.Vector3(home.x + s.x, y, home.z + s.z), foot);
+      this.project(new THREE.Vector3(home.x + s.x, y + GLOW_HEIGHT[s.type] + 1, home.z + s.z), top);
+      return foot.visible || top.visible ? { ax: foot.x, ay: foot.y, bx: top.x, by: top.y } : null;
+    });
+  }
   /** Where a spot of Last Light (metres from its keep) is on screen, in CSS pixels. */
   screenOfHome(x: number, z: number): ScreenPoint {
     const home = this.worldIslands.find((i) => i.kind === 'home')!;

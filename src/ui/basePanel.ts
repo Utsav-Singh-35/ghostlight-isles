@@ -315,7 +315,7 @@ export class BasePanel {
     const towers = profile.defenses.filter((d) => d.type !== 'mine').sort(bySlot);
     const mines = profile.defenses.filter((d) => d.type === 'mine').sort(bySlot);
     body.append(el('h3', 'bp-section', `Towers: ${towers.length} of ${slots.towers} spots`));
-    body.append(el('p', 'bp-note', 'Choose Place, then click a spot on Last Light. The ring shows how far it reaches.'));
+    body.append(el('p', 'bp-note', 'Choose Place, then click a spot on Last Light. The ring shows how far it reaches. To move a defense, click it on the island.'));
     const place = el('div', 'bp-slot-actions bp-place');
     for (const type of TOWER_TYPES) place.append(this.placeButton(profile, type, towers.length >= slots.towers));
     body.append(place);

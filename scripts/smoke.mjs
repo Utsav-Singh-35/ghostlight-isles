@@ -272,6 +272,17 @@ async function main() {
     const placed = builder?.spots?.find((d) => d.type === 'spiritLantern');
     check(placed && aim && Math.hypot(placed.x - aim.spot[0], placed.z - aim.spot[1]) < 3, `the lantern stands where it was clicked (${placed?.x?.toFixed?.(1)}, ${placed?.z?.toFixed?.(1)})`);
     check(builder && builder.resources.gold === 150 && builder.resources.ectoplasm === 10, `the server charges exactly 150 gold and 20 ectoplasm (${builder?.resources.gold} gold, ${builder?.resources.ectoplasm} ectoplasm left)`);
+    // free-placement 5: a click on the built lantern picks it up to move it; Esc leaves it where it is.
+    if (placed) {
+      const foot = await basePage.evaluate(([px, pz]) => window.__ghostlight.screenOf(px, pz), [placed.x, placed.z]);
+      await basePage.mouse.click(foot.x, foot.y - 12);
+      await sleep(300);
+      const picking = await basePage.evaluate(() => window.__ghostlight.placing());
+      check(picking?.type === 'spiritLantern' && typeof picking.slot === 'number', `clicking the lantern on the island picks it up to move it (${JSON.stringify(picking)})`);
+      await basePage.keyboard.press('Escape');
+      await sleep(200);
+      check((await basePage.evaluate(() => window.__ghostlight.placing())) === null && (await basePage.locator('.base-panel').isVisible()), 'Esc puts the picked-up lantern back and keeps the base view open');
+    }
     await sleep(2500);
     await basePage.screenshot({ path: join(SHOTS, '10-base.png') });
     await basePage.getByRole('tab', { name: 'Shipwright' }).click().catch(() => {});

@@ -8,3 +8,6 @@
 - [x] 3. In the game: Place, Move and the placement view with its marker and range ring
   - _Requirements: 3.1 to 3.4_
 - [x] 4. Smoke check and docs
+- [x] 5. Click a defense on Last Light to pick it up and move it (owner's request, Dec 4)
+  - _Requirements: 5.1 to 5.5_
+  - [x]* 5.1 Property 6
