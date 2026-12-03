@@ -5,6 +5,7 @@ import {
   DEFAULT_INPUT,
   FLAG,
   beachRadius,
+  boarderCounts,
   canLand,
   createBattle,
   recordInput,
@@ -16,7 +17,7 @@ import {
   type InputEvent,
 } from './battle';
 import { fortWalls, type DefenseType } from './layout';
-import { stepTroops, troopTotal, type Troop, type TroopCounts } from './troops';
+import { GHOST_TROOPS, LIVING_TROOPS, stepTroops, troopTotal, type GhostTroop, type LivingTroop, type Troop, type TroopCounts } from './troops';
 
 const SLOW = 60_000;
 const RUNS = { numRuns: 40 };
@@ -402,4 +403,120 @@ describe('landing-parties spec: siege-breakers in a garrison', () => {
     expect(bosuns.some((b) => b.hp < b.maxHp)).toBe(true);
     expect(troops.find((t) => t.type === 'powderMonkey')!.hp).toBe(0);
   });
+});
+
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
+const real = (min: number, max: number) => fc.double({ noNaN: true, noDefaultInfinity: true, min, max });
+const at = (id: number, type: Troop['type'], side: Troop['side'], x: number, z: number): Mutable<Troop> => {
+  const hp = TROOPS.types[type].hp;
+  return { id, type, side, x, z, hp, maxHp: hp, cooldown: 0, slowedUntil: 0, postX: x, postZ: z, facing: 0, struckAt: -100, dead: false };
+};
+/** Enemy troops round a ghost at the origin: living kinds, each at least 2 m from it. */
+const around = (kinds: readonly LivingTroop[], maxRange: number) =>
+  fc.array(fc.tuple(fc.constantFrom(...kinds), real(2, maxRange), real(-Math.PI, Math.PI)), { minLength: 1, maxLength: 8 });
+
+describe('landing-parties spec: more of the dead', () => {
+  // Feature: landing-parties, Property 10. Validates: Requirements 9.1
+  it('Property 10: a banshee\'s wail reaches exactly who is near her', () => {
+    // Surgeons heal and Powder Monkeys blow themselves up in the same tick, so they would muddy who the wail hurt.
+    const kinds = LIVING_TROOPS.filter((k) => k !== 'surgeon' && k !== 'powderMonkey');
+    fc.assert(
+      fc.property(around(kinds, 12), (foes) => {
+        const banshee = at(1, 'banshee', 'ghost', 0, 0);
+        const enemies = foes.map(([type, r, a], i) => at(10 + i, type, 'island', Math.sin(a) * r, Math.cos(a) * r));
+        const start = enemies.map((e) => ({ x: e.x, z: e.z, hp: e.hp }));
+        // She is first, so she acts before anyone moves.
+        stepTroops({ tick: 5, siege: true, beachRadius: 60, wallRadius: 0, structures: [] }, [banshee, ...enemies], null);
+        const struck = banshee.struckAt === 5;
+        // Measured from where she stood when she wailed (she may step forward first), to where they stood then.
+        return enemies.every((e, i) => {
+          const near = Math.hypot(start[i]!.x - banshee.x, start[i]!.z - banshee.z) <= TROOPS.wailRadius;
+          const lost = start[i]!.hp - e.hp;
+          if (struck && near) return Math.abs(lost - TROOPS.types.banshee.damage) < 1e-9 && e.slowedUntil > 5;
+          return lost === 0 && e.slowedUntil === 0;
+        });
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  // Feature: landing-parties, Property 11. Validates: Requirements 9.1
+  it('Property 11: a hound runs down the back line', () => {
+    const backLine = (type: Troop['type']) => TROOPS.types[type].range > 4 || type === 'surgeon';
+    fc.assert(
+      fc.property(around(['buccaneer', 'shieldbearer', 'brute', 'archer', 'surgeon', 'deckhand'], 40), (foes) => {
+        const hound = at(1, 'hound', 'ghost', 0, 0);
+        const enemies = foes.map(([type, r, a], i) => at(10 + i, type, 'island', Math.sin(a) * r, Math.cos(a) * r));
+        const prey = enemies.filter((e) => backLine(e.type) && Math.hypot(e.x, e.z) <= TROOPS.sight);
+        if (prey.length === 0) return true;
+        const nearest = prey.reduce((a, b) => (Math.hypot(b.x, b.z) < Math.hypot(a.x, a.z) - 1e-9 || (Math.abs(Math.hypot(b.x, b.z) - Math.hypot(a.x, a.z)) <= 1e-9 && b.id < a.id) ? b : a));
+        const spot = { x: nearest.x, z: nearest.z };
+        const before = Math.hypot(spot.x, spot.z);
+        const start = new Map(enemies.map((e) => [e.id, e.hp]));
+        stepTroops({ tick: 5, siege: true, beachRadius: 60, wallRadius: 0, structures: [] }, [hound, ...enemies], null);
+        const hurt = enemies.filter((e) => e.hp < start.get(e.id)!);
+        if (hound.struckAt === 5) return hurt.length === 1 && hurt[0]!.id === nearest.id;
+        // Closer to where its prey stood (crowding may push the prey itself away afterwards).
+        return hurt.length === 0 && Math.hypot(spot.x - hound.x, spot.z - hound.z) < before;
+      }),
+      { numRuns: 200 },
+    );
+  });
+
+  // Feature: landing-parties, Property 12. Validates: Requirements 9.3, 9.4
+  it('Property 12: boarders come as the setup says', () => {
+    fc.assert(
+      fc.property(fc.array(fc.constantFrom<GhostTroop>(...GHOST_TROOPS), { maxLength: 6 }), fc.integer({ min: 0, max: 6 }), (mix, n) => {
+        const counts = boarderCounts(mix, n);
+        if (troopTotal(counts) !== n) return false;
+        const kinds = mix.length > 0 ? mix : ['rattler'];
+        return GHOST_TROOPS.every((type) => (counts[type] ?? 0) === Array.from({ length: n }, (_, k) => kinds[k % kinds.length]).filter((k) => k === type).length);
+      }),
+      { numRuns: 200 },
+    );
+    expect(boarderCounts(undefined, 3)).toEqual({ rattler: 3 });
+  });
+
+  // Property 10's shrunk counterexample (Dec 3): she steps 0.08 m forward, then wails, reaching a
+  // Deckhand who started 4.000000000000001 m away. The wail is measured from where she stands.
+  it('a banshee who steps forward to wail reaches a troop just past her reach from where she began', () => {
+    const banshee = at(1, 'banshee', 'ghost', 0, 0);
+    const deckhand = at(10, 'deckhand', 'island', 0, 4.000000000000001);
+    stepTroops({ tick: 5, siege: true, beachRadius: 60, wallRadius: 0, structures: [] }, [banshee, deckhand], null);
+    expect(banshee.struckAt).toBe(5);
+    expect(deckhand.hp).toBe(TROOPS.types.deckhand.hp - TROOPS.types.banshee.damage);
+  });
+
+  // Property 11's shrunk counterexample (Dec 3): the hound closed on the archer, and then the
+  // Buccaneer beside the archer jostled it 0.39 m further off. The hound did what it should.
+  it('a hound goes for the archer behind a buccaneer, not the buccaneer in front', () => {
+    const hound = at(1, 'hound', 'ghost', 0, 0);
+    const archer = at(10, 'archer', 'island', 0, 2.016666666666667);
+    const buccaneer = at(11, 'buccaneer', 'island', 0, 2);
+    stepTroops({ tick: 5, siege: true, beachRadius: 60, wallRadius: 0, structures: [] }, [hound, archer, buccaneer], null);
+    expect(hound.z).toBeGreaterThan(0.1);
+    expect([archer.hp, buccaneer.hp]).toEqual([TROOPS.types.archer.hp, TROOPS.types.buccaneer.hp]);
+  });
+
+  it('a siege fleet with a mix lands Bone Hounds and Wailing Banshees, and an old siege only Rattlers', () => {
+    const siege = (mix?: GhostTroop[]): BattleSetup => ({
+      seed: 4242,
+      mode: 'siege',
+      island: { radius: 45, living: true, level: 2, seed: 7, slotCount: 6, mineSlotCount: 0 },
+      defenses: [],
+      loadout: { hull: 400, cannon: 1, salt: 0, barrel: 0, bats: 0, mortar: 0, gunner: 'none', navigator: 'none' },
+      fleet: { count: 2, level: 1 },
+      timeLimitSeconds: 120,
+      garrison: { buccaneer: 1 },
+      boarders: 3,
+      ...(mix ? { boarderMix: mix } : {}),
+    });
+    const landed = (setup: BattleSetup) => {
+      let s = createBattle(setup);
+      for (let k = 0; k < 3000 && s.boarded.length < 2 && !s.result; k++) s = stepBattle(s, { rudder: 0, sailLevel: 0, flags: 0, target: 0 });
+      return s.troops.filter((t) => t.side === 'ghost').map((t) => t.type).sort();
+    };
+    expect(landed(siege(['hound', 'banshee']))).toEqual(['banshee', 'banshee', 'hound', 'hound', 'hound', 'hound']);
+    expect(landed(siege())).toEqual(['rattler', 'rattler', 'rattler', 'rattler', 'rattler', 'rattler']);
+  }, 60_000);
 });

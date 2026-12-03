@@ -37,6 +37,7 @@ import {
   stepTroops,
   troopTotal,
   type Gate,
+  type GhostTroop,
   type Troop,
   type TroopCounts,
   type TroopEvent,
@@ -144,6 +145,8 @@ export interface BattleSetup {
   readonly walls?: BattleWalls;
   /** Ghost troops each ghost ship lands in a siege. */
   readonly boarders?: number;
+  /** The kinds those boarders come in, taken in turn (landing-parties 9.3). Missing means Bone Rattlers, as before. */
+  readonly boarderMix?: readonly GhostTroop[];
   readonly modifiers?: BattleModifiers;
   /** A kraken rises off the island (sieges only), at this level. */
   readonly kraken?: { readonly level: number };
@@ -372,8 +375,8 @@ const crewState = (c: unknown): CrewState => (c === 'living' || c === 'ghost' ? 
 const at = <T>(list: readonly T[], level: number): T => list[clamp(level, 1, list.length) - 1] as T;
 
 /** The troop parts of a setup, cleaned. Fields a setup leaves out stay out, so older setups play as before. */
-function troopFields(raw: BattleSetup): Pick<BattleSetup, 'party' | 'garrison' | 'walls' | 'boarders'> {
-  const out: { party?: TroopCounts; garrison?: TroopCounts; walls?: BattleWalls; boarders?: number } = {};
+function troopFields(raw: BattleSetup): Pick<BattleSetup, 'party' | 'garrison' | 'walls' | 'boarders' | 'boarderMix'> {
+  const out: { party?: TroopCounts; garrison?: TroopCounts; walls?: BattleWalls; boarders?: number; boarderMix?: GhostTroop[] } = {};
   const living = raw.island.living === true;
   const radius = clamp(finiteOr(raw.island.radius, 40), 15, 80);
   if (raw.party !== undefined) out.party = cleanCounts(raw.party, false);
@@ -396,6 +399,8 @@ function troopFields(raw: BattleSetup): Pick<BattleSetup, 'party' | 'garrison' |
     out.walls = { radius: wallRadius, gateX: gx, gateZ: gz, gateHp: clamp(finiteOr(w.gateHp, 300), 1, 5000) };
   }
   if (raw.boarders !== undefined && raw.mode === 'siege') out.boarders = clamp(Math.round(finiteOr(raw.boarders, 0)), 0, 6);
+  // Ghost kinds only, at most six; anything else is dropped (an empty mix means Rattlers).
+  if (Array.isArray(raw.boarderMix) && raw.mode === 'siege') out.boarderMix = raw.boarderMix.filter(isGhostTroop).slice(0, 6);
   // An ambush at sea has no troops and no walls.
   if (raw.mode === 'ambush') return {};
   return out;
@@ -848,6 +853,17 @@ function troopTarget(t: Troop): Target {
   return { id: t.id, cls: isGhostTroop(t.type) ? 'ghost' : 'living', x: t.x, z: t.z, vx: 0, vz: 0, radius: TROOPS.hitRadius, reach: 0 };
 }
 
+/** The kinds of `n` boarders: the mix taken in turn, or Bone Rattlers when there is none (as in every older setup). */
+export function boarderCounts(mix: readonly GhostTroop[] | undefined, n: number): TroopCounts {
+  const kinds = mix && mix.length > 0 ? mix : (['rattler'] as const);
+  const out: TroopCounts = {};
+  for (let k = 0; k < n; k++) {
+    const type = kinds[k % kinds.length]!;
+    out[type] = (out[type] ?? 0) + 1;
+  }
+  return out;
+}
+
 /** At most `room` troops from some counts, taking types in a fixed order. */
 function capCounts(counts: TroopCounts, room: number): TroopCounts {
   const out: TroopCounts = {};
@@ -974,7 +990,7 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
       const d = Math.max(1e-6, Math.hypot(g.ship.x, g.ship.z));
       const spot = shaped ? landingSpot(shaped.beach, g.ship.x, g.ship.z, 0.95) : { x: (g.ship.x / d) * beach * 0.95, z: (g.ship.z / d) * beach * 0.95 };
       const { x, z } = spot;
-      const group = spawnGroup({ rattler: n }, 'ghost', x, z, 2, nextId, troopRng, beach, shaped?.beach);
+      const group = spawnGroup(boarderCounts(setup.boarderMix, n), 'ghost', x, z, 2, nextId, troopRng, beach, shaped?.beach);
       nextId += group.length;
       troops.push(...group);
       events.push({ type: 'landed', x, z, count: group.length });

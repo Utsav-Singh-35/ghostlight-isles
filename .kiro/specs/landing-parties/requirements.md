@@ -90,7 +90,19 @@ Captains now have a crew of fighters as well as a ship. Each crew member is post
 #### Acceptance Criteria
 1. WHILE the ship is at sea, THE Renderer SHALL show each troop of the captain's crew ashore walking about Last Light: to a random spot on its land (any plot it owns), a pause, then another spot.
 2. A walking troop SHALL stay on dry land, keep clear of the lighthouse, the barracks, the dock and every defense, and walk only along paths that stay on land and clear of them, so it never crosses water or walks through a building.
-3. THE Renderer SHALL only draw the walks; they change nothing in the game.## Out of scope
+3. THE Renderer SHALL only draw the walks; they change nothing in the game.### Requirement 9: More of the dead
+**User Story:** As a captain storming forts and holding Last Light, I want the dead to come in more shapes, so that each fight asks something different of my crew.
+#### Acceptance Criteria
+1. THE Battle SHALL have two more ghost troops. A **Bone Hound** is fast and goes first for the enemy's ranged troops and Surgeons in sight, then for any troop. A **Wailing Banshee**'s wail hurts and slows every enemy troop within `TROOPS.wailRadius` of her, and nobody else.
+2. THE forts from level 2 up SHALL hold Bone Hounds, and from level 4 up Wailing Banshees too (`TROOPS.fortGarrison`).
+3. WHEN a ghost ship lands its boarders in a siege, THE Battle SHALL take their kinds in turn from the setup's `boarderMix`. A setup without one SHALL land Bone Rattlers only, as before, so old sieges replay exactly.
+4. THE Server SHALL give a siege a boarder mix by its fleet's level: Rattlers at level 1, Hounds too from level 2, Banshees too from level 3.
+### Requirement 10: The dead show their bones
+**User Story:** As a player watching a fight, I want to see what the ghosts are under their shrouds, so that the dead look dead.
+#### Acceptance Criteria
+1. WHILE a ghost troop that isn't a skeleton already (a Drowned Grabber, a Wraith Archer or a Wailing Banshee) is attacking, THE Renderer SHALL draw its skeleton glowing through a fainter body, brightest at each blow.
+2. Skeletons already (Bone Rattlers, Headless Bosuns and Bone Hounds) SHALL flare brighter at each blow instead.
+3. THE Renderer SHALL draw only; no rule changes.## Out of scope
 - Giving troops orders. They choose their own targets; the captain chooses only when to land (L) and can watch the fight ashore (C).
 - Landing twice, or taking troops back aboard during a battle.
 - Landing in a siege or an ambush. A siege's party stays aboard, where its Deckhands still patch the hull; an ambush has no troops at all.

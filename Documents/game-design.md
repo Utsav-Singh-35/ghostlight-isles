@@ -120,7 +120,7 @@ Recruit fighters at the **Tavern** (base panel) and post each one **aboard** (th
 | Anchor Brute | 480 | 30 every 2 s, splash | 5 | 300 gold + 15 ecto | Smashes towers, the gate and the keep; ignores troops. Home level 2 |
 | Ship's Surgeon | 50 | none | 2 | 110 gold | Heals the most hurt ally within 6 m, 10/s |
 
-**Forts' ghost troops** guard the space inside the walls: Bone Rattlers (50 health), Drowned Grabbers (90, slow what they hit), Wraith Archers (30, 12 m) and Headless Bosuns (400, heavy swings). Level 1 has 3 Rattlers; level 5 has 6 Rattlers, 3 Grabbers, 3 Wraith Archers and 2 Bosuns. The wall has **one gate** (250 to 700 health by level); no troop crosses the wall until it falls.
+**Forts' ghost troops** guard the space inside the walls: Bone Rattlers (50 health), Drowned Grabbers (90, slow what they hit), Wraith Archers (30, 12 m), Headless Bosuns (400, heavy swings), Bone Hounds (40, fast, and they go first for Lantern Archers and Surgeons in sight) and Wailing Banshees (70; each wail hurts and slows every enemy troop within 4 m of her). Level 1 has 3 Rattlers; level 2 adds a Grabber and a Hound; level 5 has 6 Rattlers, 3 Grabbers, 3 Wraith Archers, 2 Bosuns, 3 Hounds and 2 Banshees. Ghost boarders in a siege come by the fleet's level: Rattlers at level 1, Hounds too from level 2, Banshees too from level 3. While a Grabber, a Wraith or a Banshee fights, its skeleton glows through its body; the skeletons flare at each blow. The wall has **one gate** (250 to 700 health by level); no troop crosses the wall until it falls.
 
 **Landing:** press **L** within **25 m** of the shore (**60 m** with a support boat afloat). Everyone aboard but the Deckhands rows ashore 3 s later, once per battle. Towers fire at troops too, at half damage.
 

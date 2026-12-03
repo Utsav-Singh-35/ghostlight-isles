@@ -242,6 +242,69 @@ function bosun(): THREE.BufferGeometry {
   return b.build();
 }
 
+/** A skeletal hound: four bone legs, a spine, hanging ribs, a long skull with ghost fire for eyes, a curled tail. */
+function hound(): THREE.BufferGeometry {
+  const b = new MeshBuilder();
+  for (const [x, z] of [[-0.17, 0.4], [0.17, 0.4], [-0.17, -0.42], [0.17, -0.42]] as const) b.add(new THREE.BoxGeometry(0.07, 0.64, 0.07), BONE, placed([x, 0.32, z]));
+  for (let k = 0; k < 6; k++) b.add(new THREE.BoxGeometry(0.1, 0.1, 0.13), BONE, placed([0, 0.72 + Math.sin(k * 0.7) * 0.03, -0.5 + k * 0.19]));
+  for (let k = 0; k < 4; k++) b.add(new THREE.TorusGeometry(0.19, 0.025, 4, 10, Math.PI), BONE, placed([0, 0.7, -0.14 + k * 0.12], [0, 0, Math.PI]));
+  b.add(new THREE.BoxGeometry(0.22, 0.2, 0.36), BONE, placed([0, 0.88, 0.66]));
+  b.add(new THREE.BoxGeometry(0.16, 0.06, 0.28), BONE, placed([0, 0.74, 0.72], [0.28, 0, 0]));
+  for (const s of [-1, 1]) {
+    b.add(new THREE.SphereGeometry(0.045, 5, 4), TEAM, placed([s * 0.07, 0.92, 0.84]));
+    b.add(new THREE.ConeGeometry(0.05, 0.18, 4), BONE, placed([s * 0.08, 1.04, 0.55]));
+  }
+  for (let k = 0; k < 4; k++) b.add(new THREE.BoxGeometry(0.06, 0.06, 0.1), BONE, placed([0, 0.78 + k * 0.07, -0.62 - k * 0.07]));
+  // A collar of ghost light.
+  b.add(new THREE.TorusGeometry(0.13, 0.03, 4, 10), TEAM, placed([0, 0.82, 0.48]));
+  return b.build();
+}
+
+/** A woman of mist floating off the ground: a torn gown, hair streaming back, one arm reaching out, her mouth open in a wail. */
+function banshee(): THREE.BufferGeometry {
+  const b = new MeshBuilder();
+  const mist = '#8FB8AA';
+  b.add(new THREE.ConeGeometry(0.46, 1.3, 9, 1, true), mist, placed([0, 0.88, 0], [Math.PI, 0, 0]));
+  b.add(new THREE.CylinderGeometry(0.16, 0.3, 0.62, 8), mist, placed([0, 1.55, 0]));
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2;
+    b.add(new THREE.BoxGeometry(0.06, 0.42, 0.04), TEAM, placed([Math.sin(a) * 0.12, 0.2, Math.cos(a) * 0.12], [0.25, a, 0]));
+  }
+  b.add(new THREE.SphereGeometry(0.17, 8, 6), '#C8D8D0', placed([0, 2.0, 0.02]));
+  for (let k = 0; k < 5; k++) b.add(new THREE.BoxGeometry(0.06, 0.72, 0.05), '#DDE8E2', placed([-0.12 + k * 0.06, 1.78, -0.15], [-0.38, 0, 0]));
+  for (const s of [-1, 1]) b.add(new THREE.SphereGeometry(0.035, 5, 4), TEAM, placed([s * 0.06, 2.03, 0.15]));
+  b.add(new THREE.SphereGeometry(0.06, 6, 5), '#0A120E', placed([0, 1.92, 0.15], [0, 0, 0], [1, 1.5, 0.6]));
+  b.add(new THREE.BoxGeometry(0.07, 0.62, 0.07), mist, placed([-0.3, 1.6, 0.2], [-1.0, 0, 0.5]));
+  return b.build();
+}
+
+/**
+ * The bones inside a ghost that isn't a skeleton already, shown glowing through its body while it
+ * fights (landing-parties 10.1). White, so each instance takes its glow colour; the eye holes are black,
+ * which adds no light.
+ */
+function hiddenSkeleton(height: number, legs: boolean): THREE.BufferGeometry {
+  const b = new MeshBuilder();
+  const s = height / 1.7;
+  const W = '#FFFFFF';
+  if (legs) for (const x of [-0.12, 0.12]) b.add(new THREE.BoxGeometry(0.06, 0.8 * s, 0.06), W, placed([x, 0.42 * s, 0]));
+  b.add(new THREE.BoxGeometry(0.34, 0.08, 0.12), W, placed([0, 0.86 * s, 0]));
+  b.add(new THREE.BoxGeometry(0.05, 0.62 * s, 0.05), W, placed([0, 1.15 * s, 0]));
+  for (let r = 0; r < 4; r++) b.add(new THREE.BoxGeometry(0.36 - r * 0.04, 0.035, 0.18), W, placed([0, (1.05 + r * 0.1) * s, 0.02]));
+  for (const x of [-1, 1]) b.add(new THREE.BoxGeometry(0.05, 0.55 * s, 0.05), W, placed([x * 0.22, 1.2 * s, 0.04], [0, 0, x * 0.25]));
+  b.add(new THREE.SphereGeometry(0.15, 7, 5), W, placed([0, 1.62 * s, 0.02]));
+  for (const x of [-1, 1]) b.add(new THREE.SphereGeometry(0.045, 4, 3), '#000000', placed([x * 0.055, 1.64 * s, 0.13]));
+  return b.build();
+}
+
+/** Ghosts whose bones show while they attack, and how tall the bones are. Skeletons already flare instead. */
+const HIDDEN_BONES: Partial<Record<TroopType, () => THREE.BufferGeometry>> = {
+  grabber: () => hiddenSkeleton(1.6, true),
+  wraithArcher: () => hiddenSkeleton(2.0, false),
+  banshee: () => hiddenSkeleton(2.0, false),
+};
+const BONY: ReadonlySet<TroopType> = new Set<TroopType>(['rattler', 'bosun', 'hound']);
+
 // ---- Weapon arms: drawn apart from the body so they can wind up and strike ------------
 
 /**
@@ -345,6 +408,13 @@ const ARMS: Partial<Record<TroopType, () => WeaponArm>> = {
     w.add(new THREE.BoxGeometry(0.11, 1.3, 0.26), STEEL, placed([0, 1.6, 0.08]), 0.75);
     return { geometry: w.build(), pivot: [0.62, 2.35, 0.2], swing: SMASH };
   },
+  // The banshee raises her arm and its claws of ghost light as she wails.
+  banshee: () => {
+    const w = new MeshBuilder();
+    w.add(new THREE.BoxGeometry(0.07, 0.62, 0.07), '#8FB8AA', placed([0, 0.31, 0]));
+    for (const x of [-0.04, 0, 0.04]) w.add(new THREE.BoxGeometry(0.02, 0.16, 0.02), TEAM, placed([x, 0.7, 0], [0, 0, x * 4]));
+    return { geometry: w.build(), pivot: [0.28, 1.78, 0.04], swing: LIFT };
+  },
 };
 
 /** The arm's angle about the shoulder (and roll, and draw), `since` seconds after the last blow, for a troop striking every `period` seconds. */
@@ -391,6 +461,8 @@ const BUILDERS: Readonly<Record<TroopType, () => THREE.BufferGeometry>> = {
   grabber,
   wraithArcher,
   bosun,
+  hound,
+  banshee,
   // The captain is drawn from his own model (captainFigure.ts); this stands in only if it can't load.
   captain: buccaneer,
 };
@@ -479,6 +551,11 @@ export class TroopSet {
   private readonly slashes: THREE.InstancedMesh;
   private readonly shocks: THREE.InstancedMesh;
   private readonly blows: Blow[] = [];
+  /** Glowing bones for ghosts that hide them, drawn only while they fight (landing-parties 10). */
+  private readonly boneMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  private readonly bones = new Map<TroopType, THREE.InstancedMesh>();
+  private readonly boneGlow = new THREE.Color(PALETTE.spectral);
+  private readonly boneColor = new THREE.Color();
   private readonly matrix = new THREE.Matrix4();
   private readonly armMatrix = new THREE.Matrix4();
   private readonly local = new THREE.Matrix4();
@@ -523,6 +600,16 @@ export class TroopSet {
         if (ghost) armMesh.renderOrder = 3;
         this.group.add(armMesh);
         this.arms.set(type, { mesh: armMesh, pivot: new THREE.Matrix4().makeTranslation(arm.pivot[0], arm.pivot[1], arm.pivot[2]), swing: arm.swing, pivotPoint: arm.pivot });
+      }
+      const bones = HIDDEN_BONES[type];
+      if (bones) {
+        const boneMesh = new THREE.InstancedMesh(bones(), this.boneMaterial, capacity);
+        for (let i = 0; i < capacity; i++) boneMesh.setColorAt(i, this.boneGlow);
+        boneMesh.count = 0;
+        boneMesh.frustumCulled = false;
+        boneMesh.renderOrder = 4;
+        this.group.add(boneMesh);
+        this.bones.set(type, boneMesh);
       }
     }
     const make = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number, order: number) => {
@@ -577,6 +664,7 @@ export class TroopSet {
   ): void {
     const before = new Map(prev.map((t) => [t.id, t]));
     const counts = new Map<TroopType, number>();
+    const boneCounts = new Map<TroopType, number>();
     let rings = 0;
     let diamonds = 0;
     let bars = 0;
@@ -638,7 +726,21 @@ export class TroopSet {
       this.color.copy(TEAM_COLORS[team]);
       if (t.dead) this.color.lerp(this.dark, Math.min(1, fallen));
       if (sinceHit < 0.12) this.color.lerp(this.white, 0.75 * (1 - sinceHit / 0.12));
+      // The dead show their bones as they fight (landing-parties 10): through a dimmed body, or a skeleton's flare.
+      const flash = !t.dead && since >= 0 && since < 0.25 ? 1 - since / 0.25 : 0;
+      const boneMesh = this.bones.get(t.type);
+      const showBones = boneMesh !== undefined && engaged && seatedAt === undefined;
+      if (showBones) this.color.multiplyScalar(0.55);
+      else if (BONY.has(t.type) && flash > 0) this.color.lerp(this.white, 0.45 * flash);
       mesh.setColorAt(index, this.color);
+      if (showBones) {
+        const b = boneCounts.get(t.type) ?? 0;
+        if (b < this.capacity) {
+          boneMesh.setMatrixAt(b, this.matrix);
+          boneMesh.setColorAt(b, this.boneColor.copy(this.boneGlow).multiplyScalar(0.6 + flash * 1.4));
+          boneCounts.set(t.type, b + 1);
+        }
+      }
 
       // The weapon arm, swung about the shoulder in time with the blows.
       const arm = this.arms.get(t.type);
@@ -691,6 +793,7 @@ export class TroopSet {
       const arm = this.arms.get(type);
       if (arm) this.finish(arm.mesh, n);
     }
+    for (const [type, mesh] of this.bones) this.finish(mesh, boneCounts.get(type) ?? 0);
     this.finish(this.rings, rings);
     this.finish(this.diamonds, diamonds);
     this.finish(this.barBack, bars);
@@ -782,6 +885,8 @@ export class TroopSet {
   dispose(): void {
     for (const mesh of this.meshes.values()) mesh.geometry.dispose();
     for (const arm of this.arms.values()) arm.mesh.geometry.dispose();
+    for (const mesh of this.bones.values()) mesh.geometry.dispose();
+    this.boneMaterial.dispose();
     for (const mesh of [this.rings, this.diamonds, this.barBack, this.barFill, this.arrowMesh, this.slashes, this.shocks]) mesh.geometry.dispose();
     this.living.dispose();
     this.ghostly.dispose();

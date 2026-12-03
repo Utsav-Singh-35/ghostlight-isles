@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FLAG, runBattle, type BattleSetup, type BattleState, type InputEvent } from './battle';
 import { CAPTAIN } from './balance';
-import { fortSetup, type DefenseType, type PlacedDefense } from './layout';
+import { fortDifficulty, fortSetup, type DefenseType, type PlacedDefense } from './layout';
 import { createRng, hashSeed } from './rng';
 import { ambushSetup } from './sea';
 import { generateWorld } from './world';
@@ -12,6 +12,15 @@ import { generateWorld } from './world';
  * replaying battles that started before an update. Each fingerprint hashes everything a battle
  * decides: the result, the ships, the structures, every troop and the captain.
  */
+/** The forts' ghost garrisons by level when these battles were recorded (Dec 2), before Bone Hounds and Wailing Banshees. */
+const RECORDED_GARRISONS = [
+  { rattler: 3 },
+  { rattler: 4, grabber: 1 },
+  { rattler: 4, grabber: 2, wraithArcher: 2 },
+  { rattler: 5, grabber: 2, wraithArcher: 3, bosun: 1 },
+  { rattler: 6, grabber: 3, wraithArcher: 3, bosun: 2 },
+];
+
 const GOLDEN: readonly string[] = [
   'a1e0c068',
   '91f4fae0',
@@ -84,7 +93,8 @@ function goldenSetup(n: number): BattleSetup {
     // The island as it was before shapes: round. (Shaped forts are tested in shape.test.ts.)
     const { shape: _shape, ...island } = world.islands[1 + (n % (world.islands.length - 1))]!;
     void _shape;
-    return { ...fortSetup(island, loadout, seed, party), ...captain };
+    // The garrison as it was recorded: a saved setup carries its own, so newer fort tables don't touch it.
+    return { ...fortSetup(island, loadout, seed, party), garrison: { ...RECORDED_GARRISONS[fortDifficulty(island) - 1]! }, ...captain };
   }
   const defenses: PlacedDefense[] = [];
   for (let s = 0; s < rng.int(1, 6); s++) defenses.push({ type: rng.pick(TOWERS), level: rng.pick([1, 2, 3] as const), slot: s });

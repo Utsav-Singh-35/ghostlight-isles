@@ -1,6 +1,6 @@
 // Art review: screenshots of practice scenarios and the open sea, for checking a rendering change.
 // Build first (npm run build). Usage: npm run shots -- <outDir> [fort1..fort5 | low5 | land1..land5 | sea | base
-// | lineup | zoomline | kraken | ambush | flare | costume | <any scenario name>]
+// | lineup | zoomline | zoomghosts | kraken | ambush | flare | costume | <any scenario name>]
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright-core';
@@ -26,13 +26,27 @@ async function open(query) {
 
 try {
   for (const what of wanted) {
-    if (what === 'zoomline') {
+    if (what === 'zoomline' || what === 'zoomghosts') {
+      // zoomghosts drags the view across to the dead at the left end of the row first.
       const page = await open('?calm&scenario=lineup');
       await sleep(2500);
+      if (what === 'zoomghosts') {
+        await page.mouse.move(380, 420);
+        await page.mouse.down();
+        await page.mouse.move(760, 420, { steps: 14 });
+        await page.mouse.up();
+        await sleep(800);
+        // Turn the view a little, so the four-legged hound shows its side.
+        await page.mouse.move(640, 420);
+        await page.mouse.down({ button: 'right' });
+        await page.mouse.move(520, 420, { steps: 10 });
+        await page.mouse.up({ button: 'right' });
+        await sleep(800);
+      }
       await page.mouse.move(640, 360);
       for (let k = 0; k < 6; k++) { await page.mouse.wheel(0, -400); await sleep(80); }
       await sleep(2000);
-      for (let k = 0; k < 3; k++) { await page.screenshot({ path: join(out, `zoomline-${k}.png`) }); await sleep(450); }
+      for (let k = 0; k < 3; k++) { await page.screenshot({ path: join(out, `${what}-${k}.png`) }); await sleep(450); }
       await page.close();
       continue;
     }

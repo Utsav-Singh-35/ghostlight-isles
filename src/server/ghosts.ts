@@ -27,6 +27,8 @@ export function siegeSetup(profile: Profile, seed: number): BattleSetup {
     party: crewOf(profile).ship,
     garrison: crewOf(profile).island,
     boarders: TROOPS.boarders[fleetFor(profile).level - 1] ?? 1,
+    // Stronger fleets send Bone Hounds and Wailing Banshees ashore too (landing-parties 9.4).
+    boarderMix: [...(TROOPS.boarderMix[fleetFor(profile).level - 1] ?? ['rattler'])],
     captain: true,
   };
 }

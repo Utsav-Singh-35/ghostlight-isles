@@ -22,3 +22,8 @@
 - [x] 5. The crew about Last Light: walking the island instead of round the barracks (Dec 3, owner's request)
   - _Requirements: 8.1 to 8.3_
   - [x]* 5.1 Property 9
+- [x] 6. More of the dead: Bone Hounds and Wailing Banshees, in forts and siege boarders (Dec 3, owner's request)
+  - _Requirements: 9.1 to 9.4_
+  - [x]* 6.1 Properties 10, 11, 12
+- [x] 7. The dead show their bones while they attack
+  - _Requirements: 10.1 to 10.3_

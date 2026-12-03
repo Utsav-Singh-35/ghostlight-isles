@@ -20,6 +20,9 @@ import { sampleWaveHeight } from './waves';
 import { TentacleSet } from './tentacles';
 import { GHOST_TROOPS, TROOP_TYPES, isGhostTroop, type Troop, type TroopType } from '../sim/troops';
 
+/** Troops whose blows send a shockwave along the ground: heavy swings, and a banshee's wail. */
+const HEAVY_BLOWS: ReadonlySet<TroopType> = new Set<TroopType>(['brute', 'bosun', 'banshee']);
+
 /** Whose a troop is, as the player sees it: the dead are ghosts; in a siege the garrison is yours, in an assault the attackers are. */
 export function teamOf(t: Troop, siege: boolean): Team {
   // The dead raised by Dead Man's Call fight on as ghosts.
@@ -640,7 +643,8 @@ export class BattleLayer {
         }
         else {
           const striker = state.troops.find((t) => t.id === e.id);
-          const heavy = e.troop === 'brute' || e.troop === 'bosun';
+          // Heavy swings, and a banshee's wail, send a shockwave along the ground.
+          const heavy = HEAVY_BLOWS.has(e.troop);
           this.troops.blow(e.x, e.z, e.toX, e.toZ, striker ? teamOf(striker, state.setup.mode === 'siege') : ghost ? 'ghost' : 'mine', heavy, this.clock, this.heightAt);
           b.spawn(ghost ? 'spirit' : 'sparks', (e.x + e.toX) / 2, y, (e.z + e.toZ) / 2, heavy ? 0.7 : 0.35, heavy ? 0.4 : 0.25);
           if (heavy) b.spawn('smoke', e.toX, this.heightAt(e.toX, e.toZ) + 0.4, e.toZ, 0.8, 0.6);

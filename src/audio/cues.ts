@@ -1,4 +1,5 @@
 import type { BattleEvent } from '../sim/battle';
+import type { TroopType } from '../sim/troops';
 
 /** Every sound a battle can make. */
 export type CueName =
@@ -59,6 +60,9 @@ const PAN_DISTANCE = 40;
 export const MAX_PAN = 0.8;
 
 /** Which sound an event makes, or null for none. `islandRadius` tells shots that land ashore from splashes. */
+/** Troops whose blows have a sound of their own; the rest thud (ranged) or hit. */
+const STRIKE_CUES: Partial<Record<TroopType, CueName>> = { banshee: 'ghostWail', wraithArcher: 'zap' };
+
 export function cueOf(event: BattleEvent, islandRadius: number): CueName | null {
   if (event.type === 'fire') {
     if (event.kind === 'ball') return 'cannon';
@@ -83,7 +87,7 @@ export function cueOf(event: BattleEvent, islandRadius: number): CueName | null 
   if (event.type === 'powder') return 'explosion';
   if (event.type === 'bats') return 'bats';
   // Troops ashore: blades and arrows, a Powder Monkey's keg, and the gate giving way.
-  if (event.type === 'strike') return event.ranged ? (event.troop === 'wraithArcher' ? 'zap' : 'thud') : 'hit';
+  if (event.type === 'strike') return STRIKE_CUES[event.troop] ?? (event.ranged ? 'thud' : 'hit');
   if (event.type === 'blast' || event.type === 'gate') return 'explosion';
   if (event.type === 'grapeshot') return 'tower';
   if (event.type === 'landed') return 'splash';

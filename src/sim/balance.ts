@@ -390,6 +390,10 @@ export const TROOPS = {
     grabber: { hp: 90, damage: 7, range: 1.6, cooldownSeconds: 1, speed: 2.6, space: 1, cost: { gold: 0, ectoplasm: 0 }, minHome: 9 },
     wraithArcher: { hp: 30, damage: 8, range: 12, cooldownSeconds: 1.3, speed: 3.2, space: 1, cost: { gold: 0, ectoplasm: 0 }, minHome: 9 },
     bosun: { hp: 400, damage: 28, range: 2.2, cooldownSeconds: 2, speed: 2.0, space: 3, cost: { gold: 0, ectoplasm: 0 }, minHome: 9 },
+    /** Fast, and goes first for ranged troops and Surgeons in sight. */
+    hound: { hp: 40, damage: 9, range: 1.4, cooldownSeconds: 0.8, speed: 5.0, space: 1, cost: { gold: 0, ectoplasm: 0 }, minHome: 9 },
+    /** Her wail hurts and slows every enemy troop within TROOPS.wailRadius of her. */
+    banshee: { hp: 70, damage: 7, range: 3.5, cooldownSeconds: 2.2, speed: 2.4, space: 1, cost: { gold: 0, ectoplasm: 0 }, minHome: 9 },
   },
   /** Space aboard by hull level, and ashore by home level. */
   shipSpace: [8, 12, 16],
@@ -433,11 +437,15 @@ export const TROOPS = {
   /** A fort's ghost troops by fort level − 1. */
   fortGarrison: [
     { rattler: 3 },
-    { rattler: 4, grabber: 1 },
-    { rattler: 4, grabber: 2, wraithArcher: 2 },
-    { rattler: 5, grabber: 2, wraithArcher: 3, bosun: 1 },
-    { rattler: 6, grabber: 3, wraithArcher: 3, bosun: 2 },
+    { rattler: 4, grabber: 1, hound: 1 },
+    { rattler: 4, grabber: 2, wraithArcher: 2, hound: 2 },
+    { rattler: 5, grabber: 2, wraithArcher: 3, bosun: 1, hound: 2, banshee: 1 },
+    { rattler: 6, grabber: 3, wraithArcher: 3, bosun: 2, hound: 3, banshee: 2 },
   ],
+  /** A Wailing Banshee's wail hurts and slows every enemy troop this close to her, metres. */
+  wailRadius: 4,
+  /** The kinds a siege's boarders come in, taken in turn, by the ghost fleet's level − 1. */
+  boarderMix: [['rattler'], ['rattler', 'hound'], ['rattler', 'hound', 'banshee'], ['rattler', 'hound', 'banshee'], ['rattler', 'hound', 'banshee', 'hound']],
   /** Ghost boarders each ghost ship lands in a siege, by fleet level − 1. */
   boarders: [1, 2, 2, 3, 3],
   /** At most this many troops in one battle. */

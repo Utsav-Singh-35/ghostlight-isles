@@ -8,12 +8,13 @@ import type { Rng } from './rng';
 import { toLand, type Disc } from './shape';
 
 export type LivingTroop = 'deckhand' | 'buccaneer' | 'shieldbearer' | 'archer' | 'powderMonkey' | 'brute' | 'surgeon';
-export type GhostTroop = 'rattler' | 'grabber' | 'wraithArcher' | 'bosun';
+export type GhostTroop = 'rattler' | 'grabber' | 'wraithArcher' | 'bosun' | 'hound' | 'banshee';
 /** The captain ashore is a troop too, but never one you recruit, count or lose. */
 export type TroopType = LivingTroop | GhostTroop | 'captain';
 
 export const LIVING_TROOPS: readonly LivingTroop[] = ['deckhand', 'buccaneer', 'shieldbearer', 'archer', 'powderMonkey', 'brute', 'surgeon'];
-export const GHOST_TROOPS: readonly GhostTroop[] = ['rattler', 'grabber', 'wraithArcher', 'bosun'];
+// New kinds go at the end, so older ones keep their place in spawn order (and battles replay as before).
+export const GHOST_TROOPS: readonly GhostTroop[] = ['rattler', 'grabber', 'wraithArcher', 'bosun', 'hound', 'banshee'];
 export const TROOP_TYPES: readonly TroopType[] = [...LIVING_TROOPS, ...GHOST_TROOPS];
 
 export const TROOP_NAMES: Readonly<Record<TroopType, string>> = {
@@ -28,6 +29,8 @@ export const TROOP_NAMES: Readonly<Record<TroopType, string>> = {
   grabber: 'Drowned Grabber',
   wraithArcher: 'Wraith Archer',
   bosun: 'Headless Bosun',
+  hound: 'Bone Hound',
+  banshee: 'Wailing Banshee',
   captain: 'Captain',
 };
 
@@ -279,14 +282,20 @@ export function stepTroops(world: TroopWorld, troops: Array<Mutable<Troop>>, gat
       case 'wraithArcher':
         foes = troopFoes.length > 0 ? troopFoes : structureFoes;
         break;
+      case 'hound': {
+        // Bone Hounds run down the back line: ranged troops and Surgeons in sight, before anyone else.
+        const backLine = enemyTroops.filter((o) => (RANGED(o.type) || o.type === 'surgeon') && Math.hypot(o.x - t.x, o.z - t.z) <= TROOPS.sight);
+        foes = backLine.length > 0 ? backLine.map((o) => ({ kind: 'troop' as const, id: o.id, x: o.x, z: o.z, radius: 0.45 })) : [...troopFoes, ...structureFoes];
+        break;
+      }
       default:
         foes = [...troopFoes, ...structureFoes];
     }
-    // Defenders only leave their posts for enemy troops near them.
-    if (defender) foes = troopFoes.filter((f) => Math.hypot(f.x - t.postX, f.z - t.postZ) <= TROOPS.sight || Math.hypot(f.x - t.x, f.z - t.z) <= TROOPS.sight);
+    // Defenders only leave their posts for enemy troops near them (a hound keeps its back-line choice).
+    if (defender) foes = (t.type === 'hound' ? foes.filter((f) => f.kind === 'troop') : troopFoes).filter((f) => Math.hypot(f.x - t.postX, f.z - t.postZ) <= TROOPS.sight || Math.hypot(f.x - t.x, f.z - t.z) <= TROOPS.sight);
     let target = nearestOf(foes, t.x, t.z);
-    // An enemy Shieldbearer close by draws every troop that fights troops.
-    if (t.type !== 'brute' && t.type !== 'powderMonkey') {
+    // An enemy Shieldbearer close by draws every troop that fights troops (hounds slip past).
+    if (t.type !== 'brute' && t.type !== 'powderMonkey' && t.type !== 'hound') {
       const taunt = nearestOf(
         enemyTroops.filter((o) => o.type === 'shieldbearer' && Math.hypot(o.x - t.x, o.z - t.z) <= TROOPS.tauntRadius).map((o) => ({ kind: 'troop' as const, id: o.id, x: o.x, z: o.z, radius: 0.45 })),
         t.x,
@@ -325,6 +334,20 @@ export function stepTroops(world: TroopWorld, troops: Array<Mutable<Troop>>, gat
       for (const o of enemyTroops) if (Math.hypot(o.x - target.x, o.z - target.z) <= TROOPS.powderSplash) hurtTroop(o, TROOPS.powderTroopDamage);
       events.push({ type: 'blast', id: t.id, x: target.x, z: target.z });
       t.hp = 0;
+      continue;
+    }
+    if (t.type === 'banshee') {
+      // Her wail: every enemy troop near her is hurt and slowed; a structure or the gate takes the blow as usual.
+      for (const o of enemyTroops) {
+        if (Math.hypot(o.x - t.x, o.z - t.z) > TROOPS.wailRadius) continue;
+        hurtTroop(o, stats.damage);
+        o.slowedUntil = Math.max(o.slowedUntil, tick + ticksOf(TROOPS.grabSeconds));
+      }
+      if (target.kind === 'gate' && gate) gate.hp = Math.max(0, gate.hp - stats.damage);
+      else if (target.kind === 'structure') {
+        const s = enemyStructures.find((e) => e.id === target.id);
+        if (s) s.hp = Math.max(0, s.hp - stats.damage);
+      }
       continue;
     }
     if (target.kind === 'gate' && gate) {
