@@ -286,19 +286,19 @@ async function main() {
     await basePage.waitForFunction(() => /Lantern Archer: 1 aboard, 1 ashore/.test(document.querySelector('.base-panel')?.textContent ?? ''), null, { timeout: 10000 }).catch(() => {});
     check(/Lantern Archer: 1 aboard, 1 ashore/.test((await basePage.locator('.base-panel').textContent()) ?? ''), 'recruiting at the Tavern posts an Archer ashore');
     // base-building 3.5: a left drag on the island pans the base view; landing-parties 8: the crew walk about.
-    const crewBefore = await basePage.evaluate(() => window.__ghostlight.crew());
-    const camBefore = await basePage.evaluate(() => window.__ghostlight.camera());
+    const homeCrewBefore = await basePage.evaluate(() => window.__ghostlight.crew());
+    const baseCamBefore = await basePage.evaluate(() => window.__ghostlight.camera());
     await basePage.mouse.move(900, 380);
     await basePage.mouse.down();
     await basePage.mouse.move(1100, 520, { steps: 10 });
     await basePage.mouse.up();
     await sleep(2500);
-    const camAfter = await basePage.evaluate(() => window.__ghostlight.camera());
-    const panned = Math.hypot(camAfter.x - camBefore.x, camAfter.z - camBefore.z);
-    check(panned > 5, `a left drag pans the base view across Last Light (${panned.toFixed(1)} m)`);
-    const crewAfter = await basePage.evaluate(() => window.__ghostlight.crew());
-    const walked = crewAfter.filter((p, i) => crewBefore[i] && Math.hypot(p.x - crewBefore[i].x, p.z - crewBefore[i].z) > 1).length;
-    check(crewAfter.length >= 3 && walked >= 2, `the crew ashore walk about Last Light (${walked} of ${crewAfter.length} moved)`);
+    const baseCamAfter = await basePage.evaluate(() => window.__ghostlight.camera());
+    const basePanned = Math.hypot(baseCamAfter.x - baseCamBefore.x, baseCamAfter.z - baseCamBefore.z);
+    check(basePanned > 5, `a left drag pans the base view across Last Light (${basePanned.toFixed(1)} m)`);
+    const homeCrewAfter = await basePage.evaluate(() => window.__ghostlight.crew());
+    const homeCrewMoved = homeCrewAfter.filter((p, i) => homeCrewBefore[i] && Math.hypot(p.x - homeCrewBefore[i].x, p.z - homeCrewBefore[i].z) > 1).length;
+    check(homeCrewAfter.length >= 3 && homeCrewMoved >= 2, `the crew ashore walk about Last Light (${homeCrewMoved} of ${homeCrewAfter.length} moved)`);
     await basePage.keyboard.press('Tab');
     check(!(await basePage.locator('.base-panel').isVisible()), 'Tab closes the base panel again');
     await basePage.close();
