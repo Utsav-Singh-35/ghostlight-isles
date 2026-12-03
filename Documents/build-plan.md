@@ -38,3 +38,39 @@ Never cut: the Blood Moon, the ghost fleet, raids, the two-threat defense. They 
 - One commit per working feature, after `npm test`, `npm run typecheck`, `npm run build`, `npm run smoke` and `npm run check:assets` pass.
 - Commit messages say what the player can now do, for example "Add 3D night sea with a sailing ship".
 - Push to `origin main` after each commit. Netlify redeploys the live URL from `main`.
+
+## Dec 4: the owner's last list (waiting for the owner's go)
+Asked on Dec 4 at 1 AM IST. Each item gets its spec first, then code, tests, one commit and a push. Estimates are hours of work; about 13 hours fit before the 3 PM IST feature freeze.
+
+### Before the freeze
+- [ ] **D1 Fixes** (2 h)
+  - The captain can no longer walk through buildings on Last Light (lighthouse, barracks, dock, defenses, walls); the same check in battles. The owner's screenshot (Dec 3, 23:05) shows him inside the barracks roof.
+  - The Blood Moon lasts 6 minutes instead of 3 (`BLOOD_MOON` in `balance.ts`), shared and summoned.
+  - Two to three times as many defenders on the three demo islands (the owner found too few enemies in guest raids).
+- [ ] **D2 UI overhaul** (3.5 h): self-hosted OFL fonts (a display face for titles, a plain sans for text), one type scale, the same panels, buttons and key caps everywhere, a cleaner HUD layout, and the bottom-right corner kept clear of the Netlify badge.
+- [ ] **D3 Battle minimap, top right** (1.5 h): the island, walls and towers, every ship and boat, troops of both sides as dots (shapes as well as colours), live counts for each side, and arrows at the edge for enemies coming from off the map. The weapons move to a bar along the bottom. Shown in fort battles, raids and sieges.
+- [ ] **D4 Models** (5.5 h)
+  - Castle walls, towers and a gate round Last Light's keep from vinish.dev (CC BY 4.0), textures replaced by flat colours so they match the low-poly look and stay under 300 KB. This also covers the earlier "castle walls on the demo base" item.
+  - New ships for the sloop, brig and galleon, and the ghost fleet.
+  - The coin as the gold symbol in the HUD and as loot after battles; chests for fort treasure.
+  - Ships, coin and chests come from the owner's files if their licences allow it, else from Kenney's Pirate Kit and Watercraft Kit (CC0).
+
+### If the freeze moves to about 7 PM IST
+- [ ] **D5 Day after each Blood Moon** (4 h): 3 minutes of daylight after every Blood Moon, shared or summoned (cycle: Blood Moon 6 min, Day 3 min, night 5 min). By day the ghost fleet doesn't sail, fog-bank ambushes don't come, the fog thins, and the sun lights the sea and Last Light. Recovery: half of the troops lost defending Last Light in that Blood Moon come back at dawn, and the Tavern hires at half price until dusk. Battles keep their night look, so their visuals and replays don't change.
+
+### After the freeze, or after the hackathon
+- Escorts that follow behind, attack on K, and carry marines (sloop 2, brig 4, galleon 6).
+- The Ghost Captain boss on forts of level 2 and up.
+- Captain attacks: an Attack button on the captain card and a Shift spin attack.
+- The ten rivals rebuilt as bigger bases, and a script the owner runs to upgrade their own account.
+- Captured islands keep the troops left on them (in blue); their ships and gold become yours; half the coin from real players' islands.
+- Barren islands to settle: build there, train troops, and the island becomes yours.
+
+### Not used, and why
+- The Kingdom Hearts 2 Jack Sparrow model: ripped from a game ("Model ripped by Roxas358"), of a Disney Pirates of the Caribbean character. The content rules forbid both.
+- `Pirate.rar` (a realistic UE4 pirate character, 631 MB): its marketplace licence doesn't allow sharing the files from a public repo and site, its textures clash with the low-poly look, and one skinned mesh per troop would break the 150 draw-call budget.
+- The CGTrader pirate island pack and Sketchfab models: CGTrader's licence has the same problem, and Sketchfab downloads need a login. Kenney's CC0 Pirate Kit covers the same docks, huts, palisades and props.
+- `castle-with-keep.glb` (69 MB): the vinish.dev viewer's export with 13 large textures. The original files from the same page are 91 KB to 1.7 MB.
+
+### Hosting
+The "Powered by Netlify" badge comes from Netlify (new public projects on the Free plan since Aug 19, 2026), not from our code. Turn it off at Project configuration > General > Powered by Netlify badge. If the plan locks that setting, move to Vercel: one function that wraps the same handler, the repo imported on vercel.com, and the three environment variables set there.
