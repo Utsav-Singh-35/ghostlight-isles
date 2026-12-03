@@ -205,6 +205,15 @@ A captain owns up to **4 ships**, sails one as the **flagship** and up to **2 as
 - The client sends the seed and your inputs. The server replays the battle and rejects any result that doesn't match.
 - After being raided, an island gets **4 hours** of protection. The owner reads a raid report later.
 
+## The demo for guests (code)
+For guest accounts only, so a judge sees the whole game in minutes (`DEMO`, `.kiro/specs/guest-demo`).
+- **The demo base:** every new guest's Last Light starts at level 3 with all five plots of land, 16 of its 18 tower spots built (6 Cannon Towers, 5 Spirit Lanterns, 5 Bone Catapults, 60% of them at level 3 and the rest at level 2) and 5 of its 6 mine spots (level 2), spread over every hill by the placement rules. Two tower spots and one mine spot are left free to build on.
+- **The demo fleet:** a galleon flagship with a brig and a sloop as escorts; hull, cannons and Salt Shot at level 3, every other weapon at level 2 and two support boats; 20 troops aboard (one of every kind) and 13 ashore; 4,000 gold and 300 ectoplasm; no trial.
+- **Demo islands:** three big bases run by the game, each with its own coastline: Rhea Thorne (12 towers, 4 mines), Silas Wake (15 towers, 5 mines) and Bess Harrow (18 towers, 6 mines). Only demo guests see and raid them, at the top of the raid list. Their storage is like a level 3 rival's, and they are never protected, so every demo guest can raid them at any time.
+- **Kept apart:** demo guests raid demo islands, rivals and other demo guests only. Other captains never see or raid demo guests, and demo guests stay off other captains' leaderboards.
+- **Signing up:** a demo guest who signs up starts fresh, like every captain who started before the demo (level 1, one Cannon Tower, 600 gold, a brig). The demo base stays with guests.
+- `?fresh` in the address makes a new guest with the fresh start instead (for tests).
+
 ## The ghost fleet and the Blood Moon (code)
 - Every **8 minutes** (counted from the Unix epoch) the moon turns red for **3 minutes**, for every player at once. The sky, sea and fog turn red and the fog thickens.
 - When the Blood Moon rises, the fleet sails for **your** Last Light: a warning and a **20 s** countdown, then the siege (or press "Defend now"). After a siege the island **rests for 5 minutes**, so each Blood Moon brings one siege and the next one still comes.

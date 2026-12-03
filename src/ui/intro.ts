@@ -4,8 +4,8 @@ export interface Intro {
   /** Hides the title screen with a fade. Safe to call more than once. */
   hide(): void;
   readonly visible: boolean;
-  /** Shows who is signed in, or the Sign up and Log in buttons for a guest (null). */
-  setAccount(username: string | null): void;
+  /** Shows who is signed in, or the Sign up and Log in buttons for a guest (null), and whether the guest plays the demo base. */
+  setAccount(username: string | null, demo?: boolean): void;
 }
 
 export interface IntroAccount {
@@ -106,8 +106,15 @@ export function createIntro(parent: HTMLElement, onStart: () => void, shortcuts:
     get visible() {
       return visible;
     },
-    setAccount(username) {
-      setText(who, username ? `Signed in as ${username}. Set sail to carry on.` : 'Playing as a guest, saved in this browser. Sign up to keep your captain on any device, or log in to one you saved before.');
+    setAccount(username, demo = false) {
+      setText(
+        who,
+        username
+          ? `Signed in as ${username}. Set sail to carry on.`
+          : demo
+            ? 'Playing as a guest with the demo base: Last Light is built up and your fleet is ready, so you can see everything at once. The demo is for guest accounts only. Sign up to start your own captain from the beginning, or log in to one you saved before.'
+            : 'Playing as a guest, saved in this browser. Sign up to keep your captain on any device, or log in to one you saved before.',
+      );
       buttons.hidden = username !== null;
     },
   };

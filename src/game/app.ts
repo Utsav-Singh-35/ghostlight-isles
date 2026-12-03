@@ -64,6 +64,8 @@ export interface AppOptions {
   readonly offline: boolean;
   /** No automatic ghost sieges from the shared Blood Moon (summoning still works). For tests and recording. */
   readonly calm: boolean;
+  /** A new guest gets the fresh start instead of the demo base (guest-demo). For tests. */
+  readonly fresh: boolean;
 }
 
 /** A battle to fight: its setup, what to show, and what to do with the outcome. */
@@ -374,11 +376,11 @@ export class App {
       });
     }
     window.setInterval(() => void this.collectTribute(), 60_000);
-    Session.start(options.offline)
+    Session.start(options.offline, options.fresh)
       .then((session) => {
         this.session = session;
         session.onChange((profile) => this.onProfile(profile));
-        this.intro?.setAccount(session.guest ? null : session.profile.username!);
+        this.intro?.setAccount(session.guest ? null : session.profile.username!, session.profile.demo === true);
       })
       .catch((error: unknown) => {
         console.error(error);
@@ -443,7 +445,7 @@ export class App {
     if (!session || this.mode !== 'sail') return;
     this.side.close();
     this.toggleBase(false);
-    this.account.show({ name: session.profile.name, username: session.profile.username, online: session.online }, tab);
+    this.account.show({ name: session.profile.name, username: session.profile.username, online: session.online, demo: session.profile.demo === true }, tab);
   }
 
   /** Leaves the title screen and hands control to the player. */
@@ -649,14 +651,19 @@ export class App {
       const { targets, now } = await session.request<{ targets: RaidTarget[]; now: number }>('GET', '/raids/targets');
       const rows = targets.map((t) => this.raidRow(t, now));
       const intro = el('p', 'sp-note', 'You fight a copy of their island; they can be away. Half the island earns a star, its lighthouse a second, everything a third. You take up to 30% of their storage.');
-      this.side.show('Raid an island', [this.raidSearch(), intro, ...rows]);
+      // A demo guest raids demo islands and other demo guests only, and has no username search (guest-demo).
+      const demo = session.profile.demo === true;
+      const top = demo
+        ? [el('p', 'sp-note sp-demo', 'Demo islands are big bases for guests playing the demo, and are never protected. Demo guests raid them, rivals and other demo guests; sign up to raid other captains.')]
+        : [this.raidSearch()];
+      this.side.show('Raid an island', [...top, intro, ...rows]);
     });
   }
 
   /** One island in the raid list: who, how tough, what it could lose, and a Raid button. */
   private raidRow(t: RaidTarget, now: number): HTMLElement {
     const row = el('div', 'sp-row');
-    const who = t.kind === 'rival' ? `Captain ${t.name}` : `Captain ${t.name} (a real player)`;
+    const who = t.kind === 'rival' ? `Captain ${t.name}` : t.kind === 'demo' ? `Captain ${t.name} (demo island)` : `Captain ${t.name} (a real player)`;
     const title = el('div', 'sp-row-title', who);
     const stars = el('span', 'toughness', ` ${starText(t.toughness)}`);
     stars.title = `Toughness ${t.toughness} of 5`;
@@ -802,6 +809,7 @@ export class App {
         return row;
       });
       rows.push(el('p', 'sp-note', `You are number ${board.you.rank} of ${board.you.of} with ${board.you.infamy} infamy. Infamy comes from captures (+${REWARDS.infamyPerCapture}), raid stars (+${REWARDS.infamyPerStar} each) and sinking ghost ships.`));
+      if (session.profile.demo === true) rows.push(el('p', 'sp-note sp-demo', 'Demo guests only see themselves here: other captains never see a demo guest on their leaderboard. Sign up to join it.'));
       this.side.show('Captain’s Log', rows, tabs, 'leaderboard', switchTab);
     });
   }
@@ -1068,6 +1076,7 @@ export class App {
         ? {
             captured: profile.captured.length,
             defenses: profile.defenses.length,
+            demo: profile.demo === true,
             raidsWon: profile.stats.raidsWon,
             ghostRaidsRepelled: profile.stats.ghostRaidsRepelled,
             ghostShipsSunk: profile.stats.ghostShipsSunk,
@@ -1653,6 +1662,8 @@ export class App {
           crew: { gunner: s.profile.crew.gunner.state, navigator: s.profile.crew.navigator.state },
           land: [...(s.profile.land ?? [])],
           spots: s.profile.defenses.map((d) => ({ type: d.type, slot: d.slot, x: d.x ?? null, z: d.z ?? null })),
+          homeLevel: s.profile.homeLevel,
+          demo: s.profile.demo === true,
         };
       },
     };
@@ -1668,7 +1679,8 @@ export interface GhostOutcome {
 export interface RaidTarget {
   readonly id: string;
   readonly name: string;
-  readonly kind: 'captain' | 'rival';
+  /** A real captain, a rival run by the game, or a demo island (guest-demo, shown to demo guests only). */
+  readonly kind: 'captain' | 'rival' | 'demo';
   readonly homeLevel: number;
   readonly defenses: number;
   readonly infamy: number;

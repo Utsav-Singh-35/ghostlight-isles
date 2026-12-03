@@ -1,4 +1,4 @@
-import { ACCOUNTS } from '../sim/balance';
+import { ACCOUNTS, ECONOMY } from '../sim/balance';
 import { el, setText } from './dom';
 
 export interface AccountActions {
@@ -14,6 +14,8 @@ export interface AccountView {
   /** Missing for guests. */
   readonly username?: string;
   readonly online: boolean;
+  /** A guest playing the demo base, which stays with guests: signing up starts fresh (guest-demo). */
+  readonly demo?: boolean;
 }
 
 export type AccountTab = 'signup' | 'login';
@@ -123,7 +125,9 @@ export class AccountPanel {
     const form = el('form', 'ac-form');
     form.noValidate = true;
     form.setAttribute('aria-label', 'Sign up');
-    const keeps = el('p', 'ac-note ac-small', `${view.name}'s gold, islands, ships and crew come with you; the username becomes your captain's name.`);
+    const keeps = view.demo
+      ? el('p', 'ac-note ac-small bp-demo', `The demo base is for guest accounts only. Your new captain starts fresh: Last Light at level 1 with one Cannon Tower, ${ECONOMY.start.gold} gold and a brig. The username becomes your captain's name.`)
+      : el('p', 'ac-note ac-small', `${view.name}'s gold, islands, ships and crew come with you; the username becomes your captain's name.`);
     const username = this.field('Username', 'text', 'username', USERNAME_HINT);
     const password = this.field('Password', 'password', 'new-password', PASSWORD_HINT);
     const confirm = this.field('Confirm password', 'password', 'new-password', 'Type the same password again');
@@ -137,7 +141,7 @@ export class AccountPanel {
       setText(username.hint, v === '' ? USERNAME_HINT : USERNAME.test(v) ? 'Looks good. The server checks nobody else has it.' : USERNAME_HINT);
     });
     const show = this.showToggle([password, confirm]);
-    const { error, button } = this.submitRow('Create account and keep my captain');
+    const { error, button } = this.submitRow(view.demo ? 'Create account and start fresh' : 'Create account and keep my captain');
     form.append(keeps, username.label, password.label, confirm.label, show, error, button, this.switchLine('Already have an account?', 'Log in', 'login'));
     this.onSubmit(form, button, error, () => {
       const name = username.input.value.trim();

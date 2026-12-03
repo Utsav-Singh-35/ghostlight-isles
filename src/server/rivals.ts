@@ -1,4 +1,5 @@
-import { REWARDS } from '../sim/balance';
+import { DEMO, REWARDS } from '../sim/balance';
+import { demoIsland, type DemoIsland } from '../sim/demo';
 import { capsFor, type Resources } from '../sim/economy';
 import { rivalLayout, type DefenseLevel, type IslandLayout } from '../sim/layout';
 import { hashSeed } from '../sim/rng';
@@ -49,4 +50,24 @@ export async function rivalProtectedUntil(store: Store, id: string): Promise<num
 
 export async function protectRival(store: Store, id: string, until: number): Promise<void> {
   await store.set(`rival:${id}`, JSON.stringify({ protectedUntil: until }));
+}
+
+// ---- Demo islands (guest-demo): big bases only demo guests raid. Never protected. ----
+
+let demoIslandsBuilt: readonly DemoIsland[] | null = null;
+
+/** The demo islands, built from their seeds the first time they are asked for. */
+export function demoIslands(): readonly DemoIsland[] {
+  demoIslandsBuilt ??= DEMO.islands.map(demoIsland);
+  return demoIslandsBuilt;
+}
+
+export function findDemoIsland(id: string): DemoIsland | undefined {
+  return DEMO.islands.some((d) => d.id === id) ? demoIslands().find((d) => d.id === id) : undefined;
+}
+
+/** A demo island's storage: like a rival's at the demo base's level, refilled every time. */
+export function demoStorage(): Resources {
+  const caps = capsFor(DEMO.homeLevel);
+  return { gold: Math.floor(caps.gold * REWARDS.rivalFill), cursedGold: 0, ectoplasm: Math.floor(caps.ectoplasm * REWARDS.rivalFill) };
 }

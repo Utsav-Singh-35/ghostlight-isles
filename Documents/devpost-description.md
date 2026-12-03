@@ -41,7 +41,7 @@ You start with one small ship, two crew and one lit island, Last Light. Every ot
 - **Escape Davy Jones' Locker.** When your ship sinks you wake on the seabed: solve a timed Lantern Lines escape or pay the Ferryman. One crew member drowns and comes back as a ghost, stronger for three battles.
 - **Daily bounties** and a leaderboard by infamy keep captains coming back.
 
-Play as a guest at once, then **Sign up** to keep your captain on any device. A **Captain's orders** card walks new players through it, and judges can press **Summon the Blood Moon** or **Fight the kraken** at any time.
+Play as a guest at once. **The demo base is for guest accounts only:** every new guest starts with a built-up Last Light (level 3, all its land, 16 towers and 5 mines), a galleon with two escorts, and three big demo islands to raid, so you can see everything in a few minutes. **Sign up** to start your own captain from the beginning and keep it on any device; demo guests and signed-up captains never raid each other. A **Captain's orders** card walks new players through it, and judges can press **Summon the Blood Moon** or **Fight the kraken** at any time.
 ### How the spooky design does a job
 
 - Fog hides ghosts, and your guns can't aim at them until a lantern lights them, so light is a weapon. Fog banks hide ambushes, and a flare is how you scout them.
@@ -58,7 +58,7 @@ Play as a guest at once, then **Sign up** to keep your captain on any device. A 
 - **TypeScript, Three.js and Vite**, with no game engine. Every texture and sound and every model but one is made in code. The one is the captain: Quaternius's CC0 Pirate Captain, which a small script of mine packed from 651 KB to 298 KB with core glTF quantization, so three.js loads it with no decoder.
 - **A deterministic simulation:** pure functions at 30 ticks per second with seeded randomness, so a battle is fully decided by its seed, the defender's layout and the attacker's inputs. The renderer and the sound only read it.
 - **One server in three places:** the game's server rules use only web standards, so the same code runs as a Netlify Function with MongoDB, inside Vite's dev server, and in the browser when offline.
-- **Kiro, spec first:** 25 specs written before their code, 149 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
+- **Kiro, spec first:** 26 specs written before their code, 155 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
 
 ## Challenges I ran into
 

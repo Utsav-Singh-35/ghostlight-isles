@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { FORTS } from '../sim/balance';
+import { DEMO, FORTS } from '../sim/balance';
+import { crewOf } from '../sim/base';
 import { FLAG, type Loadout } from '../sim/battle';
+import { demoIsland, demoIslandSetup, demoProfile } from '../sim/demo';
 import { fortDifficulty, fortSetup } from '../sim/layout';
 import { createProfile, loadoutOf } from '../sim/profile';
 import type { Island } from '../sim/world';
@@ -82,5 +84,22 @@ describe('balance: the first minutes', () => {
       const result = autopilot(raidSetup(rival.homeLevel, rival.layout.defenses, rival.seed, loadoutOf(fresh), 613)).state.result!;
       expect({ rival: rival.name, starred: result.stars >= 1 }).toEqual({ rival: rival.name, starred: true });
     }
+  }, 60_000);
+});
+// guest-demo: the demo islands are big but beatable, and the demo base is worth showing under siege.
+describe('balance: the demo for guests', () => {
+  const demo = demoProfile('0123456789abcdef', 'Demo', 0);
+  const islands = DEMO.islands.map(demoIsland);
+  it('the demo fleet takes the first demo island, and a new ship earns nothing on the biggest', () => {
+    for (const seed of [613, 7919]) {
+      const first = autopilot(demoIslandSetup(islands[0]!, loadoutOf(demo), seed, crewOf(demo).ship), ALL_WEAPONS).state.result!;
+      expect({ seed, stars: first.stars }).toEqual({ seed, stars: 3 });
+      const biggest = autopilot(demoIslandSetup(islands[islands.length - 1]!, NEW_SHIP, seed, crewOf(fresh).ship), ALL_WEAPONS).state.result!;
+      expect({ seed, stars: biggest.stars }).toEqual({ seed, stars: 0 });
+    }
+  }, 60_000);
+  it('the demo base holds Last Light against the ghost fleet', () => {
+    const held = [1, 2, 3, 4, 5, 6].filter((k) => !autopilot(siegeSetup(demo, k * 7919), FLAG.port | FLAG.starboard | FLAG.salt).state.result!.keepDestroyed).length;
+    expect(held).toBeGreaterThanOrEqual(5);
   }, 60_000);
 });

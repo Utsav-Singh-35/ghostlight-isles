@@ -66,6 +66,7 @@ function main(): void {
         scenario: params.get('scenario'),
         offline: params.has('offline'),
         calm: params.has('calm'),
+        fresh: params.has('fresh'),
       },
       switchQuality,
     );

@@ -70,8 +70,11 @@ export class Session {
     write(guestKey(this.backend.kind), null);
   }
 
-  /** Connects, then loads the saved captain or creates a guest. */
-  static async start(forceOffline = false): Promise<Session> {
+  /**
+   * Connects, then loads the saved captain or creates a guest. A new guest starts with the demo base
+   * (guest-demo), or with the fresh start when `fresh` is set (the `?fresh` address, for tests).
+   */
+  static async start(forceOffline = false, fresh = false): Promise<Session> {
     const backend = await connectBackend(forceOffline);
     const saved = readToken(backend.kind);
     if (saved) {
@@ -85,7 +88,7 @@ export class Session {
         // The saved captain is gone: make a new one below.
       }
     }
-    const { token, profile } = await backend.request<{ token: string; profile: PublicProfile }>('POST', '/guest', {}, null);
+    const { token, profile } = await backend.request<{ token: string; profile: PublicProfile }>('POST', '/guest', fresh ? { fresh: true } : {}, null);
     writeToken(backend.kind, token);
     return new Session(backend, token, profile);
   }

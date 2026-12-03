@@ -15,6 +15,8 @@ export interface IndexEntry {
   /** Rough strength of the base, for matching raids. */
   readonly rating: number;
   readonly updatedAt: number;
+  /** A guest playing the demo (guest-demo), kept apart from other captains. Missing means not. */
+  readonly demo?: true;
 }
 
 const playerKey = (id: string) => `player:${id}`;
@@ -97,6 +99,7 @@ export async function saveProfile(ctx: ServerContext, profile: Profile): Promise
     protectedUntil: profile.protectedUntil,
     rating: baseRating(profile),
     updatedAt: ctx.now(),
+    ...(profile.demo ? { demo: true as const } : {}),
   };
   await ctx.store.set(indexKey(profile.id), JSON.stringify(entry));
 }

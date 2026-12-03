@@ -1,0 +1,11 @@
+# Implementation Plan
+- [x] 1. Rules: `DEMO`, `Profile.demo`, `src/sim/demo.ts` (spreading defenses, the demo captain, demo islands and their setups)
+  - _Requirements: 1.1 to 1.4, 2.2_
+  - [x]* 1.1 Properties 1, 3
+- [x] 2. Server: `/guest` and `fresh`, `/register`, the index entry's mark, the raid list, find, start and finish, and the leaderboard
+  - _Requirements: 1.5, 2.1, 2.3, 2.4, 3.1 to 3.3, 4.1, 4.2_
+  - [x]* 2.1 Properties 2, 4, 5, 6
+- [x] 3. Client: `?fresh`, the notes on the title screen, captain bar, base panel, raid list, leaderboard and sign-up form, and the captain's orders
+  - _Requirements: 4.3, 5.1, 5.2_
+- [x] 4. Smoke check and docs
+  - _Requirements: 5.3_

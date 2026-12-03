@@ -13,12 +13,20 @@ import { grantMap } from './sea';
 import { requireAfloat } from './capture';
 import { baseRating, toughnessStars } from '../sim/toughness';
 import { findByUsername, loadProfile, readIndex, saveProfile } from './players';
-import { RIVALS, findRival, protectRival, rivalProtectedUntil, rivalStorage } from './rivals';
+import { RIVALS, demoIslands, demoStorage, findDemoIsland, findRival, protectRival, rivalProtectedUntil, rivalStorage } from './rivals';
 import { HttpError, randomHex, route, stringField } from './router';
 import { homeShape, islandShape, type IslandShape } from '../sim/shape';
+import { demoIslandSetup, type DemoIsland } from '../sim/demo';
+import { DEMO } from '../sim/balance';
 
 const TARGET_LIMIT = 8;
 const HOUR = 3_600_000;
+
+// Demo guests and other captains are kept apart (guest-demo), so free demo fleets never touch the real game.
+const DEMO_ISLANDS_ONLY = 'Demo islands are only for guests playing the demo.';
+const DEMO_RAIDS = 'Demo guests raid demo islands, rivals and other demo guests. Sign up to raid other captains.';
+const DEMO_SAFE = "That captain is a guest playing the demo, so their island can't be raided.";
+const isDemo = (p: { readonly demo?: true }) => p.demo === true;
 
 /** A battle setup against an island shaped like Last Light, with the defender's own defenses. */
 export function raidSetup(homeLevel: DefenseLevel, defenses: readonly PlacedDefense[], islandSeed: number, loadout: Loadout, seed: number, party: TroopCounts = {}, garrison: TroopCounts = {}, land?: readonly string[], shape: IslandShape | undefined = homeShape(land)): BattleSetup {
@@ -65,7 +73,23 @@ function captainTarget(p: Profile) {
   return { id: p.id, name: p.name, kind: 'captain' as const, homeLevel: p.homeLevel, defenses: p.defenses.length, infamy: p.infamy, loot: lootOf(p.resources), toughness: toughnessStars(baseRating(p)), protectedUntil: p.protectedUntil };
 }
 
+/** A demo island as a raid target. It is never protected. */
+function demoTarget(island: DemoIsland) {
+  return {
+    id: island.id,
+    name: island.name,
+    kind: 'demo' as const,
+    homeLevel: DEMO.homeLevel,
+    defenses: island.defenses.length,
+    infamy: island.infamy,
+    loot: lootOf(demoStorage()),
+    toughness: toughnessStars(baseRating({ defenses: island.defenses, homeLevel: DEMO.homeLevel })),
+  };
+}
+
 route('GET', '/raids/find/:username', true, async ({ ctx, params, profile }) => {
+  // Usernames belong to registered captains, who are never demo guests.
+  if (isDemo(profile)) throw new HttpError(403, DEMO_RAIDS);
   const found = await findByUsername(ctx.store, params.username ?? '');
   if (!found) throw new HttpError(404, `No captain is called ${String(params.username ?? '').slice(0, 20)}.`);
   if (found.id === profile.id) throw new HttpError(400, "That's you. Find someone else to raid.");
@@ -76,18 +100,21 @@ route('GET', '/raids/targets', true, async ({ ctx, profile }) => {
   const now = ctx.now();
   const index = await readIndex(ctx.store);
   const mine = index[profile.id]?.rating ?? 0;
+  const demo = isDemo(profile);
   const captains = Object.values(index)
-    .filter((e) => e.id !== profile.id && e.protectedUntil <= now)
+    .filter((e) => e.id !== profile.id && e.protectedUntil <= now && isDemo(e) === demo)
     .sort((a, b) => Math.abs(a.rating - mine) - Math.abs(b.rating - mine) || b.updatedAt - a.updatedAt)
     .slice(0, 5);
-  const targets: unknown[] = [];
+  // A demo guest sees the demo islands first; they don't count toward the usual list.
+  const targets: unknown[] = demo ? demoIslands().map(demoTarget) : [];
+  const shown = targets.length;
   for (const entry of captains) {
     const p = await loadProfile(ctx.store, entry.id);
-    if (!p) continue;
+    if (!p || isDemo(p) !== demo) continue;
     targets.push(captainTarget(p));
   }
   for (const rival of RIVALS) {
-    if (targets.length >= TARGET_LIMIT) break;
+    if (targets.length - shown >= TARGET_LIMIT) break;
     if ((await rivalProtectedUntil(ctx.store, rival.id)) > now) continue;
     targets.push({ id: rival.id, name: rival.name, kind: 'rival', homeLevel: rival.homeLevel, defenses: rival.layout.defenses.length, infamy: rival.infamy, loot: lootOf(rivalStorage(rival)), toughness: toughnessStars(baseRating({ defenses: rival.layout.defenses, homeLevel: rival.homeLevel })) });
   }
@@ -103,14 +130,20 @@ route('POST', '/raids/start', true, async ({ ctx, body, profile }) => {
   const seed = ctx.random();
   let setup: BattleSetup;
   let targetName: string;
+  const island = findDemoIsland(targetId);
   const rival = findRival(targetId);
-  if (rival) {
+  if (island) {
+    if (!isDemo(profile)) throw new HttpError(403, DEMO_ISLANDS_ONLY);
+    setup = demoIslandSetup(island, loadoutOf(profile), seed, crewOf(profile).ship);
+    targetName = island.name;
+  } else if (rival) {
     if ((await rivalProtectedUntil(ctx.store, rival.id)) > now) throw new HttpError(409, `${rival.name}'s island is protected for now.`);
     setup = raidSetup(rival.homeLevel, rival.layout.defenses, rival.seed, loadoutOf(profile), seed, crewOf(profile).ship, rivalGarrison(rival.homeLevel), undefined, rivalShape(rival.seed));
     targetName = rival.name;
   } else {
     const defender = await loadProfile(ctx.store, targetId);
     if (!defender) throw new HttpError(404, 'There is no such island.');
+    if (isDemo(defender) !== isDemo(profile)) throw new HttpError(403, isDemo(profile) ? DEMO_RAIDS : DEMO_SAFE);
     if (defender.protectedUntil > now) throw new HttpError(409, `${defender.name}'s island is protected for another ${Math.ceil((defender.protectedUntil - now) / 60_000)} minutes.`);
     setup = raidSetup(defender.homeLevel, defender.defenses, hashSeed(defender.id), loadoutOf(profile), seed, crewOf(profile).ship, crewOf(defender).island, defender.land);
     targetName = defender.name;
@@ -133,8 +166,13 @@ route('POST', '/raids/finish', true, async ({ ctx, body, profile }) => {
   let taken: Resources = { gold: 0, cursedGold: 0, ectoplasm: 0 };
   let targetName = 'a rival';
 
-  const rival = findRival(pending.target);
-  if (rival) {
+  const island = findDemoIsland(pending.target);
+  const rival = island ? undefined : findRival(pending.target);
+  if (island) {
+    // A demo island pays from storage that refills, and is never protected: every demo guest may raid it.
+    targetName = island.name;
+    taken = takeShare(demoStorage(), share).taken;
+  } else if (rival) {
     targetName = rival.name;
     taken = takeShare(rivalStorage(rival), share).taken;
     if (result.destruction > 0) await protectRival(ctx.store, rival.id, now + REWARDS.raidProtectionHours * HOUR);
@@ -193,7 +231,10 @@ route('POST', '/raids/finish', true, async ({ ctx, body, profile }) => {
 route('GET', '/leaderboard', true, async ({ ctx, profile }) => {
   const index = await readIndex(ctx.store);
   const all = [
-    ...Object.values(index).map((e) => ({ id: e.id, name: e.name, infamy: e.infamy, kind: 'captain' as const })),
+    // Demo guests stay off every leaderboard but their own (guest-demo).
+    ...Object.values(index)
+      .filter((e) => !isDemo(e) || e.id === profile.id)
+      .map((e) => ({ id: e.id, name: e.name, infamy: e.infamy, kind: 'captain' as const })),
     ...RIVALS.map((r) => ({ id: r.id, name: r.name, infamy: r.infamy, kind: 'rival' as const })),
   ].sort((a, b) => b.infamy - a.infamy || a.name.localeCompare(b.name));
   const rank = all.findIndex((e) => e.id === profile.id) + 1;

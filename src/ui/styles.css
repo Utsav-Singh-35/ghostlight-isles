@@ -1130,6 +1130,14 @@ kbd {
   font-size: 0.82rem;
   color: rgba(227, 217, 194, 0.75);
 }
+/* The demo is for guest accounts only (guest-demo): a framed note, so nobody takes it for the normal start. */
+.bp-demo,
+.sp-demo {
+  padding: 0.35rem 0.55rem;
+  border: 1px solid rgba(255, 179, 71, 0.45);
+  border-radius: 6px;
+  color: rgba(255, 214, 160, 0.92);
+}
 
 .bp-tabs {
   display: flex;

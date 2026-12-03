@@ -76,7 +76,7 @@ for (const spec of readdirSync(SPECS).filter((d) => statSync(join(SPECS, d)).isD
 }
 
 // The counts the README and the write-ups state must match the repo.
-const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five'];
+const words = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight', 'twenty-nine', 'thirty'];
 const docs = { 'README.md': readFileSync('README.md', 'utf8'), 'Documents/how-i-used-kiro.md': readFileSync('Documents/how-i-used-kiro.md', 'utf8'), 'Documents/devpost-description.md': readFileSync('Documents/devpost-description.md', 'utf8') };
 for (const [file, text] of Object.entries(docs)) {
   for (const m of text.matchAll(/\b(\d+|[a-z-]+) specs\b/gi)) {

@@ -160,6 +160,8 @@ export class BasePanel {
     } else {
       head.append(el('p', 'bp-note', 'Last Light is at its highest level.'));
     }
+    // The demo is for guest accounts only (guest-demo): say so, so nobody takes it for the normal start.
+    if (profile.demo && !profile.username) head.append(el('p', 'bp-note bp-demo', 'Demo base for guests: Last Light starts built up so you can see everything at once. Captains who sign up start small and build their own.'));
 
     const tabs = el('div', 'bp-tabs');
     tabs.setAttribute('role', 'tablist');

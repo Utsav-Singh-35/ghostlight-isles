@@ -36,6 +36,34 @@ try {
       await page.close();
       continue;
     }
+    if (what === 'demo') {
+      // guest-demo: a new guest's title screen, demo base, raid list and a raid on the biggest demo island.
+      const page = await open('?calm');
+      await page.waitForFunction(() => window.__ghostlight.captain() !== null, null, { timeout: 15000 }).catch(() => {});
+      await sleep(1500);
+      await page.screenshot({ path: join(out, 'demo-intro.png') });
+      await page.getByRole('button', { name: 'Set sail' }).click();
+      await sleep(1200);
+      await page.screenshot({ path: join(out, 'demo-sea.png') });
+      await page.keyboard.press('Tab');
+      await sleep(4500);
+      await page.screenshot({ path: join(out, 'demo-base.png') });
+      await page.keyboard.press('Tab');
+      await sleep(600);
+      await page.keyboard.press('KeyR');
+      await page.waitForSelector('.side-panel:not([hidden]) .sp-row', { timeout: 10000 }).catch(() => {});
+      await sleep(400);
+      await page.screenshot({ path: join(out, 'demo-raids.png') });
+      await page.locator('.side-panel .sp-row', { hasText: 'Bess Harrow' }).getByRole('button').click();
+      await page.waitForFunction(() => window.__ghostlight.mode === 'battle', null, { timeout: 10000 }).catch(() => {});
+      await page.keyboard.press('KeyW');
+      await page.keyboard.press('KeyW');
+      await sleep(9000);
+      await page.screenshot({ path: join(out, 'demo-raid.png') });
+      console.log(what, JSON.stringify(await page.evaluate(() => window.__ghostlight.captain())), JSON.stringify(await page.evaluate(() => window.__ghostlight.stats())));
+      await page.close();
+      continue;
+    }
     if (what === 'base') {
       const page = await open('?calm&skipIntro');
       await sleep(1500);

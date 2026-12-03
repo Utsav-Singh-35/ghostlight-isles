@@ -106,7 +106,7 @@ async function main() {
 
   try {
     // High graphics, with the title screen.
-    const page = await openGame(browser, base, '?seed=smoke-test', errors);
+    const page = await openGame(browser, base, '?seed=smoke-test&fresh', errors);
     report.gpu = await page.evaluate(() => {
       const gl = document.createElement('canvas').getContext('webgl2');
       const ext = gl?.getExtension('WEBGL_debug_renderer_info');
@@ -166,7 +166,7 @@ async function main() {
     await low.close();
 
     // With no server, the same rules run in the browser and save to localStorage.
-    const offline = await openGame(browser, base, '?seed=smoke-test&skipIntro&offline', errors);
+    const offline = await openGame(browser, base, '?seed=smoke-test&skipIntro&offline&fresh', errors);
     await offline.waitForFunction(() => window.__ghostlight.captain() !== null, null, { timeout: 15000 }).catch(() => {});
     const local = await offline.evaluate(() => window.__ghostlight.captain());
     check(local && local.online === false && local.resources.gold === 600, 'offline play creates a captain saved on this device');
@@ -174,7 +174,7 @@ async function main() {
     await offline.close();
 
     // Capture the first haunted island by solving its Lantern Lines, in the standard sea.
-    const cap = await openGame(browser, base, '?skipIntro', errors);
+    const cap = await openGame(browser, base, '?skipIntro&fresh', errors);
     await cap.waitForFunction(() => window.__ghostlight.captain() !== null, null, { timeout: 15000 });
     await sleep(300);
     const firstOrder = await cap.evaluate(() => window.__ghostlight.orders());
@@ -229,7 +229,7 @@ async function main() {
     await cap.close();
 
     // Build a Spirit Lantern on Last Light from the base panel.
-    const basePage = await openGame(browser, base, '?skipIntro', errors);
+    const basePage = await openGame(browser, base, '?skipIntro&fresh', errors);
     await basePage.waitForFunction(() => window.__ghostlight.captain() !== null, null, { timeout: 15000 });
     await basePage.keyboard.press('Tab');
     const panelOpen = await basePage.locator('.base-panel').isVisible();
@@ -290,7 +290,7 @@ async function main() {
     await basePage.close();
 
     // Create an account from the Account panel, stay logged in after a reload, log out, log back in.
-    const acct = await openGame(browser, base, '?skipIntro', errors);
+    const acct = await openGame(browser, base, '?skipIntro&fresh', errors);
     await acct.waitForFunction(() => window.__ghostlight.captain() !== null, null, { timeout: 15000 });
     const guestId = await acct.evaluate(() => window.__ghostlight.captain().name);
     check(/Guest: sign up/.test((await acct.locator('.cb-account').textContent()) ?? ''), 'the captain bar tells a guest to sign up to keep their captain');
@@ -332,7 +332,7 @@ async function main() {
     await acct.close();
 
     // Raid a rival from the raid list, then read the Captain's Log.
-    const raidPage = await openGame(browser, base, '?skipIntro', errors);
+    const raidPage = await openGame(browser, base, '?skipIntro&fresh', errors);
     await raidPage.waitForFunction(() => window.__ghostlight.captain() !== null, null, { timeout: 15000 });
     await raidPage.keyboard.press('KeyR');
     await raidPage.waitForSelector('.side-panel:not([hidden]) .sp-row', { timeout: 10000 }).catch(() => {});
@@ -359,8 +359,54 @@ async function main() {
     await raidPage.screenshot({ path: join(SHOTS, '12-leaderboard.png') });
     await raidPage.close();
 
+    // The demo for guests (guest-demo): a new guest starts with the demo base, is told it is for guests
+    // only, sees the demo islands first in the raid list and raids the biggest.
+    const demo = await openGame(browser, base, '?skipIntro', errors);
+    await demo.waitForFunction(() => window.__ghostlight.captain() !== null, null, { timeout: 15000 });
+    const demoCaptain = await demo.evaluate(() => window.__ghostlight.captain());
+    check(demoCaptain?.demo === true && demoCaptain.homeLevel === 3 && demoCaptain.land.length === 5 && demoCaptain.defenses === 21, `a new guest starts with the demo base (level ${demoCaptain?.homeLevel}, ${demoCaptain?.land?.length} plots, ${demoCaptain?.defenses} defenses)`);
+    check(/Demo guest: sign up to start your own captain/.test((await demo.locator('.cb-account').textContent()) ?? ''), 'the captain bar tells a demo guest that signing up starts their own captain');
+    await demo.keyboard.press('Tab');
+    await sleep(800);
+    check(await demo.locator('.base-panel .bp-demo').isVisible(), 'the base panel says the demo base is for guests');
+    await sleep(3500);
+    await demo.screenshot({ path: join(SHOTS, '25-demo-base.png') });
+    const demoStats = await demo.evaluate(() => window.__ghostlight.stats());
+    check(demoStats.drawCalls <= BUDGET.drawCalls && demoStats.pointLights <= BUDGET.pointLights, `Demo base: ${demoStats.drawCalls} draw calls, ${demoStats.pointLights} point lights`);
+    await demo.keyboard.press('Tab');
+    await sleep(500);
+    await demo.keyboard.press('KeyR');
+    await demo.waitForSelector('.side-panel:not([hidden]) .sp-row', { timeout: 10000 }).catch(() => {});
+    const demoRows = await demo.locator('.side-panel .sp-row .sp-row-title').allTextContents();
+    check(demoRows.length > 3 && demoRows.slice(0, 3).every((t) => /\(demo island\)/.test(t)), `the raid list opens with the three demo islands (${demoRows.slice(0, 3).join('; ')})`);
+    check((await demo.locator('.side-panel .sp-demo').isVisible()) && (await demo.locator('.side-panel .sp-search').count()) === 0, 'the raid list says demo guests raid demo islands, with no search for other captains');
+    await demo.locator('.side-panel .sp-row', { hasText: 'Bess Harrow' }).getByRole('button').click();
+    await demo.waitForFunction(() => window.__ghostlight.mode === 'battle', null, { timeout: 10000 }).catch(() => {});
+    await demo.keyboard.press('KeyW');
+    await demo.keyboard.press('KeyW');
+    await sleep(9000);
+    const demoRaid = await demo.evaluate(() => window.__ghostlight.battle());
+    const demoRaidStats = await demo.evaluate(() => window.__ghostlight.stats());
+    await demo.screenshot({ path: join(SHOTS, '26-demo-raid.png') });
+    check(demoRaid && demoRaid.mode === 'assault' && demoRaid.structuresStanding >= 15 && demoRaid.escorts === 2, `the biggest demo island is a fortress, raided with the demo fleet (${demoRaid?.structuresStanding} standing, ${demoRaid?.escorts} escorts)`);
+    check(demoRaidStats.drawCalls <= BUDGET.drawCalls && demoRaidStats.pointLights <= BUDGET.pointLights, `Demo raid: ${demoRaidStats.drawCalls} draw calls, ${demoRaidStats.pointLights} point lights`);
+    await demo.getByRole('button', { name: 'Retreat' }).click();
+    await demo.waitForFunction(() => window.__ghostlight.resultShowing(), null, { timeout: 10000 }).catch(() => {});
+    await demo.getByRole('button', { name: 'Back to the sea' }).click();
+    await sleep(500);
+    await demo.keyboard.press('KeyL');
+    await demo.getByRole('tab', { name: 'Leaderboard' }).click();
+    await demo.waitForSelector('.sp-rank', { timeout: 10000 }).catch(() => {});
+    check(await demo.locator('.side-panel .sp-demo').isVisible(), 'the leaderboard tells a demo guest that other captains don\'t see them');
+    await demo.locator('.side-panel:not(.account-panel):not([hidden])').getByRole('button', { name: 'Close' }).click();
+    await sleep(300);
+    await demo.locator('.cb-account').click();
+    await sleep(300);
+    check(await demo.getByRole('form', { name: 'Sign up' }).getByRole('button', { name: 'Create account and start fresh' }).isVisible(), 'the sign-up form tells a demo guest their account starts fresh');
+    await demo.close();
+
     // Summon the Blood Moon: the night turns red and the ghost fleet comes for Last Light.
-    const moon = await openGame(browser, base, '?skipIntro', errors, { calm: false });
+    const moon = await openGame(browser, base, '?skipIntro&fresh', errors, { calm: false });
     await moon.waitForFunction(() => window.__ghostlight.captain() !== null, null, { timeout: 15000 });
     await moon.getByRole('button', { name: 'Summon the Blood Moon' }).click();
     await sleep(3000);
@@ -379,7 +425,7 @@ async function main() {
     await moon.close();
 
     // Sink in a raid, wake in Davy Jones' Locker and escape it.
-    const deep = await openGame(browser, base, '?skipIntro', errors);
+    const deep = await openGame(browser, base, '?skipIntro&fresh', errors);
     await deep.waitForFunction(() => window.__ghostlight.captain() !== null, null, { timeout: 15000 });
     await deep.keyboard.press('KeyR');
     await deep.waitForSelector('.side-panel:not([hidden]) .sp-row', { timeout: 10000 });
@@ -504,7 +550,7 @@ async function main() {
     await lead.close();
 
     // At sea: J by Last Light lands him, he walks, and the HUD keeps to its side columns.
-    const stroll = await openGame(browser, base, '?seed=smoke-test&skipIntro', errors);
+    const stroll = await openGame(browser, base, '?seed=smoke-test&skipIntro&fresh', errors);
     await stroll.waitForFunction(() => window.__ghostlight.captainModel(), null, { timeout: 20000 }).catch(() => {});
     await sleep(1500);
     check(await stroll.locator('.context-prompt .cp-action', { hasText: 'Go ashore' }).isVisible(), 'by Last Light, the prompt offers "J Go ashore"');
@@ -621,8 +667,9 @@ async function main() {
     check((await sea.locator('.side-panel .sp-row').count()) === 3, "the Captain's Log shows today's three bounties");
     await sea.close();
 
-    // Every character in a row, for the art.
-    const crew = await openGame(browser, base, '?scenario=lineup', errors);
+    // Every character in a row, for the art, in front of a fresh Last Light. (Behind a demo base this
+    // art-only scene draws about 160 calls; the demo's own views are checked above.)
+    const crew = await openGame(browser, base, '?scenario=lineup&fresh', errors);
     await sleep(3500);
     await crew.screenshot({ path: join(SHOTS, '18-crew-lineup.png') });
     const crewStats = await crew.evaluate(() => window.__ghostlight.stats());

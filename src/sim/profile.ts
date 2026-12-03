@@ -170,6 +170,8 @@ export interface Profile {
   readonly bounties?: BountyBoard;
   /** Land Last Light has bought (island-shapes), in any order. Missing means none. */
   readonly land?: readonly PlotId[];
+  /** A guest who started with the demo base (guest-demo). Missing means not, as for every captain saved before it. */
+  readonly demo?: true;
 }
 
 /** Most sea events remembered as taken; older ones have long since drifted away. */

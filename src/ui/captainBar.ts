@@ -51,10 +51,15 @@ export class CaptainBar {
     const saved = online ? 'Saved online' : 'Saved on this device';
     const shield = profile.protectedUntil > now ? ` · protected from raids for ${duration(profile.protectedUntil - now)}` : '';
     setText(this.status, saved + shield);
-    // Guests are told plainly that their captain lives in this browser, and how to keep it.
-    setText(this.account, profile.username ? `Signed in as ${profile.username} · Account` : 'Guest: sign up to keep this captain');
+    // Guests are told plainly that their captain lives in this browser, and how to keep it; demo guests that the demo stays with guests.
+    const demo = !profile.username && profile.demo === true;
+    setText(this.account, profile.username ? `Signed in as ${profile.username} · Account` : demo ? 'Demo guest: sign up to start your own captain' : 'Guest: sign up to keep this captain');
     this.account.classList.toggle('cb-account-guest', !profile.username);
-    this.account.title = profile.username ? 'See your account or log out' : 'A guest lives only in this browser. Sign up to keep it under a username, or log in.';
+    this.account.title = profile.username
+      ? 'See your account or log out'
+      : demo
+        ? 'Guests start with this demo base so you can see everything at once. It is for guest accounts only: signing up starts a captain of your own from the beginning.'
+        : 'A guest lives only in this browser. Sign up to keep it under a username, or log in.';
     this.status.classList.toggle('cb-offline', !online);
     const trial = profile.trialBattles ?? 0;
     setText(this.trial, trial > 0 ? `Trial: every weapon for ${trial} more ${trial === 1 ? 'battle' : 'battles'}` : '');

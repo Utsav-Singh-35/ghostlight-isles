@@ -25,7 +25,7 @@ Asynchronous raids. A captain attacks a saved copy of another captain's island, 
 **User Story:** As a captain, I want a list of islands to raid, so that I can pick a fight I can win.
 
 #### Acceptance Criteria
-1. WHEN the captain opens the raid list, THE Handler SHALL return up to 8 targets: at most 5 real captains who are not protected and not the caller, those whose rating is closest to the caller's first, then rivals who are not protected, each with its name, home level, number of defenses and the most it could lose.
+1. WHEN the captain opens the raid list, THE Handler SHALL return up to 8 targets: at most 5 real captains who are not protected and not the caller, those whose rating is closest to the caller's first, then rivals who are not protected, each with its name, home level, number of defenses and the most it could lose. Demo captains and other captains never see each other here, and a demo captain sees the demo islands first (guest-demo Requirements 2.1, 3.1).
 2. THE Handler SHALL refuse to raid the caller's own island, a protected island or an unknown target.
 
 ### Requirement 2: Raiding
@@ -50,7 +50,7 @@ Asynchronous raids. A captain attacks a saved copy of another captain's island, 
 **User Story:** As a captain, I want to see where I stand, so that infamy means something.
 
 #### Acceptance Criteria
-1. THE Handler SHALL return the 10 most infamous captains, real and rival, with the caller's own rank.
+1. THE Handler SHALL return the 10 most infamous captains, real and rival, with the caller's own rank. Demo captains other than the caller are left out (guest-demo Requirement 3.3).
 2. THE Game SHALL show the leaderboard and the captain's reports in the Captain's Log (L).
 
 ### Requirement 5: Finding rivals and paying them back

@@ -1,4 +1,5 @@
 import { ACCOUNTS, ECONOMY } from '../sim/balance';
+import { demoProfile } from '../sim/demo';
 import { collectTribute, completeCleanse, createProfile, publicProfile, type Profile } from '../sim/profile';
 import { hashPassword, signToken, verifyPassword } from './credentials';
 import { loadProfile, saveProfile, tokenVersionOf, usernameKey } from './players';
@@ -74,7 +75,8 @@ route('POST', '/guest', false, async ({ ctx, body }) => {
   }
   const id = randomHex(ctx, 8);
   // Guests sign in with a login token only; the empty hash means no pre-account guest token works.
-  const profile = createProfile(id, name, '', ctx.now());
+  // Every guest starts with the demo base (guest-demo), unless the request asks for the fresh start.
+  const profile = body.fresh === true ? createProfile(id, name, '', ctx.now()) : demoProfile(id, name, ctx.now());
   await saveProfile(ctx, profile);
   return answer(ctx, profile);
 });
@@ -90,8 +92,10 @@ route('POST', '/register', true, async ({ ctx, body, profile }) => {
   if (!(await ctx.store.create(usernameKey(username), JSON.stringify({ id: profile.id })))) {
     throw new HttpError(409, `The username ${username} is taken. Try another.`);
   }
+  // The demo base is for guests only (guest-demo): a demo guest's account starts fresh under the same id.
+  const kept = profile.demo ? createProfile(profile.id, username, '', ctx.now()) : profile;
   const next: Profile = {
-    ...profile,
+    ...kept,
     username,
     name: username,
     credentials: { passwordHash, tokenVersion: tokenVersionOf(profile) + 1, failures: 0, windowStart: 0, lockedUntil: 0 },

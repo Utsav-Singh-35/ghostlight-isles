@@ -38,6 +38,8 @@ export interface Sighting {
   readonly captain: {
     readonly captured: number;
     readonly defenses: number;
+    /** A guest playing the demo, whose base starts built (guest-demo). */
+    readonly demo?: boolean;
     readonly raidsWon: number;
     readonly ghostRaidsRepelled: number;
     readonly ghostShipsSunk: number;
@@ -57,7 +59,8 @@ export function observe(done: ReadonlySet<OrderId>, s: Sighting): Set<OrderId> {
       next.add('island');
       next.add('capture');
     }
-    if (c.defenses > STARTING_DEFENSES) next.add('build');
+    // A demo base starts built (guest-demo), so only the player's own build (in `did`) counts there.
+    if (!c.demo && c.defenses > STARTING_DEFENSES) next.add('build');
     if (c.ghostRaidsRepelled > 0 || c.ghostShipsSunk > 0) next.add('moon');
     if (c.raidsWon > 0) next.add('raid');
   }

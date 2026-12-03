@@ -626,6 +626,41 @@ export const PLACEMENT = {
   /** The placement marker's footprint. */
   footprint: 2.4,
 } as const;
+/**
+ * The demo for guest accounts only (guest-demo spec): every new guest starts with this built-up
+ * Last Light and fleet, and only demo guests raid the demo islands. Captains who sign up start fresh.
+ */
+export const DEMO = {
+  /** The demo base: Last Light at this level with every plot of land. */
+  homeLevel: 3,
+  /** Towers of each kind on it (16 of its 18 tower spots); this share of them is level 3 and the rest level 2. */
+  towers: { cannonTower: 6, spiritLantern: 5, boneCatapult: 5 },
+  topShare: 0.6,
+  /** Mines (5 of its 6 mine spots), and their level. */
+  mines: 5,
+  mineLevel: 2,
+  /** Spots the demo base leaves free, so a demo guest can still place defenses. */
+  freeTowerSpots: 2,
+  freeMineSpots: 1,
+  resources: { gold: 4000, cursedGold: 0, ectoplasm: 300 },
+  /** The demo fleet: each ship part's level, the ships, and the crew aboard (20 of a galleon's 22 places) and ashore (13 of 14). */
+  weapons: { hull: 3, cannon: 3, salt: 3, barrel: 2, bats: 2, mortar: 2, harpoon: 2, rockets: 2, boats: 2 },
+  fleet: { ships: ['galleon', 'brig', 'sloop'], flagship: 0, escorts: [1, 2] },
+  troops: {
+    ship: { buccaneer: 4, shieldbearer: 1, archer: 3, powderMonkey: 2, brute: 1, surgeon: 1, deckhand: 1 },
+    island: { buccaneer: 3, archer: 2, shieldbearer: 1, brute: 1 },
+  },
+  /** Spreading defenses over an island: tower candidates on a grid this many metres apart; mine candidates along this many rays, these many metres off the hull line. */
+  grid: 3,
+  mineRays: 60,
+  mineGaps: [8, 13, 18],
+  /** Big bases run by the game, from easiest to hardest: a lobed island, a long one and a twin. `seed` is hashed for the coastline and the layout. */
+  islands: [
+    { id: 'demo-thorne', name: 'Rhea Thorne', seed: 'demo-thorne-41', towers: { cannonTower: 5, spiritLantern: 4, boneCatapult: 3 }, topShare: 0.25, mines: 4, mineLevel: 1, garrison: { buccaneer: 4, archer: 2, shieldbearer: 1 }, infamy: 260 },
+    { id: 'demo-wake', name: 'Silas Wake', seed: 'demo-wake-19', towers: { cannonTower: 6, spiritLantern: 4, boneCatapult: 5 }, topShare: 0.5, mines: 5, mineLevel: 2, garrison: { buccaneer: 4, archer: 3, shieldbearer: 1, brute: 1 }, infamy: 420 },
+    { id: 'demo-harrow', name: 'Bess Harrow', seed: 'demo-harrow-49', towers: { cannonTower: 7, spiritLantern: 5, boneCatapult: 6 }, topShare: 0.8, mines: 6, mineLevel: 3, garrison: { buccaneer: 5, archer: 3, shieldbearer: 2, brute: 1 }, infamy: 640 },
+  ],
+} as const;
 
 // ---- Sea events, the kraken, visitors, captain's powers, costumes and bounties ----------
 

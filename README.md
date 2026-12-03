@@ -8,12 +8,14 @@ Built solo with [Kiro](https://kiro.dev) for [Kiroween 2026](https://kiroween.de
 
 **Play:** https://ghostlight-isles.netlify.app/ (deployed from `main` on Netlify). Nothing to install; a guest captain is created on your first visit.
 
+**The demo base is for guest accounts only.** So you can see everything in a few minutes, every new guest starts with a built-up Last Light (level 3, all its land, 16 towers and 5 mines), a galleon with two escorts, and three big demo islands to raid at the top of the raid list. Captains who sign up start from the beginning, and demo guests never raid, or get raided by, signed-up captains ([guest-demo spec](.kiro/specs/guest-demo)). A private window gives you a new demo guest.
+
 ## Try it in two minutes
 
 1. Press **Set sail**. The **Captain's orders** card under your name tells you the next thing to try and ticks itself off as you go.
 2. Sail at the green-lit island ahead, **Coffin Rock**, a level-1 fort. Press **1**, then circle it firing **Q** and **E** until its ghost light falls (about 40 seconds). Or sail close and press **J**: your captain rows ashore, and you fight on foot with **W A S D** and **Space**. The fort is yours once it falls, and it pays tribute.
 3. Press **Summon the Blood Moon**. The night turns red, a bell tolls, and the ghost fleet comes for Last Light. Salt Shot is loaded for you: sail close to light the ghosts with your lantern, then sink them with **Q** and **E**.
-4. Press **R** at sea to raid a rival captain's island, then **L** to read the Captain's Log and the leaderboard.
+4. Press **R** at sea and raid one of the demo islands at the top of the list (Bess Harrow is the biggest), then **L** to read the Captain's Log and the leaderboard.
 
 Short on time? The title screen also has **Try a fort battle**, **Fight the kraken** and **Summon the Blood Moon**.
 
@@ -21,11 +23,12 @@ Short on time? The title screen also has **Try a fort battle**, **Fight the krak
 |---|---|
 | ![Attacking a haunted fort](Documents/screenshots/04-fort-battle.png) | ![The Blood Moon](Documents/screenshots/13-blood-moon.png) |
 | ![The ghost fleet besieges Last Light](Documents/screenshots/14-siege.png) | ![Davy Jones' Locker](Documents/screenshots/15-davy-jones-locker.png) |
+| ![A guest's demo base: Last Light at level 3 with all its land](Documents/screenshots/25-demo-base.png) | ![Raiding Bess Harrow, the biggest demo island](Documents/screenshots/26-demo-raid.png) |
 
 ## What's in the game
 
 - **Sailing:** a night sea with smooth wave lighting, ripples that catch the moon and lanterns, a reflected sky, whitecaps, surf along every coastline, fog and lantern light; 14 islands generated from a seed; three sail settings, steering with momentum and solid shores.
-- **Accounts:** play as a guest at once. **Sign up** (title screen, the top-right button or the line under your name) picks a unique username and password and keeps everything your guest has; **Log in** brings a saved captain back on any device. Every captain is saved in MongoDB; passwords are salted PBKDF2 hashes and logins are signed tokens.
+- **Accounts:** play as a guest at once, with the demo base. **Sign up** (title screen, the top-right button or the line under your name) picks a unique username and password and starts your own captain from the beginning (a guest from before the demo keeps everything); **Log in** brings a saved captain back on any device. Every captain is saved in MongoDB; passwords are salted PBKDF2 hashes and logins are signed tokens.
 - **Raiding real players:** search any captain by username, see how tough their island is (1 to 5 stars) before you sail, and raid back whoever raided you from your log. New captains try every weapon in their first three battles.
 - **Fleet:** own up to four ships (sloop, brig or galleon), choose your flagship and sail two escorts beside it that fight on their own. Fit a Harpoon Gun and a Rocket Volley alongside the cannons, mortar, Witchfire and bats.
 - **Your captain:** a pirate captain with a tricorn, a cutlass, a hook and a parrot stands at your wheel. Press **J** by one of your islands to row him ashore and walk it. In a battle, J sends him over the side to fight on foot (**W A S D** to walk, **Space** to swing the cutlass) while the ship waits unmanned; J at the water's edge rows him back. If the ship sinks he takes the jolly boat for the beach, and the raid goes on until the whole attacking side is beaten.
@@ -123,7 +126,7 @@ npm run dev        # http://localhost:5173, with the game server at /api
 
 Everything Kiro uses lives in [`.kiro/`](.kiro), and a running log of what each feature caught is in [Documents/kiro-usage-log.md](Documents/kiro-usage-log.md).
 
-- **Specs:** [twenty-five specs](.kiro/specs), one per game system, each written before its code: EARS requirements, a design with numbered correctness properties (149 in all), and tasks.
+- **Specs:** [twenty-six specs](.kiro/specs), one per game system, each written before its code: EARS requirements, a design with numbered correctness properties (155 in all), and tasks.
 - **Property-based tests:** every correctness property is a fast-check test with the same number and name. They found a floating-point bug in the wave phases, and they keep the server and the rules from drifting apart. Example and balance tests from the same specs found forts whose keeps were out of reach, twice.
 - **Steering:** product, tech and structure rules always load; simulation, rendering and testing conventions load only for matching files; the game design loads automatically for gameplay work, so balance numbers are always at hand.
 - **Hooks:** nine, on five triggers: a session brief; a guard that keeps secrets out of chat; a commit gate (no staged secrets or `.env`, and tests, types, specs and asset credits must pass); a push gate (the build and the browser smoke test must pass); simulation tests after every rules change; design-doc sync when a number changes; a look-and-budget check for rendering changes; spec-before-code for new modules; and a credit check for new assets. `npm run check:hooks` tests the hooks themselves.

@@ -26,7 +26,7 @@ Real accounts for Ghostlight Isles. A player can pick a unique username and a pa
 1. WHEN a guest picks a username and password, THE Handler SHALL accept usernames of 3 to 16 letters, digits or underscores starting with a letter, and passwords of 8 to 72 characters of valid text, and reject anything else with 400.
 2. THE Handler SHALL never give one username to two captains, ignoring case, even when two players ask for it at the same moment.
 3. IF a username is taken, THEN THE Handler SHALL answer 409 and change nothing.
-4. WHEN a guest registers, THE Handler SHALL keep every part of their progress, and their captain's name SHALL become their username.
+4. WHEN a guest registers, THE Handler SHALL keep every part of their progress, and their captain's name SHALL become their username. A demo captain is the exception: they start fresh, because the demo base is for guests only (guest-demo Requirement 4.1).
 5. IF a registered captain asks to register again or to rename, THEN THE Handler SHALL refuse with 400 and change nothing.
 
 ### Requirement 2: Logging in

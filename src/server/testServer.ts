@@ -12,8 +12,8 @@ export interface TestServer {
   /** Moves the fake clock forward. */
   advance(ms: number): void;
   call(method: 'GET' | 'POST', path: string, body?: unknown, token?: string | null): Promise<{ status: number; data: any; text: string }>;
-  /** Creates a guest and returns its token and profile. */
-  guest(name?: string): Promise<{ token: string; profile: any }>;
+  /** Creates a guest and returns its token and profile: with the fresh start, or the demo base when `demo` is set (guest-demo). */
+  guest(name?: string, options?: { readonly demo?: boolean }): Promise<{ token: string; profile: any }>;
 }
 
 /** A server with a memory store, a fake clock and reproducible random numbers. */
@@ -54,8 +54,8 @@ export function testServer(seed = 1, start = Date.UTC(2026, 10, 27, 12, 0, 0)): 
       now += ms;
     },
     call,
-    async guest(name) {
-      const { data } = await call('POST', '/guest', name === undefined ? {} : { name });
+    async guest(name, options) {
+      const { data } = await call('POST', '/guest', { ...(name === undefined ? {} : { name }), ...(options?.demo ? {} : { fresh: true }) });
       return data;
     },
   };
