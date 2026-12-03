@@ -39,11 +39,11 @@ Never cut: the Blood Moon, the ghost fleet, raids, the two-threat defense. They 
 - Commit messages say what the player can now do, for example "Add 3D night sea with a sailing ship".
 - Push to `origin main` after each commit. Netlify redeploys the live URL from `main`.
 
-## Dec 4: the owner's last list (waiting for the owner's go)
+## Dec 4: the owner's last list (the owner said go at 1:20 AM IST: do all of it, and set up the guest demo and the owner's account for the video)
 Asked on Dec 4 at 1 AM IST. Each item gets its spec first, then code, tests, one commit and a push. Estimates are hours of work: 13.5 hours of them, and about 13.75 hours from 1:15 AM to the 3 PM IST feature freeze, so if anything runs late the coin and chests in D5 go first.
 
 ### Before the freeze
-- [ ] **D1 Fixes** (2 h)
+- [x] **D1 Fixes** (2 h)
   - The captain can no longer walk through buildings on Last Light (lighthouse, barracks, dock, defenses, walls); the same check in battles. The owner's screenshot (Dec 3, 23:05) shows him inside the barracks roof.
   - The Blood Moon lasts 6 minutes instead of 3 (`BLOOD_MOON` in `balance.ts`), shared and summoned.
   - Two to three times as many defenders on the three demo islands (the owner found too few enemies in guest raids).

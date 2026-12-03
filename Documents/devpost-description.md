@@ -30,7 +30,7 @@ You start with one small ship, two crew and one lit island, Last Light. Every ot
 - **Capture islands** by breaking their forts before dawn: five fort levels, harder the further you sail, with walls, towers, mines, treasure vaults, powder stores and ghost ships that rise to hunt you. Land a party of Buccaneers, Shieldbearers, Archers, Powder Monkeys, Brutes and Surgeons to fight the fort's skeletons behind its walls.
 - **Build your base and your fleet:** towers, Spirit Lanterns, catapults and Jack-o'-lantern Mines on Last Light; sloops, brigs and galleons with escorts that fight beside you; cannons, Salt Shot, Witchfire, a Bat Swarm, a Pumpkin Mortar, a Harpoon Gun and Rocket Volleys.
 - **Raid real captains** by username while they're away. You fight a saved copy of their island, and the server replays the battle from its seed and your inputs before paying any loot. Raided captains can raid back from their log.
-- **Survive the Blood Moon.** Every 8 minutes the moon turns red for every player at once and a ghost fleet sails for your island. Strike a bargain first: double loot for double danger, faster towers for a tenth of your gold, or let the fleet pass and curse your next attack.
+- **Survive the Blood Moon.** Every 14 minutes the moon turns red for 6 minutes, for every player at once and a ghost fleet sails for your island. Strike a bargain first: double loot for double danger, faster towers for a tenth of your gold, or let the fleet pass and curse your next attack.
 - **Scout the fog.** Fog banks drift across the sea and some hide a ghost ambush. Faint green ghost-lights warn you up close, and a flare lights 260 m of sea so you can steer round them.
 - **Board the Mary Celeste.** Abandoned ships drift with their captain's last log entry. Board one for loot, a torn treasure map, or a ghost crew that never left.
 - **Dig up buried treasure.** Maps read as riddles: a bearing, an island's torn name, a shore. Find the glowing X, dig, and sink the chest's ghost guardians.
@@ -58,7 +58,7 @@ Play as a guest at once. **The demo base is for guest accounts only:** every new
 - **TypeScript, Three.js and Vite**, with no game engine. Every texture and sound and every model but one is made in code. The one is the captain: Quaternius's CC0 Pirate Captain, which a small script of mine packed from 651 KB to 298 KB with core glTF quantization, so three.js loads it with no decoder.
 - **A deterministic simulation:** pure functions at 30 ticks per second with seeded randomness, so a battle is fully decided by its seed, the defender's layout and the attacker's inputs. The renderer and the sound only read it.
 - **One server in three places:** the game's server rules use only web standards, so the same code runs as a Netlify Function with MongoDB, inside Vite's dev server, and in the browser when offline.
-- **Kiro, spec first:** 27 specs written before their code, 163 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
+- **Kiro, spec first:** 27 specs written before their code, 164 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
 
 ## Challenges I ran into
 

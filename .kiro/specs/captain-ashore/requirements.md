@@ -35,6 +35,8 @@ The captain is the player's own character: a pirate captain with a tricorn hat, 
 4. WHEN the captain is in the shore band and the player presses J, THE Game SHALL row him back aboard on the same terms and give the player the ship again.
 5. IF the island is haunted, THEN THE Game SHALL refuse to land him and say "The dead hold this shore. Take the fort first."
 6. THE Context prompt SHALL show "J Go ashore" near such a shore, "J Back to the ship" while he is in the shore band, and "Walk to the shore to go back aboard" while he is inland.
+7. WHILE the captain is ashore on Last Light, THE Captain SHALL stay at least each landmark's `walkRadius` (`HOME_LANDMARKS`: the barracks yard) from its centre and at least `CAPTAIN.towerClear` from every tower, and WHILE he is ashore on a captured island he SHALL cross its fort wall only through the open gate. (The owner's report, Dec 3: he walked through the barracks and the towers.)
+8. IF something stands where the captain already is (a tower built on his spot), THEN THE Captain SHALL be able to walk out of it, and SHALL walk into nothing else.
 
 ### Requirement 3: Going ashore in battle
 **User Story:** As a captain in a battle, I want to lead the landing myself, so that I can fight where it matters.

@@ -15,3 +15,6 @@
 - [x] 7. The camera on land: measured from the ground, kept above it, lifted over hills (owner's report, Dec 2)
   - _Requirements: 1.5_
   - [x]* 7.1 Property 11
+- [x] 8. At sea he walks round the barracks, the towers and a captured fort's wall (owner's report, Dec 3)
+  - _Requirements: 2.7, 2.8_
+  - [x]* 8.1 Property 12

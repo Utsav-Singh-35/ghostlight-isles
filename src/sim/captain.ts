@@ -4,11 +4,12 @@
  * (`stepCaptain`, called by `stepBattle`); at sea he walks the player's own islands (`ShoreWalk`).
  * Pure and deterministic, with no randomness.
  */
-import { CAPTAIN, MAX_STEP_SECONDS, TICK_SECONDS, TROOPS } from './balance';
+import { CAPTAIN, HOME_LANDMARKS, MAX_STEP_SECONDS, TICK_SECONDS, TROOPS } from './balance';
 import type { BattleState } from './battle';
 import { TAU, angleDelta, clamp, finiteOr, wrapAngle } from './math';
 import { hostile, toBeach, wallAllows, type Gate, type Troop, type TroopEvent, type TroopSide } from './troops';
-import { collisionRadius } from './world';
+import { fortDifficulty, fortWalls } from './layout';
+import { collisionRadius, type Island } from './world';
 import { hullDiscs, landDiscs, landingSpot, nearShore, shoreGap, toLand, type Disc, type IslandShape } from './shape';
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -430,9 +431,31 @@ export interface ShoreWalk {
 const seaBeach = (island: ShoreIsland) => island.radius * TROOPS.beach;
 /** A sea island's beach discs, from its keep, or undefined for a round island. */
 const seaLand = (island: ShoreIsland) => (island.shape ? landDiscs(island.radius, island.shape, TROOPS.beach) : undefined);
-const seaGround = (island: ShoreIsland): Ground => {
+/** What stands on an island at sea besides its keep, in the island's own coordinates: things he walks round, and a fort wall he crosses only at its gate. */
+export interface ShoreGround {
+  readonly blocks: readonly Obstacle[];
+  readonly wallRadius: number;
+  readonly gate: Gate | null;
+}
+const OPEN_GROUND: ShoreGround = { blocks: [], wallRadius: 0, gate: null };
+
+/** Last Light as he walks it: round the barracks and every tower (	owers in the island's coordinates; mines float off the beach). */
+export function lastLightGround(towers: ReadonlyArray<{ readonly x: number; readonly z: number }>): ShoreGround {
+  const landmarks = HOME_LANDMARKS.filter((l) => l.walkRadius > 0).map((l) => ({ x: l.x, z: l.z, radius: l.walkRadius }));
+  return { blocks: [...landmarks, ...towers.map((t) => ({ x: t.x, z: t.z, radius: CAPTAIN.towerClear }))], wallRadius: 0, gate: null };
+}
+
+/** A captured island as he walks it: the fort wall you see, crossed only through its open gate. Its towers lie in rubble. */
+export function capturedGround(island: Island): ShoreGround {
+  const walls = fortWalls(island.radius, fortDifficulty(island), island.seed);
+  return { blocks: [], wallRadius: walls.radius, gate: { x: walls.gateX, z: walls.gateZ, hp: 0, maxHp: 1, destroyed: true } };
+}
+
+/** The ground at sea; anything he already stands in (a tower built on his spot) lets him walk out of it. */
+const seaGround = (island: ShoreIsland, extra: ShoreGround = OPEN_GROUND, at?: { readonly x: number; readonly z: number }): Ground => {
   const land = seaLand(island);
-  return { beach: seaBeach(island), wallRadius: 0, gate: null, blocks: [{ x: 0, z: 0, radius: CAPTAIN.keepRadius }], ...(land ? { land } : {}) };
+  const blocks = [{ x: 0, z: 0, radius: CAPTAIN.keepRadius }, ...extra.blocks].filter((b) => !at || !inside(at.x, at.z, b));
+  return { beach: seaBeach(island), wallRadius: extra.wallRadius, gate: extra.gate, blocks, ...(land ? { land } : {}) };
 };
 
 /** True when the ship can put the captain ashore here: one of the player's islands, close enough. */
@@ -441,11 +464,11 @@ export function canGoAshoreAtSea(island: ShoreIsland, ship: { readonly x: number
   return owned && off <= CAPTAIN.seaLandReach;
 }
 
-/** The captain puts off for the beach nearest the ship. */
-export function startShoreWalk(island: ShoreIsland, ship: { readonly x: number; readonly z: number }): ShoreWalk {
+/** The captain puts off for the beach nearest the ship, clear of anything standing there. */
+export function startShoreWalk(island: ShoreIsland, ship: { readonly x: number; readonly z: number }, extra: ShoreGround = OPEN_GROUND): ShoreWalk {
   const land = seaLand(island);
   const local = land ? landingSpot(land, ship.x - island.x, ship.z - island.z, 0.95) : landingPoint(ship.x - island.x, ship.z - island.z, seaBeach(island));
-  const p = settle(local.x, local.z, seaGround(island));
+  const p = settle(local.x, local.z, seaGround(island, extra));
   const x = island.x + p.x;
   const z = island.z + p.z;
   const total = rowSeconds(Math.hypot(x - ship.x, z - ship.z));
@@ -466,8 +489,8 @@ export function returnAboard(walk: ShoreWalk, island: ShoreIsland, ship: { reado
   return { ...walk, place: 'returning', left: total, total, fromX: walk.x, fromZ: walk.z, x: ship.x, z: ship.z, moving: false };
 }
 
-/** One step at sea: the boat rows, or he walks. Returns null once he is back aboard. */
-export function stepShoreWalk(walk: ShoreWalk, island: ShoreIsland, code: number, dtIn: number): ShoreWalk | null {
+/** One step at sea: the boat rows, or he walks (round extra's blocks, and through its wall only at the gate). Returns null once he is back aboard. */
+export function stepShoreWalk(walk: ShoreWalk, island: ShoreIsland, code: number, dtIn: number, extra: ShoreGround = OPEN_GROUND): ShoreWalk | null {
   const dt = clamp(finiteOr(dtIn, 0), 0, MAX_STEP_SECONDS);
   if (walk.place !== 'ashore') {
     const left = walk.left - dt;
@@ -476,6 +499,7 @@ export function stepShoreWalk(walk: ShoreWalk, island: ShoreIsland, code: number
   }
   const heading = walkHeading(cleanWalk(code));
   if (heading === null) return walk.moving ? { ...walk, moving: false } : walk;
-  const p = walkStep(walk.x - island.x, walk.z - island.z, heading, CAPTAIN.speed * dt, seaGround(island));
+  const local = { x: walk.x - island.x, z: walk.z - island.z };
+  const p = walkStep(local.x, local.z, heading, CAPTAIN.speed * dt, seaGround(island, extra, local));
   return { ...walk, x: island.x + p.x, z: island.z + p.z, facing: heading, moving: true };
 }

@@ -8,7 +8,7 @@ New guests start with a built-up Last Light and a strong fleet, so a judge reach
   - The base: `homeLevel` 3 and every plot of land; `towers` 6 Cannon Towers, 5 Spirit Lanterns and 5 Bone Catapults (16 of the 18 tower spots), `topShare` 0.6 of them at level 3 and the rest at level 2; `mines` 5 of the 6 mine spots, at `mineLevel` 2; `freeTowerSpots` 2 and `freeMineSpots` 1 (checked, not used to build).
   - The captain: `resources` 4,000 gold and 300 ectoplasm; `weapons` hull, cannons and Salt Shot at 3, every other weapon at 2, two support boats; `fleet` a galleon flagship with a brig and a sloop as escorts; `troops.ship` one of every kind (20 of the galleon's 22 places) and `troops.island` 13 of the 14 places ashore.
   - The spreading: `grid` 3 m between tower candidates, `mineGaps` 8, 13 and 18 m off the hull line, `mineRays` 60 directions.
-  - `islands`: three demo islands, each `{ id, name, seed, towers by kind, topShare, mines, garrison, infamy }`, from 12 towers to 18.
+  - `islands`: three demo islands, each `{ id, name, seed, towers by kind, topShare, mines, garrison, infamy }`, from 12 towers to 18 and garrisons of 16, 22 and 28 (raised on Dec 4 from 7, 9 and 11: the owner found too few defenders in guest raids). With the demo galleon's 13 aboard, the biggest battle holds 41 troops, under `TROOPS.maxTroops` (48), so no defender is cut.
 - Battle setups don't change. A demo island's setup is an ordinary living-island assault with spots on every defense, so old setups and old battles are untouched.
 ## Rules
 ### Spreading defenses (`src/sim/demo.ts`)

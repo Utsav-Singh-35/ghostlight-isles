@@ -13,7 +13,7 @@ siegeSetup(profile, seed): BattleSetup       // in server/ghosts.ts
 ```
 
 ## Data
-- `BLOOD_MOON` (balance.ts): `periodSeconds` 480 and `durationSeconds` 180, so the moon is red for 3 minutes every 8 minutes. `summonCooldownSeconds` 120, `baseFleet` 2, `cursedGoldPerExtraShip` 150, `restMinutes` 10, `cleanseSeconds` 600.
+- `BLOOD_MOON` (balance.ts): `periodSeconds` 840 and `durationSeconds` 360, so the moon is red for 6 minutes every 14 minutes (3 of 8 until Dec 4, when the owner asked for a longer Blood Moon). `summonCooldownSeconds` 120, `baseFleet` 2, `cursedGoldPerExtraShip` 150, `restMinutes` 6, `cleanseSeconds` 600.
 - `GHOSTS`: `maxFleet` 8 and `maxLevel` 5. By fleet level 1 to 5, a ghost ship has 55 / 75 / 95 / 120 / 150 health (`hp`) and deals 7 / 9 / 11 / 13 / 15 damage (`damage`).
 - `REWARDS`: 40 cursed gold (`ghostShipCursedGold`), 8 ectoplasm (`ghostShipEctoplasm`) and 5 infamy (`infamyPerGhostShip`) per ghost ship sunk; `raidShare` 0.3.
 - A siege lasts `BATTLE.timeLimitSeconds` (150 s). Each ghost ship lands `TROOPS.boarders` ghost troops, 1 / 2 / 2 / 3 / 3 by fleet level (landing-parties spec).
@@ -35,7 +35,7 @@ siegeSetup(profile, seed): BattleSetup       // in server/ghosts.ts
    4. Each ghost ship sunk pays `ghostShipCursedGold` and `ghostShipEctoplasm`, doubled (`BARGAINS.plunder.loot`) when the stored setup carries `modifiers.ghostDamage`. `earn` stops at `capsFor(homeLevel)`; what doesn't fit is lost.
    5. Add `infamyPerGhostShip` per ship sunk, count the ships, and count a repelled siege when `reason` is `repelled`.
    6. Rest the island until now + `restMinutes`, set `summonedUntil` to 0, and write the report "Last Light held against the ghost fleet" or, if the keep fell, "The ghost fleet put out the lighthouse".
-8. **The rest fits between moons.** `restMinutes` (5 minutes) is longer than what is left of the 3-minute moon after a siege, so each Blood Moon brings one siege. It is shorter than the 5 minutes between moons, so the next Blood Moon's fleet still comes. (Until Nov 28 the rest was 10 minutes, longer than the 8-minute period, so a siege often swallowed the next moon too.)
+8. **The rest fits between moons.** `restMinutes` (6 minutes) is longer than what is left of the 6-minute moon after a siege, so each Blood Moon brings one siege. It is shorter than the 8 minutes between moons, so the next Blood Moon's fleet still comes. (Until Nov 28 the rest was 10 minutes, longer than the 8-minute period, so a siege often swallowed the next moon too.)
 9. **Cursed gold.** `spend()` in `economy.ts` takes cursed gold before plain gold for every price. `/chapel/cleanse` moves all cursed gold into `cleanse` with `readyAt` = now + `cleanseSeconds`, so it stops drawing ships at once.
 10. **Finishing a cleanse.** `/collect` runs `completeCleanse`: once `readyAt` has passed, it adds `amount` as plain gold up to the cap and clears `cleanse`, so it pays once.
 

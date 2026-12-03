@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { CAPTAIN, TICK_SECONDS, TROOPS } from './balance';
+import { CAPTAIN, HOME_LANDMARKS, TICK_SECONDS, TROOPS } from './balance';
 import {
   DEFAULT_INPUT,
   FLAG,
@@ -20,7 +20,9 @@ import {
   canGoAboard,
   canGoAshore,
   captainTroop,
+  capturedGround,
   cleanWalk,
+  lastLightGround,
   rowTicks,
   startShoreWalk,
   stepShoreWalk,
@@ -29,6 +31,7 @@ import {
   walkHeading,
   walkStep,
   type CaptainStructure,
+  type ShoreGround,
   type ShoreWalk,
 } from './captain';
 import type { DefenseType } from './layout';
@@ -368,6 +371,69 @@ describe('captain-ashore spec', () => {
     );
   });
 
+  // Feature: captain-ashore, Property 12. Validates: Requirements 2.7, 2.8
+  it('Property 12: at sea he walks round what stands, and through a wall only at its gate', () => {
+    fc.assert(
+      fc.property(
+        fc.record({ x: fc.double({ min: -2000, max: 2000, noNaN: true }), z: fc.double({ min: -2000, max: 2000, noNaN: true }), radius: fc.integer({ min: 15, max: 80 }) }),
+        fc.array(fc.record({ angle: fc.double({ min: 0, max: TAU, noNaN: true }), frac: fc.double({ min: 0, max: 1, noNaN: true }), radius: fc.double({ min: 0.5, max: 7, noNaN: true }) }), { maxLength: 14 }),
+        fc.option(fc.record({ frac: fc.double({ min: 0.25, max: 0.8, noNaN: true }), gate: fc.double({ min: 0, max: TAU, noNaN: true }) }), { nil: undefined }),
+        fc.double({ min: -Math.PI, max: Math.PI, noNaN: true }),
+        fc.array(fc.tuple(fc.integer({ min: 0, max: CAPTAIN.walkDirections + 3 }), fc.double({ min: 0, max: 0.1, noNaN: true })), { minLength: 1, maxLength: 240 }),
+        (spot, things, wall, bearing, steps) => {
+          const island = { id: 1, ...spot };
+          const beach = island.radius * TROOPS.beach;
+          const blocks = things.map((b) => ({ x: Math.sin(b.angle) * b.frac * beach, z: Math.cos(b.angle) * b.frac * beach, radius: b.radius }));
+          const wallRadius = wall ? Math.max(CAPTAIN.keepRadius + 1, wall.frac * beach) : 0;
+          const gate = wall ? { x: Math.sin(wall.gate) * wallRadius, z: Math.cos(wall.gate) * wallRadius, hp: 0, maxHp: 1, destroyed: true } : null;
+          const ground: ShoreGround = { blocks, wallRadius, gate };
+          const ship = { x: island.x + Math.sin(bearing) * (island.radius + 20), z: island.z + Math.cos(bearing) * (island.radius + 20) };
+          let walk: ShoreWalk | null = startShoreWalk(island, ship, ground);
+          while (walk && walk.place === 'rowing') walk = stepShoreWalk(walk, island, 0, 0.1, ground);
+          const inWall = (x: number, z: number) => wallRadius > 0 && Math.hypot(x, z) < wallRadius;
+          for (const [code, dt] of steps) {
+            const before: ShoreWalk = walk!;
+            walk = stepShoreWalk(before, island, code, dt, ground);
+            if (!walk) return false;
+            const [bx, bz, ax, az] = [before.x - island.x, before.z - island.z, walk.x - island.x, walk.z - island.z];
+            // Into nothing he wasn't already standing in.
+            for (const b of blocks) if (Math.hypot(bx - b.x, bz - b.z) >= b.radius - 1e-6 && Math.hypot(ax - b.x, az - b.z) < b.radius - 1e-6) return false;
+            // Across the wall only through the gate.
+            if (gate && inWall(bx, bz) !== inWall(ax, az) && Math.hypot(ax - gate.x, az - gate.z) > TROOPS.gateHalfWidth + 1e-6) return false;
+            if (Math.hypot(ax - bx, az - bz) > CAPTAIN.speed * dt + 1e-6) return false;
+          }
+          return true;
+        },
+      ),
+      { numRuns: 200 },
+    );
+  });
+  // The owner's report (Dec 3): ashore on Last Light he walked into the barracks. Now he stops at its yard.
+  it('on Last Light he walks up to the barracks yard and no farther', () => {
+    const home = { id: 0, x: 0, z: 0, radius: 60 };
+    const barracks = HOME_LANDMARKS.find((l) => l.name === 'barracks')!;
+    const ground = lastLightGround([]);
+    // Start west of the barracks and walk east (heading π/2 points along +X) straight at it.
+    let walk: ShoreWalk = { islandId: 0, place: 'ashore', left: 0, total: 0, x: barracks.x - 12, z: barracks.z, fromX: 0, fromZ: 0, facing: 0, moving: false };
+    const east = walkCode(Math.PI / 2);
+    for (let i = 0; i < 120; i++) walk = stepShoreWalk(walk, home, east, TICK_SECONDS, ground)!;
+    expect(Math.hypot(walk.x - barracks.x, walk.z - barracks.z)).toBeGreaterThanOrEqual(barracks.walkRadius - 1e-6);
+  });
+  it('a tower built where he stands lets him walk out, but not back in', () => {
+    const home = { id: 0, x: 0, z: 0, radius: 60 };
+    const ground = lastLightGround([{ x: 20, z: 0 }]);
+    let walk: ShoreWalk = { islandId: 0, place: 'ashore', left: 0, total: 0, x: 20.5, z: 0, fromX: 0, fromZ: 0, facing: 0, moving: false };
+    for (let i = 0; i < 30; i++) walk = stepShoreWalk(walk, home, walkCode(Math.PI / 2), TICK_SECONDS, ground)!;
+    expect(walk.x).toBeGreaterThan(20 + CAPTAIN.towerClear);
+    for (let i = 0; i < 60; i++) walk = stepShoreWalk(walk, home, walkCode(-Math.PI / 2), TICK_SECONDS, ground)!;
+    expect(Math.hypot(walk.x - 20, walk.z)).toBeGreaterThanOrEqual(CAPTAIN.towerClear - 1e-6);
+  });
+  it("a captured fort's open gate is where its wall ring is", () => {
+    const g = capturedGround({ id: 3, kind: 'haunted', name: 'Test', x: 0, z: 0, radius: 40, seed: 77 } as never);
+    expect(g.wallRadius).toBeGreaterThan(CAPTAIN.keepRadius);
+    expect(g.gate?.destroyed).toBe(true);
+    expect(Math.hypot(g.gate!.x, g.gate!.z)).toBeCloseTo(g.wallRadius, 6);
+  });
   // Property 1's first counterexample: a push out of a tower's circle made a step 0.17338 m long,
   // past his 0.17333 m a tick. Sliding now drops the step's inward part, which never lengthens it.
   it('walking into a tower slides round it without lengthening the step', () => {

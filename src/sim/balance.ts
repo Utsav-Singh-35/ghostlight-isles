@@ -369,6 +369,8 @@ export const CAPTAIN = {
   /** At sea: how far off an island's shore the ship can put him ashore, and the ground kept clear round its centre. */
   seaLandReach: 30,
   keepRadius: 4.5,
+  /** On Last Light he keeps this far from each tower's centre: a tower's footprint in battle. */
+  towerClear: 2.4,
 } as const;
 /**
  * Troops: the landing party aboard, the garrison ashore and a fort's ghost troops. Health, damage
@@ -493,8 +495,8 @@ export const ACCOUNTS = {
 
 export const BLOOD_MOON = {
   /** A Blood Moon rises every period and stays red for its duration, for every player at once. */
-  periodSeconds: 480,
-  durationSeconds: 180,
+  periodSeconds: 840,
+  durationSeconds: 360,
   /** A player may summon their own Blood Moon this often. */
   summonCooldownSeconds: 120,
   /** The warning before the fleet reaches Last Light: under the shared moon, and after a summon (long enough to read the bargains). */
@@ -505,10 +507,10 @@ export const BLOOD_MOON = {
   cursedGoldPerExtraShip: 150,
   /**
    * After a ghost raid the fleet leaves the island alone this long, unless summoned. At least the
-   * moon's 3 minutes, so one Blood Moon brings one siege; at most the 5 minutes between moons, so a
+   * moon's 6 minutes, so one Blood Moon brings one siege; at most the 8 minutes between moons, so a
    * siege never swallows the next Blood Moon.
    */
-  restMinutes: 5,
+  restMinutes: 6,
   /** Cleansing cursed gold at the chapel takes this long. */
   cleanseSeconds: 600,
 } as const;
@@ -613,8 +615,9 @@ export const LAND = {
 
 /** Things on Last Light a tower may not stand on, metres from the keep. The renderer draws them here too. */
 export const HOME_LANDMARKS = [
-  { name: 'barracks', x: 14, z: -10, radius: 6.5 },
-  { name: 'dock', x: 0, z: 47, radius: 5 },
+  // walkRadius: how close the captain may walk to its centre; 0 means he may walk on it (the dock).
+  { name: 'barracks', x: 14, z: -10, radius: 6.5, walkRadius: 6 },
+  { name: 'dock', x: 0, z: 47, radius: 5, walkRadius: 0 },
 ] as const;
 
 /** Where defenses may be placed on Last Light (free-placement spec). Metres. */
@@ -662,11 +665,11 @@ export const DEMO = {
   grid: 3,
   mineRays: 60,
   mineGaps: [8, 13, 18],
-  /** Big bases run by the game, from easiest to hardest: a lobed island, a long one and a twin. `seed` is hashed for the coastline and the layout. */
+  /** Big bases run by the game, from easiest to hardest: a lobed island, a long one and a twin. `seed` is hashed for the coastline and the layout. Garrisons of 16, 22 and 28 (Dec 4: the owner found guest raids had too few defenders); with the demo galleon's 13 aboard, the biggest battle holds 41 of `TROOPS.maxTroops`. */
   islands: [
-    { id: 'demo-thorne', name: 'Rhea Thorne', seed: 'demo-thorne-41', towers: { cannonTower: 5, spiritLantern: 4, boneCatapult: 3 }, topShare: 0.25, mines: 4, mineLevel: 1, garrison: { buccaneer: 4, archer: 2, shieldbearer: 1 }, infamy: 260 },
-    { id: 'demo-wake', name: 'Silas Wake', seed: 'demo-wake-19', towers: { cannonTower: 6, spiritLantern: 4, boneCatapult: 5 }, topShare: 0.5, mines: 5, mineLevel: 2, garrison: { buccaneer: 4, archer: 3, shieldbearer: 1, brute: 1 }, infamy: 420 },
-    { id: 'demo-harrow', name: 'Bess Harrow', seed: 'demo-harrow-49', towers: { cannonTower: 7, spiritLantern: 5, boneCatapult: 6 }, topShare: 0.8, mines: 6, mineLevel: 3, garrison: { buccaneer: 5, archer: 3, shieldbearer: 2, brute: 1 }, infamy: 640 },
+    { id: 'demo-thorne', name: 'Rhea Thorne', seed: 'demo-thorne-41', towers: { cannonTower: 5, spiritLantern: 4, boneCatapult: 3 }, topShare: 0.25, mines: 4, mineLevel: 1, garrison: { buccaneer: 8, archer: 5, shieldbearer: 2, surgeon: 1 }, infamy: 260 },
+    { id: 'demo-wake', name: 'Silas Wake', seed: 'demo-wake-19', towers: { cannonTower: 6, spiritLantern: 4, boneCatapult: 5 }, topShare: 0.5, mines: 5, mineLevel: 2, garrison: { buccaneer: 9, archer: 6, shieldbearer: 3, brute: 2, surgeon: 2 }, infamy: 420 },
+    { id: 'demo-harrow', name: 'Bess Harrow', seed: 'demo-harrow-49', towers: { cannonTower: 7, spiritLantern: 5, boneCatapult: 6 }, topShare: 0.8, mines: 6, mineLevel: 3, garrison: { buccaneer: 11, archer: 8, shieldbearer: 4, brute: 3, surgeon: 2 }, infamy: 640 },
   ],
 } as const;
 

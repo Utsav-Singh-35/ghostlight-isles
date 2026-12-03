@@ -49,7 +49,7 @@ import { SeaEventsController } from './events';
 import { costumeOf, COSTUME_SLOT_NAMES } from '../sim/costumes';
 import { ABILITY_NAMES } from '../sim/abilities';
 import { ambushSetup } from '../sim/sea';
-import { canGoAshoreAtSea, captainFighting, captainTroop, returnAboard, shoreWalkAtShore, startShoreWalk, stepShoreWalk, type ShoreWalk } from '../sim/captain';
+import { canGoAshoreAtSea, capturedGround, captainFighting, captainTroop, lastLightGround, returnAboard, shoreWalkAtShore, startShoreWalk, stepShoreWalk, type ShoreGround, type ShoreWalk } from '../sim/captain';
 import { farReach, homeShape, hullDiscs, landDiscs, shapeReach, shoreGap } from '../sim/shape';
 import { battleWon, celebrants } from '../sim/victory';
 
@@ -1206,13 +1206,22 @@ export class App {
       const island = this.seaWorld.islands[walk.islandId]!;
       this.prevShoreWalk = walk;
       this.keyboard.walkFrame = this.footView + this.renderer.rig.lookYaw;
-      const next = stepShoreWalk(walk, island, this.mode === 'sail' && !this.basePanel.visible ? this.keyboard.walk() : 0, TICK_SECONDS);
+      const next = stepShoreWalk(walk, island, this.mode === 'sail' && !this.basePanel.visible ? this.keyboard.walk() : 0, TICK_SECONDS, this.shoreGround(island));
       if (walk.place === 'rowing' && next?.place === 'ashore') this.toasts.show(`Ashore on ${island.kind === 'home' ? 'Last Light' : island.name}. W A S D walk; J at the shore takes you back aboard.`, 'neutral', 4);
       this.shoreWalk = next;
       if (!next) this.backAboardAtSea();
       order = { rudder: 0, sailLevel: 0 };
     }
     this.current = stepWorld(this.seaWorld, this.current, order, TICK_SECONDS);
+  }
+
+  /** What the captain walks round on one of your islands at sea: Last Light's barracks and towers, or a captured fort's wall. */
+  private shoreGround(island: Island): ShoreGround | undefined {
+    if (island.kind === 'home') {
+      const profile = this.session?.profile;
+      return lastLightGround(profile ? homeSpots(profile).filter((s) => s.d.type !== 'mine') : []);
+    }
+    return island.kind === 'haunted' ? capturedGround(island) : undefined;
   }
 
   /** J at sea: over the side to one of your islands, or back aboard from its shore. */
@@ -1243,7 +1252,7 @@ export class App {
       this.toasts.show('Sail closer to the shore to go ashore.', 'neutral', 2.5);
       return;
     }
-    const next = startShoreWalk(island, this.current.ship);
+    const next = startShoreWalk(island, this.current.ship, this.shoreGround(island));
     this.shoreWalk = next;
     this.prevShoreWalk = next;
     // Look inland from where he lands; W walks that way.
