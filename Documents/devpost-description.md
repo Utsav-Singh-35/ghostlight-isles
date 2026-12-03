@@ -58,7 +58,7 @@ Play as a guest at once. **The demo base is for guest accounts only:** every new
 - **TypeScript, Three.js and Vite**, with no game engine. Every texture and sound and every model but one is made in code. The one is the captain: Quaternius's CC0 Pirate Captain, which a small script of mine packed from 651 KB to 298 KB with core glTF quantization, so three.js loads it with no decoder.
 - **A deterministic simulation:** pure functions at 30 ticks per second with seeded randomness, so a battle is fully decided by its seed, the defender's layout and the attacker's inputs. The renderer and the sound only read it.
 - **One server in three places:** the game's server rules use only web standards, so the same code runs as a Netlify Function with MongoDB, inside Vite's dev server, and in the browser when offline.
-- **Kiro, spec first:** 26 specs written before their code, 158 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
+- **Kiro, spec first:** 27 specs written before their code, 160 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
 
 ## Challenges I ran into
 

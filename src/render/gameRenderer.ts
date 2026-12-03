@@ -83,6 +83,8 @@ export interface CaptainView {
   readonly struck: number;
   /** At the helm: wave instead of standing easy (the title screen). */
   readonly wave?: boolean;
+  /** A won battle (victory spec): he waves, and ashore swings his cutlass in turn. */
+  readonly cheer?: boolean;
 }
 
 const AT_HELM: CaptainView = { mode: 'helm', x: 0, z: 0, facing: 0, islandId: -1, moving: false, struck: -1 };
@@ -128,6 +130,8 @@ export class GameRenderer {
   /** The captain: at the helm, on foot or in the jolly boat. */
   private readonly captain = new CaptainFigure();
   private lastStruck = -1;
+  /** The last 1.2 s beat of the captain's cheer, so each swing starts once. */
+  private cheerBeat = -1;
   /** Each sea island's heights, for the camera's view checks; Last Light's is rebuilt when it grows. */
   private readonly seaFields = new Map<number, HeightField>();
   /** What the camera followed last frame, for `viewClearance`. */
@@ -172,7 +176,7 @@ export class GameRenderer {
   private readonly projected = new THREE.Vector3();
   private readonly shores: Shore[] = [];
   /** Every character in a row, for the lineup scene; null otherwise. */
-  private lineup: { set: TroopSet; x: number; z: number; heading: number } | null = null;
+  private lineup: { set: TroopSet; x: number; z: number; heading: number; cheer: boolean } | null = null;
   private readonly lanternColor = new THREE.Color(PALETTE.lantern);
   private readonly spectralColor = new THREE.Color(PALETTE.spectral);
   private readonly night = {
@@ -421,13 +425,13 @@ export class GameRenderer {
   }
 
   /** Lines up every character on Last Light's beach, facing the sea. */
-  showLineup(): void {
+  showLineup(cheer = false): void {
     if (this.lineup) return;
     const home = this.worldIslands[0]!;
     const set = new TroopSet(1);
     this.scene.add(set.group);
-    // On the beach on the dock's side, facing out to sea.
-    this.lineup = { set, x: home.x, z: home.z + home.radius * 0.7, heading: 0 };
+    // On the beach on the dock's side, facing out to sea; `cheer` shows a win's celebration.
+    this.lineup = { set, x: home.x, z: home.z + home.radius * 0.7, heading: 0, cheer };
   }
 
   /** Where the lineup stands, while it is shown. */
@@ -593,8 +597,8 @@ export class GameRenderer {
     }
     this.ocean.setShores(this.shores);
     if (this.lineup) {
-      const { set, x, z, heading } = this.lineup;
-      set.lineup(x, z, heading, (px, pz) => this.islands.groundAt(this.worldIslands[0]!.id, px, pz), time);
+      const { set, x, z, heading, cheer } = this.lineup;
+      set.lineup(x, z, heading, (px, pz) => this.islands.groundAt(this.worldIslands[0]!.id, px, pz), time, cheer);
     }
 
     // The night's small movements: bats over the haunted island (or the battle island) and across
@@ -628,7 +632,7 @@ export class GameRenderer {
       figure.group.position.copy(this.ship.helm);
       figure.group.rotation.set(0, 0, 0);
       figure.setMode(sunk ? 'hidden' : 'helm', CAPTAIN_HELM_SCALE);
-      figure.play(view.wave ? 'wave' : 'idle');
+      figure.play(view.wave || view.cheer ? 'wave' : 'idle');
     } else {
       if (figure.group.parent !== this.scene) this.scene.add(figure.group);
       if (view.mode === 'boat') {
@@ -638,8 +642,16 @@ export class GameRenderer {
       } else if (view.mode === 'foot' || view.mode === 'fallen') {
         figure.group.position.set(view.x, ground(view.x, view.z), view.z);
         figure.setMode(view.mode === 'foot' ? 'foot' : 'helm', CAPTAIN_FOOT_SCALE);
-        figure.play(view.mode === 'fallen' ? 'fall' : view.moving ? 'run' : 'idle');
-        if (view.mode === 'foot' && view.struck !== this.lastStruck && view.struck >= 0) figure.play('strike');
+        if (view.cheer && view.mode === 'foot') {
+          // A win: wave, and every other 1.2 s swing the cutlass over the wave.
+          figure.play('wave');
+          const beat = Math.floor(time / 1.2);
+          if (beat !== this.cheerBeat && beat % 2 === 1) figure.play('strike');
+          this.cheerBeat = beat;
+        } else {
+          figure.play(view.mode === 'fallen' ? 'fall' : view.moving ? 'run' : 'idle');
+          if (view.mode === 'foot' && view.struck !== this.lastStruck && view.struck >= 0) figure.play('strike');
+        }
       } else {
         figure.setMode('hidden', 1);
       }

@@ -59,6 +59,8 @@ Storage caps per home-island level. Raids can take at most **30%** of what is in
 - Ghosts are **veiled** in fog: only Spirit Lanterns can aim at them, unless a lantern, your ship's lantern (20 m, 30 m with a Navigator, 45 m with a ghost Navigator) or the Bat Swarm reveals them.
 - Scoring: destruction counts every structure once and the keep three times. One star for 50%, one for the keep, one for 100%.
 
+**A win is celebrated** (victory spec): for 3.6 s before the result card, the surviving troops hop and wave their weapons overhead, the captain waves and swings his cutlass, "Victory!" shows and the crew cheers. A win is what the card calls one: a fort's keep down, a raid with a star, Last Light's keep standing after a siege, every enemy sunk for the kraken or an ambush.
+
 ## Base building (code)
 Defenses go wherever the captain places them on Last Light (see Placing defenses); each home level allows this many, plus what bought land adds.
 

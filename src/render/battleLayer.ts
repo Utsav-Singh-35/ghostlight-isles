@@ -125,6 +125,8 @@ export class BattleLayer {
   heightAt: (x: number, z: number) => number = () => 0.5;
   /** False once the captain's own model draws him; until then he is drawn as a troop. */
   drawCaptain = true;
+  /** The troops celebrating a win (victory spec), or none. Drawn only. */
+  cheering: ReadonlySet<number> = new Set();
   private clock = 0;
   private gateMesh: THREE.Mesh | null = null;
   private readonly rowboatGeometry = rowboatGeometry();
@@ -390,7 +392,7 @@ export class BattleLayer {
     } else {
       this.rowFrom = null;
     }
-    this.troops.update(prev.troops, [...troopViews, ...passengers], alpha, current.tick, time, this.heightAt, camera);
+    this.troops.update(prev.troops, [...troopViews, ...passengers], alpha, current.tick, time, this.heightAt, camera, this.cheering);
 
     // Escorts, riding the waves, sails set; they sink when holed.
     current.escorts.forEach((e, i) => {

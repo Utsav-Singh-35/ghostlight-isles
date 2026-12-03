@@ -1,7 +1,7 @@
 import type { CueName } from './cues';
 
 /** Sounds that are not tied to a place in a battle. */
-export type Effect = 'click' | 'turn' | 'lit' | 'solved' | 'win' | 'loss' | 'coin' | 'build' | 'bell' | 'order' | 'heartbeat' | 'bubble';
+export type Effect = 'click' | 'turn' | 'lit' | 'solved' | 'win' | 'loss' | 'coin' | 'build' | 'bell' | 'order' | 'heartbeat' | 'bubble' | 'cheer';
 
 interface Out {
   readonly gain: number;
@@ -322,6 +322,16 @@ export class Synth {
         break;
       case 'bubble':
         this.bubble(t, strength, Math.random() - 0.5);
+        break;
+      case 'cheer':
+        // A crew's "yay!": six voices sliding up a sixth, spread across, with a breath of noise, twice.
+        for (const at of [0, 0.45]) {
+          for (let v = 0; v < 6; v++) {
+            const f = 240 + v * 45;
+            this.tone(t + at + v * 0.03, { wave: 'sawtooth', from: f, to: f * 1.68, peak: 0.045, attack: 0.04, decay: 0.42, vibrato: { rate: 6 + v, depth: 6 }, lowpass: 1700 }, { gain: strength, pan: (v - 2.5) / 3, wet: 0.35 });
+          }
+          this.noise(t + at, { filter: 'bandpass', from: 1400, to: 2600, q: 0.8, peak: 0.1, attack: 0.03, decay: 0.32 }, airy);
+        }
         break;
     }
   }

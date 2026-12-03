@@ -207,6 +207,8 @@ async function main() {
     await cap.screenshot({ path: join(SHOTS, '07-capture-battle.png') });
     await sailLikeTheAutopilot(cap, 170000);
     await cap.waitForFunction(() => window.__ghostlight.resultShowing(), null, { timeout: 15000 }).catch(() => {});
+    const capturedCheer = await cap.evaluate(() => window.__ghostlight.battle()?.victory);
+    check(capturedCheer?.cheering === true, 'breaking the fort is celebrated before the result card (Victory! and a cheer)');
     const afterCapture = await cap.evaluate(() => window.__ghostlight.captain());
     check(afterCapture && afterCapture.captured.includes(1), 'breaking the fort in the browser captures the island on the server');
     check(afterCapture && afterCapture.resources.gold > 600, `the capture pays its reward (${afterCapture?.resources.gold} gold)`);
@@ -363,6 +365,7 @@ async function main() {
     await raidPage.getByRole('button', { name: 'Retreat' }).click();
     await raidPage.waitForFunction(() => window.__ghostlight.resultShowing(), null, { timeout: 10000 }).catch(() => {});
     check(await raidPage.locator('.result-title').textContent().then((t) => /held|raided/.test(t ?? '')), 'the raid ends with a result card from the server');
+    check((await raidPage.evaluate(() => window.__ghostlight.battle()?.victory?.cheering)) === false, 'retreating with nothing won shows no celebration');
     await raidPage.getByRole('button', { name: 'Back to the sea' }).click();
     await raidPage.keyboard.press('KeyL');
     await raidPage.waitForSelector('.side-panel:not([hidden]) .sp-row-title', { timeout: 10000 }).catch(() => {});

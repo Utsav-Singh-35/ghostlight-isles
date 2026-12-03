@@ -572,6 +572,8 @@ export class TroopSet {
     time: number,
     groundAt: (x: number, z: number) => number,
     camera?: THREE.Camera,
+    /** Troops celebrating a win (victory spec): they hop, sway and wave their weapons overhead. */
+    cheering?: ReadonlySet<number>,
   ): void {
     const before = new Map(prev.map((t) => [t.id, t]));
     const counts = new Map<TroopType, number>();
@@ -615,14 +617,18 @@ export class TroopSet {
       const rise = ghost && t.dead ? fallen * 1.6 : 0;
       const sink = !ghost && fallen > 1.5 ? (fallen - 1.5) * 0.6 : 0;
       const stagger = sinceHit < 0.2 ? (1 - sinceHit / 0.2) * 0.3 : 0;
+      // A win: hop up to 0.55 m about 1.6 times a second and sway round, each in its own rhythm.
+      const cheer = !t.dead && cheering?.has(t.id) === true;
+      const hop = cheer ? Math.abs(Math.sin(time * Math.PI * 1.6 + t.id * 1.7)) * 0.55 : 0;
+      const sway = cheer ? Math.sin(time * 2.2 + t.id) * 0.6 : 0;
       this.pos.set(
         x + Math.sin(t.facing) * (step - stagger * 0.5),
-        ground - 0.05 + bob + hover + rise - sink,
+        ground - 0.05 + bob + hover + rise - sink + hop,
         z + Math.cos(t.facing) * (step - stagger * 0.5),
       );
       // The living topple backwards; ghosts stay upright as they fade.
       const fall = t.dead && !ghost ? -Math.min(1.45, fallen * 4) : 0;
-      this.euler.set(fall + lunge * (heavy ? 0.25 : 0.15) - stagger, t.facing + (engaged ? Math.sin(since * 6) * 0.08 : 0), moving ? Math.sin(time * 9 + t.id) * 0.06 : 0, 'YXZ');
+      this.euler.set(fall + lunge * (heavy ? 0.25 : 0.15) - stagger, t.facing + sway + (engaged ? Math.sin(since * 6) * 0.08 : 0), moving ? Math.sin(time * 9 + t.id) * 0.06 : 0, 'YXZ');
       this.quat.setFromEuler(this.euler);
       const shrink = ghost && t.dead ? Math.max(0.05, 1 - fallen / 1.4) : 1;
       this.scale.set(TROOP_DRAW_SCALE * shrink, TROOP_DRAW_SCALE * (seatedAt !== undefined ? 0.72 : 1) * (ghost && t.dead ? 1 + fallen * 0.5 : 1), TROOP_DRAW_SCALE * shrink);
@@ -637,7 +643,14 @@ export class TroopSet {
       // The weapon arm, swung about the shoulder in time with the blows.
       const arm = this.arms.get(t.type);
       if (arm) {
-        const pose = t.dead ? { pitch: arm.swing.rest + 0.6, roll: 0, draw: 0 } : seatedAt !== undefined ? { pitch: arm.swing.rest, roll: 0, draw: 0 } : swingPose(arm.swing, since, period, engaged);
+        const pose = t.dead
+          ? { pitch: arm.swing.rest + 0.6, roll: 0, draw: 0 }
+          : seatedAt !== undefined
+            ? { pitch: arm.swing.rest, roll: 0, draw: 0 }
+            : cheer
+              ? // Weapons waved over the head: the arm near upright, sweeping side to side.
+                { pitch: 0.25 + Math.sin(time * 7 + t.id) * 0.4, roll: Math.sin(time * 3.5 + t.id * 2) * 0.35, draw: 0 }
+              : swingPose(arm.swing, since, period, engaged);
         this.local.makeRotationFromEuler(this.euler.set(pose.pitch, 0, -pose.roll, 'ZXY'));
         this.local.setPosition(0, 0, -pose.draw);
         this.armMatrix.multiplyMatrices(this.matrix, arm.pivot).multiply(this.local);
@@ -749,8 +762,8 @@ export class TroopSet {
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
   }
 
-  /** Lines every troop type up in a row facing `heading`, for looking at the art: living ones in your colours. */
-  lineup(x: number, z: number, heading: number, groundAt: (x: number, z: number) => number, time: number): void {
+  /** Lines every troop type up in a row facing `heading`, for looking at the art: living ones in your colours. `cheer` shows them celebrating a win. */
+  lineup(x: number, z: number, heading: number, groundAt: (x: number, z: number) => number, time: number, cheer = false): void {
     const px = Math.cos(heading);
     const pz = -Math.sin(heading);
     const views: TroopView[] = TROOP_TYPES.map((type, i) => {
@@ -763,7 +776,7 @@ export class TroopSet {
       const troop: Troop = { id: 9000 + i, type, side: 'player', x: tx, z: tz, hp: 1, maxHp: 1, cooldown: 0, slowedUntil: 0, postX: tx, postZ: tz, facing: heading, struckAt, dead: false };
       return { troop, team: isGhostType(type) ? 'ghost' : 'mine' };
     });
-    this.update([], views, 1, time / TICK_SECONDS, time, groundAt);
+    this.update([], views, 1, time / TICK_SECONDS, time, groundAt, undefined, cheer ? new Set(views.map((v) => v.troop.id)) : undefined);
   }
 
   dispose(): void {

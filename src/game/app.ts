@@ -51,6 +51,10 @@ import { ABILITY_NAMES } from '../sim/abilities';
 import { ambushSetup } from '../sim/sea';
 import { canGoAshoreAtSea, captainFighting, captainTroop, returnAboard, shoreWalkAtShore, startShoreWalk, stepShoreWalk, type ShoreWalk } from '../sim/captain';
 import { farReach, homeShape, hullDiscs, landDiscs, shapeReach, shoreGap } from '../sim/shape';
+import { battleWon, celebrants } from '../sim/victory';
+
+/** How long a win's celebration plays before the result card (victory spec). Seconds; timing only, not a rule. */
+const VICTORY_SECONDS = 3.6;
 import { BASE_PAN_MARGIN } from '../render/cameraRig';
 import { homeGround, placementProblem } from '../sim/placement';
 
@@ -182,6 +186,9 @@ export class App {
   private runner: BattleRunner | null = null;
   private ticket: BattleTicket | null = null;
   private finishing = false;
+  /** A won battle's celebration (victory spec): the camera's spot on the winners ashore, or the ship (null). */
+  private cheering = false;
+  private victoryFocus: { x: number; z: number } | null = null;
   private mode: Mode = 'intro';
   private time = 0;
   private slowFor = 0;
@@ -1349,10 +1356,12 @@ export class App {
       }
       const boats = this.renderer.battleLayer?.landingBoats ?? [];
       const rowing = runner.current.landing && !runner.current.landing.done && boats.length > 0;
-      const fight = !this.watchFight ? null : rowing ? { x: boats.reduce((s, b) => s + b.x, 0) / boats.length, z: boats.reduce((s, b) => s + b.z, 0) / boats.length } : fightCentre(runner.current);
+      const watching = !this.watchFight ? null : rowing ? { x: boats.reduce((s, b) => s + b.x, 0) / boats.length, z: boats.reduce((s, b) => s + b.z, 0) / boats.length } : fightCentre(runner.current);
+      // A win's celebration looks at the winners ashore (victory 2.3).
+      const fight = this.victoryFocus ?? watching;
       // The camera goes with the captain in the jolly boat and on his feet, looking inland.
       this.onCaptainPlace(runner.current);
-      const captain = this.battleCaptain(runner.prev, runner.current, alpha);
+      const captain = { ...this.battleCaptain(runner.prev, runner.current, alpha), cheer: this.cheering };
       const onFoot = captain.mode === 'foot' || captain.mode === 'boat';
       this.renderer.render({
         ship,
@@ -1474,7 +1483,22 @@ export class App {
     this.finishing = true;
     const result = runner.result;
     const inputs = runner.inputs.slice();
-    // Let the last explosions play before the result card appears.
+    // A win: the winners celebrate before the card (victory spec). Drawn and heard only.
+    const won = battleWon(runner.current.setup, result);
+    if (won) {
+      const winners = celebrants(runner.current);
+      const layer = this.renderer.battleLayer;
+      if (layer) layer.cheering = new Set(winners);
+      this.cheering = true;
+      const standing = runner.current.troops.filter((t) => winners.includes(t.id));
+      if (standing.length > 0) {
+        this.victoryFocus = { x: standing.reduce((s, t) => s + t.x, 0) / standing.length, z: standing.reduce((s, t) => s + t.z, 0) / standing.length };
+        this.renderer.rig.setView(0.5, 26);
+      }
+      this.toasts.show('Victory!', 'good', VICTORY_SECONDS);
+      this.sound.play('cheer');
+    }
+    // Let the last explosions (and a win's cheers) play before the result card appears.
     window.setTimeout(async () => {
       let info: ResultInfo;
       try {
@@ -1485,7 +1509,7 @@ export class App {
       }
       const actions = info.actions.length ? info.actions : [{ label: 'Back to the sea', primary: true, run: () => this.leaveBattle() }];
       this.results.show({ ...info, actions });
-    }, 1400);
+    }, won ? VICTORY_SECONDS * 1000 : 1400);
   }
 
   /** Returns from a battle to the open sea. */
@@ -1501,6 +1525,8 @@ export class App {
     this.keyboard.lock = 0;
     this.watchFight = false;
     this.sawLanding = false;
+    this.cheering = false;
+    this.victoryFocus = null;
     this.keyboard.onFoot = false;
     this.captainPlace = null;
     this.hud.setKeys('sail');
@@ -1524,9 +1550,9 @@ export class App {
         fortLevel: fortDifficulty(island),
         finish: (result) => this.practiceResult(result, name),
       });
-    } else if (name === 'lineup') {
-      // Every character in a row on Last Light's beach, for looking at the art.
-      this.renderer.showLineup();
+    } else if (name === 'lineup' || name === 'lineup-cheer') {
+      // Every character in a row on Last Light's beach, for looking at the art (cheering a win, with -cheer).
+      this.renderer.showLineup(name === 'lineup-cheer');
     } else if (name === 'practice-kraken') {
       const home = this.world.islands[0]!;
       this.startBattle({
@@ -1642,6 +1668,8 @@ export class App {
               })()
             : null,
           enemiesFallen: s.troops.filter((x) => x.side === 'island' && x.dead).length,
+          // A win's celebration (victory spec): whether it plays, and how many troops cheer.
+          victory: { cheering: this.cheering, winners: this.renderer.battleLayer?.cheering.size ?? 0 },
         };
       },
       shore: () => (this.shoreWalk ? { place: this.shoreWalk.place, islandId: this.shoreWalk.islandId, x: this.shoreWalk.x, z: this.shoreWalk.z } : null),
