@@ -92,8 +92,11 @@ interface HomeWalker {
 
 /** The crew stroll at this share of their marching speed. */
 const STROLL = 0.6;
-/** What the crew keep out of on Last Light, metres: round the lighthouse, past each landmark's edge, round each tower. */
-const KEEP_CLEAR = 8;
+/**
+ * What the crew keep out of on Last Light, metres: round the lighthouse (outside the citadel,
+ * base-building 5, whose corner towers reach 10 m), past each landmark's edge, round each tower.
+ */
+const KEEP_CLEAR = 10.5;
 const LANDMARK_CLEAR = 1;
 const DEFENSE_CLEAR = 3;
 

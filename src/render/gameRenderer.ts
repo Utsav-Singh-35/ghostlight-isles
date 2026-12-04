@@ -14,6 +14,9 @@ import { CAPTAIN_FOOT_SCALE, CAPTAIN_HELM_SCALE, CaptainFigure } from './captain
 import { HeightField } from './heightField';
 import { createSky, type Sky } from './sky';
 import { GLOW_HEIGHT, StructureSet, fortDefenseViews, type StructureView } from './structureMeshes';
+import { buildCitadel } from './citadel';
+import { citadelStands } from '../sim/citadel';
+import { vertexColorMaterial } from './meshBuilder';
 import type { ScreenSegment } from './pick';
 import type { DefenseType } from '../sim/layout';
 import { IslandGarrisons } from './garrisons';
@@ -177,6 +180,11 @@ export class GameRenderer {
   private readonly tmp = new THREE.Vector3();
   private readonly projected = new THREE.Vector3();
   private readonly shores: Shore[] = [];
+  /** Last Light's citadel, once built (base-building 5). */
+  private citadel: THREE.Mesh | null = null;
+  private citadelWanted = false;
+  private citadelBuilding = false;
+  private readonly citadelMaterial = vertexColorMaterial();
   /** Every character in a row, for the lineup scene; null otherwise. */
   private lineup: { set: TroopSet; x: number; z: number; heading: number; cheer: boolean } | null = null;
   private readonly lanternColor = new THREE.Color(PALETTE.lantern);
@@ -343,6 +351,33 @@ export class GameRenderer {
     return this.battle !== null;
   }
 
+  /** Raises Last Light's citadel from its home level, or takes it down (base-building 5). Built once, drawn only. */
+  setHomeLevel(level: number): void {
+    this.citadelWanted = citadelStands(level);
+    if (this.citadel) this.citadel.visible = this.citadelWanted;
+    if (!this.citadelWanted || this.citadel || this.citadelBuilding) return;
+    const home = this.worldIslands.find((i) => i.kind === 'home');
+    if (!home) return;
+    this.citadelBuilding = true;
+    buildCitadel((x, z) => this.islands.groundAt(home.id, home.x + x, home.z + z))
+      .then((geometry) => {
+        const mesh = new THREE.Mesh(geometry, this.citadelMaterial);
+        mesh.name = 'citadel';
+        mesh.position.set(home.x, 0, home.z);
+        mesh.visible = this.citadelWanted;
+        this.citadel = mesh;
+        this.islands.group.add(mesh);
+      })
+      .catch(() => {
+        // The castle is decoration: without its models Last Light keeps its lighthouse alone.
+        this.citadelBuilding = false;
+      });
+  }
+
+  /** True once the citadel stands on Last Light (for the debug API). */
+  get citadelShown(): boolean {
+    return this.citadel?.visible === true;
+  }
   /** Redraws Last Light with the land it owns (island-shapes). */
   setHomeShape(shape: IslandShape | undefined): void {
     this.islands.setHomeShape(shape);
@@ -771,6 +806,8 @@ export class GameRenderer {
     this.homeDefenses.dispose();
     this.fortDefenses.dispose();
     this.lineup?.set.dispose();
+    this.citadel?.geometry.dispose();
+    this.citadelMaterial.dispose();
     this.garrisons.dispose();
     this.ship.dispose();
     this.captain.dispose();

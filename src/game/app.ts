@@ -487,6 +487,7 @@ export class App {
       this.seaWorld = withHomeShape(this.world, homeShape(profile.land));
       this.renderer.setHomeShape(homeShape(profile.land));
     }
+    this.renderer.setHomeLevel(profile.homeLevel);
     this.renderer.setHomeDefenses(this.homeViews(profile));
     this.renderer.setHomeGarrison(crewOf(profile).island);
     this.renderer.setShip(flagshipClass(profile), costumeOf(profile));
@@ -1253,7 +1254,7 @@ export class App {
   private shoreGround(island: Island): ShoreGround | undefined {
     if (island.kind === 'home') {
       const profile = this.session?.profile;
-      return lastLightGround(profile ? homeSpots(profile).filter((s) => s.d.type !== 'mine') : []);
+      return lastLightGround(profile ? homeSpots(profile).filter((s) => s.d.type !== 'mine') : [], profile?.homeLevel ?? 1);
     }
     return island.kind === 'haunted' ? capturedGround(island) : undefined;
   }
@@ -1729,6 +1730,7 @@ export class App {
       screenOf: (x: number, z: number) => this.renderer.screenOfHome(x, z),
       placement: () => this.lastPlacement,
       placing: () => this.placing,
+      citadel: () => this.renderer.citadelShown,
       /** Draws Last Light with some plots, for screenshots only: the captain's land doesn't change. */
       previewLand: (plots: string[]) => this.renderer.setHomeShape(homeShape(plots)),
       resultShowing: () => this.results.visible,

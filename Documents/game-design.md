@@ -144,7 +144,7 @@ The player's own character, Quaternius's CC0 Pirate Captain (tricorn, cutlass, h
 | Back aboard from the outer part of the beach | 7 m |
 | At sea: land from this close to your island's shore | 30 m |
 
-- **At sea:** J by Last Light or a captured island rows him ashore; W A S D walk him (relative to the camera, kept on the beach and clear of the lighthouse), and J at the water's edge rows him back. The ship furls her sails and waits. Haunted islands refuse: "The dead hold this shore. Take the fort first."
+- **At sea:** J by Last Light or a captured island rows him ashore; W A S D walk him (relative to the camera, kept on the beach), and J at the water's edge rows him back. On Last Light he walks round the lighthouse, the barracks (6 m), every tower (2.4 m) and, from home level 2, the citadel's walls, corner towers and gatehouse; on a captured island he crosses the fort's wall only at its open gate. The ship furls her sails and waits. Haunted islands refuse: "The dead hold this shore. Take the fort first."
 - **In battle:** J within landing reach (25 m, 60 m with a gunboat afloat) sends him ashore; there he is a troop of your side, so towers and enemy troops attack him and Surgeons heal him. Space swings the cutlass at the nearest enemy in reach. While he is away the helm is unmanned: the ship furls her sails and her guns and your power stay silent. If he falls, the crew takes the helm.
 - **Abandon ship:** when the flagship sinks with him aboard, he rows for the nearest beach, and a party still aboard goes with him. An assault then lasts while he, a troop of the party or an escort fights on, and ends `sunk` only when the whole attacking side is beaten.
 
@@ -172,12 +172,12 @@ Buy land in the base panel (Defenses tab, Grow Last Light). Numbers in `LAND`.
 No plot covers the dock, the barracks or the ship's starting point. Buying land never moves a defense.
 
 ## Placing defenses (code)
-Choose Place (a type) or Move (a defense) in the base panel, then click a spot on Last Light; the marker shows the footprint and range ring, warm where allowed and red where not. Spec: `free-placement`. Numbers in `PLACEMENT`.
+Choose Place (a type) or Move (a defense) in the base panel, or click a defense on Last Light in the base view to pick it up, then click a spot on Last Light; the marker shows the footprint and range ring, warm where allowed and red where not. Esc, or clicking the same defense again, puts it back. Spec: `free-placement`. Numbers in `PLACEMENT`.
 
 | Rule | Number |
 |---|---|
 | Towers stand inside the beach, at least this far from its edge | 3 m |
-| ...this far from the lighthouse | 10 m |
+| ...this far from the lighthouse, so none stands on the citadel | 12 m |
 | ...and from each other | 6 m |
 | Towers stay off the barracks and the dock | 6.5 m and 5 m round them |
 | Mines float this far outside the hull line, and this far apart | 4 to 30 m, 6 m |

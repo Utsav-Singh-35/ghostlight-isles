@@ -236,6 +236,7 @@ async function main() {
     await basePage.keyboard.press('Tab');
     const panelOpen = await basePage.locator('.base-panel').isVisible();
     check(panelOpen, 'Tab opens the base panel');
+    check((await basePage.evaluate(() => window.__ghostlight.citadel())) === false, 'a level 1 Last Light has its lighthouse alone, with no citadel yet');
     // Grow Last Light: buy East Point, and see a tower spot come with it (island-shapes).
     const spotsBefore = (await basePage.locator('.bp-section', { hasText: /^Towers:/ }).textContent()) ?? '';
     await basePage.locator('.bp-slot', { hasText: 'East Point' }).getByRole('button', { name: /^Buy/ }).click();
@@ -397,6 +398,8 @@ async function main() {
     await demo.keyboard.press('Tab');
     await sleep(800);
     check(await demo.locator('.base-panel .bp-demo').isVisible(), 'the base panel says the demo base is for guests');
+    await demo.waitForFunction(() => window.__ghostlight.citadel(), null, { timeout: 10000 }).catch(() => {});
+    check((await demo.evaluate(() => window.__ghostlight.citadel())) === true, 'a level 3 Last Light has its citadel round the lighthouse (base-building 5)');
     await sleep(3500);
     await demo.screenshot({ path: join(SHOTS, '25-demo-base.png') });
     const demoStats = await demo.evaluate(() => window.__ghostlight.stats());

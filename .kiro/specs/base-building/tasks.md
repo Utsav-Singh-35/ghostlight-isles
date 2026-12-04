@@ -32,3 +32,6 @@
 - [x] 5. Dragging the base view: pan, turn, zoom out to all of Last Light (Dec 3, owner's request)
   - _Requirements: 3.5 to 3.8_
   - [x]* 5.1 Properties 6, 7 and an example test of the drag buttons
+- [x] 6. Last Light's citadel from vinish.dev's castle pieces, from home level 2 (Dec 4, owner's request)
+  - _Requirements: 5.1 to 5.4_
+  - [x]* 6.1 Property 8, and an example that every piece stands within the keep's clear ground

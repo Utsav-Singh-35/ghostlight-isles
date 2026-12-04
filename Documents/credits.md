@@ -12,8 +12,15 @@ Every model, texture, sound and font file under `public/` that we did not make o
 | `public/fonts/alegreya-sans-500.woff2` | The Alegreya Sans Project Authors, Huerta Tipografica | [Google Fonts](https://fonts.google.com/specimen/Alegreya+Sans) | OFL-1.1 |
 | `public/fonts/alegreya-sans-700.woff2` | The Alegreya Sans Project Authors, Huerta Tipografica | [Google Fonts](https://fonts.google.com/specimen/Alegreya+Sans) | OFL-1.1 |
 | `public/fonts/alegreya-sans-OFL.txt` | Its license, kept with the font as the OFL asks | [google/fonts](https://github.com/google/fonts/tree/main/ofl/alegreyasans) | OFL-1.1 |
+| `public/models/vinish/curtain-wall.glb` | "Curtain Wall" by [vinish.dev](https://vinish.dev/free-3d-models/), recoloured (the citadel's walls) | [vinish.dev castles](https://vinish.dev/free-3d-models/castles) | CC-BY-4.0 |
+| `public/models/vinish/round-corner-tower.glb` | "Round Corner Tower" by [vinish.dev](https://vinish.dev/free-3d-models/), recoloured (the citadel's corners) | [vinish.dev castles](https://vinish.dev/free-3d-models/castles) | CC-BY-4.0 |
+| `public/models/vinish/square-wall-tower.glb` | "Square Wall Tower" by [vinish.dev](https://vinish.dev/free-3d-models/), recoloured (the citadel's gatehouse) | [vinish.dev castles](https://vinish.dev/free-3d-models/castles) | CC-BY-4.0 |
 
-The captain faces +Z. `scripts/pack-model.mjs` packed the original 651 KB GLB to 298 KB: five of its fourteen animations (Idle, Run, Sword, Death, Wave), 8-bit normals, joints and weights, and 16-bit positions and texture coordinates (KHR_mesh_quantization). Every other 3D model is built in code (`src/render/`), so it is our own work under the project's MIT license.
+The captain faces +Z. `scripts/pack-model.mjs` packed the original 651 KB GLB to 298 KB: five of its fourteen animations (Idle, Run, Sword, Death, Wave), 8-bit normals, joints and weights, and 16-bit positions and texture coordinates (KHR_mesh_quantization).
+
+The citadel round Last Light's lighthouse is built from the three vinish.dev castle pieces above. `scripts/bake-castle.mjs` dropped their textures, UVs and normals and gave each material one flat colour (pale stone, light coping, slate roofs), which shrank them from 93, 270 and 435 KB to 36, 74 and 198 KB. Each file keeps vinish.dev's credit line in its glTF `asset.copyright` field, with a note of the change. The game merges the pieces into one mesh (`src/render/citadel.ts`).
+
+Every other 3D model is built in code (`src/render/`), so it is our own work under the project's MIT license.
 
 ## Libraries
 | Library | License |

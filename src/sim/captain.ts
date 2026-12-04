@@ -8,6 +8,7 @@ import { CAPTAIN, HOME_LANDMARKS, MAX_STEP_SECONDS, TICK_SECONDS, TROOPS } from 
 import type { BattleState } from './battle';
 import { TAU, angleDelta, clamp, finiteOr, wrapAngle } from './math';
 import { hostile, toBeach, wallAllows, type Gate, type Troop, type TroopEvent, type TroopSide } from './troops';
+import { citadelBlocks, citadelStands } from './citadel';
 import { fortDifficulty, fortWalls } from './layout';
 import { collisionRadius, type Island } from './world';
 import { hullDiscs, landDiscs, landingSpot, nearShore, shoreGap, toLand, type Disc, type IslandShape } from './shape';
@@ -439,10 +440,12 @@ export interface ShoreGround {
 }
 const OPEN_GROUND: ShoreGround = { blocks: [], wallRadius: 0, gate: null };
 
-/** Last Light as he walks it: round the barracks and every tower (	owers in the island's coordinates; mines float off the beach). */
-export function lastLightGround(towers: ReadonlyArray<{ readonly x: number; readonly z: number }>): ShoreGround {
+/** Last Light as he walks it: round the barracks, every tower (`towers` in the island's coordinates; mines float off the beach) and its citadel once `homeLevel` raises one. */
+export function lastLightGround(towers: ReadonlyArray<{ readonly x: number; readonly z: number }>, homeLevel = 1): ShoreGround {
   const landmarks = HOME_LANDMARKS.filter((l) => l.walkRadius > 0).map((l) => ({ x: l.x, z: l.z, radius: l.walkRadius }));
-  return { blocks: [...landmarks, ...towers.map((t) => ({ x: t.x, z: t.z, radius: CAPTAIN.towerClear }))], wallRadius: 0, gate: null };
+  // From its home level, Last Light's citadel stands round the lighthouse (base-building 5).
+  const citadel = citadelStands(homeLevel) ? citadelBlocks() : [];
+  return { blocks: [...landmarks, ...citadel, ...towers.map((t) => ({ x: t.x, z: t.z, radius: CAPTAIN.towerClear }))], wallRadius: 0, gate: null };
 }
 
 /** A captured island as he walks it: the fort wall you see, crossed only through its open gate. Its towers lie in rubble. */

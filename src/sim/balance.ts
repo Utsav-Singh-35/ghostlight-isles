@@ -620,12 +620,29 @@ export const HOME_LANDMARKS = [
   { name: 'dock', x: 0, z: 47, radius: 5, walkRadius: 0 },
 ] as const;
 
+/**
+ * Last Light's citadel round the lighthouse (base-building 5), from home level 2: corner towers,
+ * curtain walls and a gatehouse facing the dock, built from vinish.dev's castle pieces at `scale`
+ * of their real size. Metres from the keep: the east and west walls stand `halfWidth` out, the
+ * north and south ones `halfDepth`. The captain keeps `wallClear` from each wall's line, `gateClear`
+ * from the gatehouse's and `towerClear` from each corner tower, checked at circles `blockSpacing` apart.
+ */
+export const CITADEL = {
+  minHomeLevel: 2,
+  halfWidth: 6.8,
+  halfDepth: 5.0,
+  scale: 0.36,
+  wallClear: 1.0,
+  towerClear: 1.9,
+  gateClear: 1.5,
+  blockSpacing: 0.8,
+} as const;
 /** Where defenses may be placed on Last Light (free-placement spec). Metres. */
 export const PLACEMENT = {
   /** Towers stand at least this far inside the beach's edge... */
   coastMargin: 3,
-  /** ...this far from the keep's centre... */
-  keepClear: 10,
+  /** ...this far from the keep's centre (12 m since Dec 4, so no tower stands in Last Light's citadel)... */
+  keepClear: 12,
   /** ...and this far from each other. */
   towerSpacing: 6,
   /** Mines float between these distances outside the hull line, and this far apart. */

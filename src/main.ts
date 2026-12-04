@@ -103,6 +103,7 @@ function main(): void {
     screenOf: debug.screenOf,
     placement: debug.placement,
     placing: debug.placing,
+    citadel: debug.citadel,
     previewLand: debug.previewLand,
   });
 }

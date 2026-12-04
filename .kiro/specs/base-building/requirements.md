@@ -54,6 +54,14 @@ Building up Last Light and the ship. The captain places defenses on the home isl
 3. WHEN a battle finishes, THE Server SHALL use up one trial battle. Captains saved before trials existed have none.
 4. THE Shipwright and the captain bar SHALL say how many trial battles are left, and the battle HUD SHALL show lent weapons as ready.
 
+### Requirement 5: Last Light's citadel
+**User Story:** As a captain whose island has grown, I want my home to look like a castle, so that my base shows how far I've come. (The owner's request, Dec 3 and 4: "the home should look like a castle", using vinish.dev's castle models.)
+#### Acceptance Criteria
+1. WHILE Last Light is at home level `CITADEL.minHomeLevel` or above, THE Renderer SHALL draw a square citadel round the lighthouse: a round tower at each corner, curtain walls between them and a gatehouse facing the dock, built from vinish.dev's castle pieces (CC BY 4.0) in pale stone with a light coping, as one merged mesh.
+2. THE citadel SHALL stand within `PLACEMENT.keepClear` of the keep, where no defense may be placed, so it never changes where defenses go.
+3. WHILE the citadel stands, THE Captain ashore on Last Light SHALL walk round its walls and towers and never inside them, and the crew ashore SHALL walk round it.
+4. THE citadel SHALL be drawn at sea and in the base view only; battles, their rules and their replays SHALL not change.
+
 ## Out of scope
 - The other rows of the Shipwright and the other tabs of the base panel. The Pumpkin Mortar is in the fort-assault spec, the Harpoon Gun, the Rocket Volley and the fleet in the fleet spec, support boats and the Tavern in the landing-parties spec, the crew in the davy-jones-locker spec, the chapel and the next fleet in the ghost-fleet spec, and the Captain tab in the captain-powers and costumes specs. They share `upgradeShip`, the panel and `src/server/base.ts`.
 - Moving a defense to another slot. The captain removes it, gets half of what it cost back, and builds again.
