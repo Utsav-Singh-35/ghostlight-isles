@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { BLOOD_MOON, CITADEL, HOME_LANDMARKS } from '../sim/balance';
 import { bloodMoonAt } from '../sim/bloodMoon';
 import { citadelPieces, citadelStands } from '../sim/citadel';
-import { MeshBuilder, placed } from './meshBuilder';
+import { MeshBuilder, placed, type Vec3 } from './meshBuilder';
 import { PALETTE } from './palette';
 
 /** The pumpkins' numbers. They change only what is drawn, so they live here, not in balance.ts. Metres. */
@@ -46,38 +46,99 @@ const LOOKS = {
   dark: { body: '#7A3A14', stem: '#2E3A1A', face: '#4A1E0A', faceShade: 1 },
 } as const;
 
+/** Lobes round a pumpkin, how deep the creases between them cut, and how flat it sits. */
+const LOBES = 8;
+const CREASE = 0.13;
+const SQUASH = 0.74;
+
+/** The body's radius share at angle `a` round it: full on a lobe, `1 - CREASE` in a crease. */
+function lobe(a: number): number {
+  return 1 - CREASE * (1 - Math.abs(Math.cos((a * LOBES) / 2)));
+}
+
+/** The point on a pumpkin of radius 1 facing +Z at sideways `lx` and height `ly` (body units), and the surface's turn there. */
+function onSurface(lx: number, ly: number): { z: number; turn: number } {
+  const flat = Math.sqrt(Math.max(0, 1 - (ly / SQUASH) ** 2));
+  const turn = Math.asin(Math.max(-1, Math.min(1, lx / Math.max(0.2, flat * 0.93))));
+  return { z: lobe(turn) * flat * Math.cos(turn), turn };
+}
+
 /**
- * Adds a pumpkin to `b`: a ribbed, squashed body of radius `size` sitting on (x, y, z), a stem and,
- * when `carved`, a lit face on the side `yaw` turns toward (three.js `rotation.y` of +Z).
+ * Adds a pumpkin to `b`: an eight-lobed, squashed body of radius `size` sitting on (x, y, z), its
+ * creases shaded darker, a curved stem with a leaf and a curling vine and, when `carved`, a
+ * jack-o'-lantern's face lit from inside on the side `yaw` turns toward (three.js `rotation.y` of +Z):
+ * triangle eyes and nose and a grin with teeth.
  */
 export function addPumpkin(b: MeshBuilder, x: number, y: number, z: number, size: number, yaw: number, carved: boolean, look: keyof typeof LOOKS = 'lit'): void {
   const colours = LOOKS[look];
-  const body = new THREE.SphereGeometry(1, 10, 6);
-  const position = body.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < position.count; i++) {
-    const px = position.getX(i);
-    const pz = position.getZ(i);
-    const ribs = 1 + 0.08 * Math.cos(Math.atan2(px, pz) * 10);
-    position.setXYZ(i, px * ribs, position.getY(i) * 0.72, pz * ribs);
+  const lift = SQUASH * size;
+  const centre = new THREE.Vector3(x, y + lift, z);
+  const turn = new THREE.Matrix4().makeRotationY(yaw);
+  const at = (v: THREE.Vector3) => v.applyMatrix4(turn).multiplyScalar(size).add(centre);
+  // The body, triangle by triangle, so each can take the shade of its lobe: darker deep in a crease.
+  const detail = carved ? [16, 10] : [12, 7];
+  const sphere = new THREE.SphereGeometry(1, detail[0], detail[1]).toNonIndexed();
+  const pos = sphere.getAttribute('position') as THREE.BufferAttribute;
+  const v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  for (let i = 0; i < pos.count; i += 3) {
+    let depth = 0;
+    for (let k = 0; k < 3; k++) {
+      v[k]!.fromBufferAttribute(pos, i + k);
+      const a = Math.atan2(v[k]!.x, v[k]!.z);
+      const r = lobe(a) * (1 - 0.22 * Math.abs(v[k]!.y) ** 6);
+      depth += 1 - lobe(a);
+      v[k]!.set(v[k]!.x * r, v[k]!.y * SQUASH * (v[k]!.y > 0.85 ? 0.9 : 1), v[k]!.z * r);
+    }
+    const shade = 1.05 - (depth / 3 / CREASE) * 0.32;
+    const corner = (k: number): Vec3 => at(v[k]!.clone()).toArray() as [number, number, number];
+    b.tri(corner(0), corner(1), corner(2), colours.body, shade);
   }
-  const lift = 0.72 * size;
-  b.add(body, colours.body, placed([x, y + lift, z], [0, yaw, 0], size));
-  b.add(new THREE.CylinderGeometry(0.09, 0.14, 0.4, 5), colours.stem, placed([x, y + lift + 0.82 * size, z], [0.15, yaw, 0.1], size));
+  sphere.dispose();
+  // A curved stem in three pieces, a leaf beside it and a curling vine.
+  const stemTop = SQUASH * 0.86;
+  let sx = 0;
+  let sy = stemTop;
+  for (let k = 0; k < 3; k++) {
+    const piece = new THREE.CylinderGeometry(0.07 - k * 0.012, 0.11 - k * 0.015, 0.16, 6).translate(0, 0.08, 0);
+    const lean = 0.25 + k * 0.3;
+    const m = new THREE.Matrix4().makeRotationZ(-lean).setPosition(sx, sy, 0);
+    b.add(piece, colours.stem, new THREE.Matrix4().makeTranslation(centre.x, centre.y, centre.z).multiply(new THREE.Matrix4().makeScale(size, size, size)).multiply(turn).multiply(m), 1 - k * 0.08);
+    sx += Math.sin(lean) * 0.15;
+    sy += Math.cos(lean) * 0.15;
+  }
+  if (carved) {
+    const leaf = new THREE.SphereGeometry(0.16, 5, 3).scale(1.6, 0.18, 1);
+    b.add(leaf, '#4F6A2A', new THREE.Matrix4().makeTranslation(centre.x, centre.y, centre.z).multiply(new THREE.Matrix4().makeScale(size, size, size)).multiply(turn).multiply(new THREE.Matrix4().makeRotationY(2.2).multiply(new THREE.Matrix4().makeRotationZ(0.35)).setPosition(-0.18, stemTop + 0.02, -0.12)), look === 'glowing' ? 0.8 : 1);
+    for (let k = 0; k < 6; k++) {
+      const a = 0.9 + k * 0.85;
+      const r = 0.24 - k * 0.025;
+      b.add(new THREE.BoxGeometry(0.035, 0.035, 0.12), '#3E5424', new THREE.Matrix4().makeTranslation(centre.x, centre.y, centre.z).multiply(new THREE.Matrix4().makeScale(size, size, size)).multiply(turn).multiply(new THREE.Matrix4().makeRotationY(a).setPosition(0.12 + Math.cos(a) * r, stemTop + 0.04 + k * 0.012, Math.sin(a) * r)));
+    }
+  }
   if (!carved) return;
-  // The face, a little proud of the ribs so no rib hides it: diamond eyes and a mouth with two teeth.
-  const out = 1.06;
-  const face = (lx: number, ly: number, geometry: THREE.BufferGeometry, roll: number, colour: string, shade: number) => {
-    const fx = x + (Math.sin(yaw) * out + Math.cos(yaw) * lx) * size;
-    const fz = z + (Math.cos(yaw) * out - Math.sin(yaw) * lx) * size;
-    b.add(geometry, colour, placed([fx, y + lift + ly * size, fz], [0, yaw, roll], size), shade);
+  // The face, cut into the body: each piece sits on the surface, turned with it, a little proud.
+  const piece = (lx: number, ly: number, geometry: THREE.BufferGeometry, roll: number, colour: string, shade: number, proud: number) => {
+    const s = onSurface(lx, ly);
+    const m = new THREE.Matrix4().makeRotationY(s.turn).multiply(new THREE.Matrix4().makeRotationZ(roll)).setPosition(lx, ly, s.z + proud);
+    b.add(geometry, colour, new THREE.Matrix4().makeTranslation(centre.x, centre.y, centre.z).multiply(new THREE.Matrix4().makeScale(size, size, size)).multiply(turn).multiply(m), shade);
   };
-  face(-0.34, 0.2, new THREE.BoxGeometry(0.24, 0.24, 0.1), Math.PI / 4, colours.face, colours.faceShade);
-  face(0.34, 0.2, new THREE.BoxGeometry(0.24, 0.24, 0.1), Math.PI / 4, colours.face, colours.faceShade);
-  face(0, -0.2, new THREE.BoxGeometry(0.7, 0.16, 0.1), 0, colours.face, colours.faceShade);
-  face(-0.14, -0.15, new THREE.BoxGeometry(0.1, 0.08, 0.12), 0, colours.body, 1);
-  face(0.14, -0.25, new THREE.BoxGeometry(0.1, 0.08, 0.12), 0, colours.body, 1);
+  // A triangle: a three-sided prism along +Z, one point up.
+  const triangle = (w: number) => new THREE.CylinderGeometry(w, w, 0.12, 3).rotateX(Math.PI / 2).rotateZ(Math.PI);
+  piece(-0.3, 0.16, triangle(0.15), 0, colours.face, colours.faceShade, 0);
+  piece(0.3, 0.16, triangle(0.15), 0, colours.face, colours.faceShade, 0);
+  piece(0, -0.02, triangle(0.08), 0, colours.face, colours.faceShade, 0);
+  // The grin: a curve of glowing blocks, with teeth left standing in it.
+  for (let k = -4; k <= 4; k++) {
+    const lx = k * 0.095;
+    const ly = -0.25 + 0.15 * (lx / 0.4) ** 2;
+    piece(lx, ly, new THREE.BoxGeometry(0.1, 0.15 - Math.abs(k) * 0.012, 0.12), 0, colours.face, colours.faceShade, 0);
+  }
+  for (const [k, up] of [[-2, 1], [1, 1], [-1, -1], [2, -1]] as const) {
+    const lx = k * 0.095;
+    const ly = -0.25 + 0.15 * (lx / 0.4) ** 2 + up * 0.055;
+    piece(lx, ly, new THREE.BoxGeometry(0.07, 0.07, 0.13), 0, colours.body, 1, 0.012);
+  }
 }
-
 /** One of Last Light's jack-o'-lanterns, in metres from the keep, and what it stands on. */
 export interface HomePumpkin {
   readonly x: number;
