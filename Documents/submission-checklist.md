@@ -19,6 +19,7 @@ Sources: the [Devpost overview](https://kiroween.devpost.com/) and [AWS Japan's 
 - [x] **Everything needed to run the project** in the repo: source, assets and instructions (README)
 - [x] **Working app URL:** https://ghostlight-isles.netlify.app/. If login is needed, give judges test credentials and steps in the private field of the form. We use guest login, so none are needed.
 - [ ] **Text description** of the features (draft: `devpost-description.md`)
+- [ ] **Before recording:** run `node scripts/demo-account.mjs utsavsingh` to see what changes, then add `--write` to give the owner's account the demo base, fleet and crew (a backup of the old account goes to `.tmpview/backups/`). Guests get the demo base by themselves; record those in a private window.
 - [ ] **Demo video under 3 minutes** on YouTube, showing the game running on the device it was built on. Judges may stop watching at 3 minutes. No third-party trademarks or copyrighted music without permission. (Script: `video-script.md`)
 - [ ] **"How I used Kiro" write-up** (draft: `how-i-used-kiro.md`)
 - [ ] **Category:** Costume Contest (one category per project)

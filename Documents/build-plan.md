@@ -56,6 +56,8 @@ Asked on Dec 4 at 1 AM IST. Each item gets its spec first, then code, tests, one
   - The coin as the gold symbol in the HUD and as loot after battles; chests for fort treasure.
   - Ships, coin and chests come from the owner's files if their licences allow it, else from Kenney's Pirate Kit and Watercraft Kit (CC0).
 
+- [x] **Accounts for the video**: `scripts/demo-account.mjs <username> [--write]` gives a registered account the demo base, fleet and crew, keeping its login, reports, infamy and captured islands, after a backup. The owner runs it; new guests get the demo base by themselves.
+
 ### If the freeze moves to about 7 PM IST
 - [ ] **D6 Day after each Blood Moon** (4 h): 3 minutes of daylight after every Blood Moon, shared or summoned (cycle: Blood Moon 6 min, Day 3 min, night 5 min). By day the ghost fleet doesn't sail, fog-bank ambushes don't come, the fog thins, and the sun lights the sea and Last Light. Recovery: half of the troops lost defending Last Light in that Blood Moon come back at dawn, and the Tavern hires at half price until dusk. Battles keep their night look, so their visuals and replays don't change.
 
