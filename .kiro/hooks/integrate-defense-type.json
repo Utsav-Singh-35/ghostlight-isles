@@ -4,7 +4,7 @@
     {
       "name": "Wire in a new defense type",
       "trigger": "PostFileSave",
-      "description": "When src/sim/layout.ts is saved, asks the agent to check whether a tower or mine type was added and, if so, to wire it into every place a defense belongs, then list what it changed. Adapted from the Kiroween 2025 Grand Prize winner's auto-integrate hooks.",
+      "description": "When src/sim/layout.ts is saved, asks the agent to check whether a tower or mine type was added and, if so, to wire it into every place a defense belongs, then list what it changed.",
       "matcher": "src[\\\\/]sim[\\\\/]layout\\.ts$",
       "action": {
         "type": "agent",

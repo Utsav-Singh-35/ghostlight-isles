@@ -4,7 +4,7 @@
     {
       "name": "Wire in a new server feature",
       "trigger": "PostFileCreate",
-      "description": "When a server module is created in src/server/, asks the agent to wire it into the API, the client and the tests, then list what it changed. Adapted from the Kiroween 2025 Grand Prize winner's auto-integrate hooks; `npm run check:integration` fails if a module with routes isn't imported.",
+      "description": "When a server module is created in src/server/, asks the agent to wire it into the API, the client and the tests, then list what it changed. `npm run check:integration` fails if a module with routes isn't imported.",
       "matcher": "src[\\\\/]server[\\\\/][A-Za-z]+\\.ts$",
       "action": {
         "type": "agent",

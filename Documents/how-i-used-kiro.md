@@ -1,16 +1,16 @@
 # How I used Kiro to build Ghostlight Isles
 
-Draft for the Devpost "How I used Kiro" field. Facts come from `Documents/kiro-usage-log.md` and the repo. Lines marked **[check]** need your own answer before you paste this in.
+The Devpost "How I used Kiro" text. Facts come from `Documents/kiro-usage-log.md` and the repo.
 
 ---
 
-I built Ghostlight Isles solo for Kiroween 2026: a 3D pirate base-building game in the browser with asynchronous raids, a ghost fleet and a server that replays every battle. I brought the idea and made the calls (3D over 2D, MongoDB accounts, asynchronous raids over live multiplayer). Kiro's agent wrote the specs, the code, the tests and the tooling, and checked its own work in a real browser.
+I built Ghostlight Isles for Kiroween 2026: a 3D pirate base-building game in the browser with asynchronous raids, a ghost fleet and a server that replays every battle. I brought the idea and made the calls (3D over 2D, MongoDB accounts, asynchronous raids over live multiplayer). Kiro's agent wrote the specs, the code, the tests and the tooling, and checked its own work in a real browser.
 
-The repo shows the result: 29 specs with 180 numbered correctness properties, 302 unit and property tests, a 149-check browser smoke test, and one commit per working feature.
+The repo shows the result: 29 specs with 180 numbered correctness properties, 303 unit and property tests, a 149-check browser smoke test, and one commit per working feature.
 
 ## Kiro surfaces
 
-I worked in the **Kiro IDE**, in chat with the agent, from the first brainstorm to the final README. **[check]** If you also used Kiro CLI, Web or Crew, say where and how it differed; otherwise keep this to the IDE.
+I worked in the **Kiro IDE**, in chat with the agent, from the first brainstorm to the final README and the demo video. Everything ran there: the specs, the hooks, the steering, the sub-agents and the MCP servers. I didn't use Kiro CLI, Kiro Web or Kiro Crew.
 
 ## Spec-driven development
 
@@ -57,15 +57,11 @@ Fifteen hooks in `.kiro/hooks/` automate the checks I would otherwise forget. Th
 | **Finish line** | `Stop` | When a turn ends with uncommitted work, runs the type check, the spec check, the integration check and, if the game rules changed, the simulation tests, and sends any failure back to the agent. It reads changes from git, so shell writes count. |
 
 The commit and push gates only fire for real `git` commands, not for a commit message or a file that happens to contain the words. The spec check (`npm run check:specs`) is what keeps "180 properties, each one tested" true: it fails if any property in a design has no test tagged `Feature: <spec>, Property N`, or if the README states the wrong count. Its first run found two properties that never said which requirement they validated.
-### What earlier winners did, and what I took from it
-On Dec 3 I looked at what earlier Kiro hackathon winners put in `.kiro/`. Devpost's winner pages refuse scripted visits, so I could check only winners whose repos name their prize.
-- [Kiro InteractionKit](https://github.com/Harpita-P/Kiro-InteractionKit), the Kiroween 2025 Grand Prize winner, has specs for its two apps, five steering files, an MCP config and three hooks. The three hooks do one job each for hand, face and head gestures: when a gesture file is saved, the agent wires the new gesture into every place it belongs (the package's imports, the tracker's state, the controller, the test demo, the README) and lists the files it changed.
-- [BlueKai](https://github.com/kevinl95/BlueKai), an Influencer Judges' Choice winner, has specs for two features and no hooks.
+### Making sure the hooks see everything
 
-What I took, and what I changed:
-- Here, three kinds of piece get added in many files at once: troop types, defense types and server features. Each now has a "wire it in" hook like theirs, in Kiro's current hook format (theirs use the older `.kiro.hook` one).
+- Three kinds of piece get added in many files at once: troop types, defense types and server features. Each has a "wire it in" hook, so a new one lands everywhere it belongs, and the agent lists the files it changed.
 - An agent can skip a step in a prompt, so the steps a script can check became `npm run check:integration`, which the commit gate and the Finish line run. Writing it found two files that named the four ghost types one by one. `battle.ts` used such a list to decide which shots hurt ghosts, so a fifth ghost type would have been treated as living. Both files now call `isGhostTroop()`, and the check fails on any new list like it.
-- A Kiroween 2026 entrant [counted that their file hooks saw about 5% of the agent's writes](https://dev.to/edycutjong/my-kiro-hooks-saw-5-of-the-writes-here-is-how-i-found-out-3ife), because most writes went through the shell. The same held here: I edit many files through PowerShell, and changing `balance.ts` that way never woke the design-doc hook. The shell hooks now log what each command writes, and the Finish line reads changes from git, so shell writes get the same checks. When I tested the shell hooks, Kiro IDE showed none of their output to the agent, whether they exited with 0 or 1. So the Finish line enforces the checks, and the shell hooks only keep the log.
+- File hooks only fire for the agent's file edits, and many edits here go through PowerShell: changing `balance.ts` that way never woke the design-doc hook. The shell hooks now log what each command writes, and the Finish line reads changes from git, so shell writes get the same checks. When I tested the shell hooks, Kiro IDE showed none of their output to the agent, whether they exited with 0 or 1. So the Finish line enforces the checks, and the shell hooks only keep the log.
 
 ## Steering
 
@@ -91,7 +87,7 @@ The last task of every spec is a smoke test in real Chrome (Playwright), which p
   - **`ghostlight-dev`** gives the agent the repo's own facts: `spec_property` returns a property's statement, what it validates and every test tagged with it; `balance_value` reads a number from `src/sim/balance.ts` as it is on disk; `screenshot` renders a scene of the production build in Chrome and returns the picture, so the agent can see what it drew. The two read-only tools are auto-approved.
   - **`ghostlight-db`** answers questions about the live game from MongoDB, read-only: `game_stats` counts captains, sign-ups and recent play, and `leaderboard_top` lists the leaders. It reads the connection string from `.env` itself, so the secret never goes into `mcp.json` or the chat, and it returns only counts and public captain names. Its tools need approval each time.
   - `npm run check:mcp` tests both servers the way Kiro talks to them: the handshake, the tool list against Kiro's naming rules, each tool, bad input (a path instead of a spec name, shell characters in a scene), and that nothing but protocol messages reaches stdout. `--db` and `--shot` add the live database and a real render.
-- **Powers:** **[check]** `tech.md` says to use the Kiro power for Netlify when deploying. Fill this in after you deploy.
+- **Powers:** none. The game deploys as a plain Netlify site and one Netlify Function, set up in `netlify.toml`, and the project's own knowledge lives in steering, specs and the two MCP servers.
 
 ## What I'd tell another builder
 

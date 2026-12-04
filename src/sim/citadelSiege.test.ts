@@ -74,6 +74,32 @@ describe("base-building spec: the citadel in sieges", () => {
     );
   }, 120_000);
 
+  // Property 9's shrunk counterexample (Dec 5): the captain, walking past the castle's south-west
+  // corner, stepped 1.0 m from the wall, inside the troops' 1.6 m box. A step into the box is now refused.
+  it('the captain walking past a corner does not step into the castle', () => {
+    const setup: BattleSetup = {
+      seed: 2799311511,
+      mode: 'siege',
+      island: { radius: WORLD.homeIslandRadius, living: true, level: 2, seed: 7, slotCount: 9, mineSlotCount: 4 },
+      defenses: [],
+      loadout: { hull: 200, cannon: 2, salt: 1, barrel: 0, bats: 0, mortar: 0, gunner: 'none', navigator: 'none' },
+      fleet: { count: 1, level: 1 },
+      timeLimitSeconds: 40,
+      garrison: { buccaneer: 0, archer: 0, deckhand: 0, brute: 0 },
+      boarders: 1,
+      boarderMix: ['rattler'],
+      captain: true,
+      citadel: true,
+    };
+    const steps = [[62, -1, 0, true, false, 0], [22, -1, 0, false, false, 0], [135, -1, 0, false, false, 6], [129, -1, 0, false, false, 61]] as const;
+    let state = createBattle(setup);
+    for (let i = 0; !state.result && i < 1500; i++) {
+      const next = stepBattle(state, inputAt(steps, i));
+      expect(walkedIn(state, next)).toBeNull();
+      state = next;
+    }
+  });
+
   it('ghosts break the lighthouse from the castle walls', () => {
     const setup: BattleSetup = {
       seed: 11,

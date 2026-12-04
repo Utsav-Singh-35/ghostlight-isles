@@ -1032,7 +1032,7 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
       troops,
       structures: ofCaptain,
       // He walks round a siege's citadel as he does at sea (base-building 5.6).
-      ...(state.setup.citadel ? { extraBlocks: citadelBlocks() } : {}),
+      ...(state.setup.citadel ? { extraBlocks: citadelBlocks(), castle: true } : {}),
       nextId,
     });
     captain = turn.captain;

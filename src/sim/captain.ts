@@ -8,7 +8,7 @@ import { CAPTAIN, HOME_LANDMARKS, MAX_STEP_SECONDS, TICK_SECONDS, TROOPS } from 
 import type { BattleState } from './battle';
 import { TAU, angleDelta, clamp, finiteOr, wrapAngle } from './math';
 import { hostile, toBeach, wallAllows, type Gate, type Troop, type TroopEvent, type TroopSide } from './troops';
-import { citadelBlocks, citadelStands } from './citadel';
+import { citadelBlocks, citadelStands, insideCastle } from './citadel';
 import { fortDifficulty, fortWalls } from './layout';
 import { collisionRadius, type Island } from './world';
 import { hullDiscs, landDiscs, landingSpot, nearShore, shoreGap, toLand, type Disc, type IslandShape } from './shape';
@@ -180,6 +180,8 @@ export interface CaptainTurn {
   readonly structures: readonly CaptainStructure[];
   /** More ground he walks round: a siege's citadel walls (base-building 5.6). Missing means none. */
   readonly extraBlocks?: readonly Obstacle[];
+  /** True in a siege with the citadel: like every troop, he may not step into the castle's box (base-building 5.6). */
+  readonly castle?: boolean;
   readonly nextId: number;
 }
 
@@ -316,8 +318,12 @@ export function stepCaptain(captain: CaptainState, turn: CaptainTurn): { captain
       if (heading !== null) {
         const speed = CAPTAIN.speed * TICK_SECONDS * (me.slowedUntil > tick ? TROOPS.grabSlow : 1);
         const p = walkStep(me.x, me.z, heading, speed, ground);
-        me.x = p.x;
-        me.z = p.z;
+        // The wall blocks keep him `wallClear` from the walls, nearer than the troops' box; a step into
+        // the box is refused, as it is for every other troop.
+        if (!turn.castle || insideCastle(me.x, me.z) || !insideCastle(p.x, p.z)) {
+          me.x = p.x;
+          me.z = p.z;
+        }
         me.facing = heading;
       }
       if (turn.strike && me.cooldown === 0) {

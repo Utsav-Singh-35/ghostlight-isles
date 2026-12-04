@@ -16,7 +16,7 @@ Built with **[Kiro](https://kiro.dev)** for **[Kiroween 2026](https://kiroween.d
 <img src="https://img.shields.io/badge/Built%20with-Kiro-9046FF?style=flat-square" alt="Built with Kiro" />
 <img src="https://img.shields.io/badge/specs-29-0E2230?style=flat-square" alt="29 specs" />
 <img src="https://img.shields.io/badge/correctness%20properties-180-0E2230?style=flat-square" alt="180 correctness properties" />
-<img src="https://img.shields.io/badge/tests-302%20passing-2E7D4F?style=flat-square" alt="302 tests passing" />
+<img src="https://img.shields.io/badge/tests-303%20passing-2E7D4F?style=flat-square" alt="303 tests passing" />
 <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript strict" />
 <img src="https://img.shields.io/badge/Three.js-WebGL%202-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
 <img src="https://img.shields.io/badge/Vite-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
@@ -273,7 +273,7 @@ flowchart LR
 | What | Where |
 |---|---|
 | **29 specs**, one per game system, each written before its code: EARS requirements, a design with numbered correctness properties, and tasks | [`.kiro/specs/`](.kiro/specs) |
-| **180 correctness properties**, each a fast-check property test with the same number and name (302 tests in all) | next to the code as `*.test.ts`; `npm run check:specs` fails if one has no test |
+| **180 correctness properties**, each a fast-check property test with the same number and name (303 tests in all) | next to the code as `*.test.ts`; `npm run check:specs` fails if one has no test |
 | **15 hooks** on 7 triggers, including a commit gate and a push gate that refuse broken work | [`.kiro/hooks/`](.kiro/hooks) |
 | **9 steering files**: the architecture rules, the performance budget and the game's numbers | [`.kiro/steering/`](.kiro/steering) |
 | **2 custom MCP servers**: the repo's specs, balance numbers and screenshots for the agent, and read-only live player stats from MongoDB | [`scripts/mcp/`](scripts/mcp), registered in [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json) |
@@ -285,7 +285,7 @@ flowchart LR
 - **Specs:** twenty-nine, one per game system, each written before its code.
 - **Property-based tests:** every correctness property is a fast-check test with the same number and name. They found a floating-point bug in the wave phases, and they keep the server and the rules from drifting apart. Example and balance tests from the same specs found forts whose keeps were out of reach, twice.
 - **Steering:** product, tech and structure rules always load; simulation, rendering and testing conventions load only for matching files; the game design loads automatically for gameplay work, so balance numbers are always at hand.
-- **Hooks:** fifteen, on seven triggers: a session brief; a guard that keeps secrets out of chat; a commit gate (no staged secrets or `.env`, and tests, types, specs, asset credits and integration must pass); a push gate (the build and the browser smoke test must pass); simulation tests after every rules change; design-doc sync when a number changes; a look-and-budget check for rendering changes; spec-before-code for new modules; a credit check for new assets; three "wire it in" hooks for new troop types, defense types and server features, adapted from the Kiroween 2025 Grand Prize winner; two hooks that log what shell commands write; and a finish line that sends type, spec, integration and rules-test failures back before the agent may stop. `npm run check:hooks` tests the hooks themselves.
+- **Hooks:** fifteen, on seven triggers: a session brief; a guard that keeps secrets out of chat; a commit gate (no staged secrets or `.env`, and tests, types, specs, asset credits and integration must pass); a push gate (the build and the browser smoke test must pass); simulation tests after every rules change; design-doc sync when a number changes; a look-and-budget check for rendering changes; spec-before-code for new modules; a credit check for new assets; three "wire it in" hooks for new troop types, defense types and server features; two hooks that log what shell commands write; and a finish line that sends type, spec, integration and rules-test failures back before the agent may stop. `npm run check:hooks` tests the hooks themselves.
 - **The browser smoke test** follows the specs' tasks and plays every feature in real Chrome. It caught problems no unit test could: a glowing beam that swallowed puzzle clicks, and the Locker covering its own escape puzzle.
 
 </details>
