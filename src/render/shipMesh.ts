@@ -63,6 +63,127 @@ function halfBeamAt(z: number): number {
   return STATIONS[0]!.beam;
 }
 
+/** The hull's own width share at a depth share `d` of its side (0 at the deck edge, 1 at the keel). */
+function profileWidth(d: number): number {
+  for (let i = 0; i < PROFILE.length - 1; i++) {
+    const [wa, da] = PROFILE[i]!;
+    const [wb, db] = PROFILE[i + 1]!;
+    if (d >= da && d <= db) return wa + ((wb - wa) * (d - da)) / (db - da);
+  }
+  return PROFILE[PROFILE.length - 1]![0];
+}
+
+/** Where the hull runs, stern to bow, along the keel line. */
+export const HULL_SPAN = { stern: -5.6, bow: 6.1 } as const;
+
+/** A raised deck (forecastle, quarterdeck or stern castle): a span of the keel line and how high it stands. */
+export interface RaisedDeck {
+  readonly z0: number;
+  readonly z1: number;
+  readonly rise: number;
+}
+
+/** Where things stand on a class of ship (fleet 5): its raised decks, the helm, the lookout and the lanterns. */
+export interface ShipLayout {
+  readonly decks: readonly RaisedDeck[];
+  readonly helm: Vec3;
+  readonly lookout: Vec3;
+  readonly sternLantern: Vec3;
+  readonly bowLantern: Vec3;
+}
+
+/** The deck's height at `z`, standing on any raised deck there. */
+export function deckTop(layout: Pick<ShipLayout, 'decks'>, z: number): number {
+  let rise = 0;
+  for (const d of layout.decks) if (z >= d.z0 && z <= d.z1) rise = Math.max(rise, d.rise);
+  return deckHeight(z) + rise;
+}
+
+const HELM_Z = -3.75;
+
+/** Each class's layout, after the owner's reference ships: a brig gets a forecastle and quarterdeck, a galleon a forecastle and a two-tier stern castle. */
+export function shipLayout(shipClass: ShipClass = 'brig'): ShipLayout {
+  const decks: RaisedDeck[] =
+    shipClass === 'sloop'
+      ? []
+      : shipClass === 'brig'
+        ? [
+            { z0: 3.7, z1: 6.0, rise: 0.7 },
+            { z0: HULL_SPAN.stern, z1: -4.3, rise: 0.75 },
+          ]
+        : [
+            { z0: 3.7, z1: 6.0, rise: 0.75 },
+            { z0: HULL_SPAN.stern, z1: -4.3, rise: 1.3 },
+            { z0: HULL_SPAN.stern, z1: -5.0, rise: 2.1 },
+          ];
+  const at = (x: number, lift: number, z: number): Vec3 => [x, deckTop({ decks }, z) + lift, z];
+  return {
+    decks,
+    helm: [0, deckHeight(HELM_Z), HELM_Z],
+    lookout: at(0.55, 0, 3.9),
+    sternLantern: at(0, 1.35, -5.45),
+    bowLantern: at(0.95, 0.95, 4.1),
+  };
+}
+
+/** A raised deck built along the hull's own width, so it never sticks out of the side; windows for a castle. */
+function addRaisedDeck(b: MeshBuilder, deck: RaisedDeck, look: HullLook, windows: boolean): void {
+  const steps = Math.max(2, Math.ceil((deck.z1 - deck.z0) / 0.4));
+  const edge = (z: number) => halfBeamAt(z) * 0.985;
+  for (let i = 0; i < steps; i++) {
+    const za = deck.z0 + ((deck.z1 - deck.z0) * i) / steps;
+    const zb = deck.z0 + ((deck.z1 - deck.z0) * (i + 1)) / steps;
+    const [ha, hb] = [edge(za), edge(zb)];
+    const [ya, yb] = [deckHeight(za), deckHeight(zb)];
+    b.quad([ha, ya + deck.rise, za], [-ha, ya + deck.rise, za], [-hb, yb + deck.rise, zb], [hb, yb + deck.rise, zb], PALETTE.deck, i % 2 ? 0.9 : 1);
+    for (const side of [-1, 1]) b.quad([side * ha, ya, za], [side * hb, yb, zb], [side * hb, yb + deck.rise, zb], [side * ha, ya + deck.rise, za], look.dark, 0.9);
+  }
+  // The faces at either end: the one toward midships gets a trim board.
+  for (const z of [deck.z0, deck.z1]) {
+    const h = edge(z);
+    const y = deckHeight(z);
+    b.quad([h, y, z], [-h, y, z], [-h, y + deck.rise, z], [h, y + deck.rise, z], look.dark, 0.82);
+  }
+  const inner = deck.z0 <= HULL_SPAN.stern ? deck.z1 : deck.z0;
+  b.add(new THREE.BoxGeometry(edge(inner) * 2, 0.1, 0.1), look.trim, placed([0, deckHeight(inner) + deck.rise - 0.05, inner]));
+  if (!windows) return;
+  // Lit windows down each side of a castle, one row per tier.
+  for (const side of [-1, 1]) {
+    for (let z = deck.z0 + 0.45; z < deck.z1 - 0.2; z += 0.55) {
+      b.add(new THREE.BoxGeometry(0.05, 0.34, 0.3), PALETTE.lantern, placed([side * (edge(z) + 0.02), deckHeight(z) + deck.rise - 0.5, z]), 0.85);
+    }
+  }
+}
+
+/** Railing posts and a top rail along both sides, stepping up onto the raised decks. */
+function addRailings(b: MeshBuilder, layout: ShipLayout, look: HullLook): void {
+  const top = (z: number) => Math.max(deckHeight(z) + 0.5, deckTop(layout, z)) + 0.45;
+  const zs: number[] = [];
+  for (let z = HULL_SPAN.stern + 0.1; z <= 5.7; z += 0.7) zs.push(z);
+  for (const side of [-1, 1]) {
+    const posts = zs.map((z): Vec3 => [side * halfBeamAt(z) * 0.97, top(z), z]);
+    for (const [x, y, z] of posts) b.add(new THREE.BoxGeometry(0.05, 0.45, 0.05), look.trim, placed([x, y - 0.225, z]), 0.9);
+    for (let i = 0; i < posts.length - 1; i++) {
+      const [a, c] = [posts[i]!, posts[i + 1]!];
+      const dx = c[0] - a[0];
+      const dy = c[1] - a[1];
+      const dz = c[2] - a[2];
+      const length = Math.hypot(dx, dy, dz);
+      b.add(new THREE.BoxGeometry(0.06, 0.06, length), look.trim, placed([(a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2], [-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0]));
+    }
+  }
+}
+
+/** A painted wale along each side, just below the gun ports, in the hull's trim colour. */
+function addWale(b: MeshBuilder, look: HullLook): void {
+  const [d0, d1] = [0.27, 0.34];
+  const point = (s: Station, side: number, d: number): Vec3 => [side * s.beam * profileWidth(d) * 1.015, s.deck + (s.keel - s.deck) * d, s.z];
+  for (let i = 0; i < STATIONS.length - 1; i++) {
+    const [s, t] = [STATIONS[i]!, STATIONS[i + 1]!];
+    for (const side of [-1, 1]) b.quad(point(s, side, d0), point(t, side, d0), point(t, side, d1), point(s, side, d1), look.trim, 1.05);
+  }
+}
+
 /** The closed loop of one cross-section: port deck edge, down to the keel, up to the starboard deck edge. */
 function sectionLoop(s: Station): Vec3[] {
   const point = (side: number, [w, d]: readonly [number, number]): Vec3 => [
@@ -160,10 +281,28 @@ function hullGeometry(shipClass: ShipClass = 'brig', look: HullLook = PLAIN_HULL
   if (shipClass === 'galleon') {
     b.add(new THREE.CylinderGeometry(0.09, 0.15, 7.2, 6), PALETTE.mast, placed([0, deckHeight(-2.4) + 3.6, -2.4]));
     yards.push([-2.4, 6.2, 4.4]);
-    // A raised stern castle with lit windows.
-    b.add(new THREE.BoxGeometry(3.2, 1.3, 2.6), PALETTE.hullDark, placed([0, deckHeight(-4.6) + 0.65, -4.6]));
-    b.add(new THREE.BoxGeometry(3.3, 0.12, 2.7), PALETTE.hullTrim, placed([0, deckHeight(-4.6) + 1.32, -4.6]));
-    for (const x of [-1.62, 1.62]) for (const z of [-5.2, -4.0]) b.add(new THREE.BoxGeometry(0.05, 0.4, 0.5), PALETTE.lantern, placed([x, deckHeight(-4.6) + 0.7, z]), 0.8);
+  }
+  // Raised decks (fleet 5): a brig's forecastle and quarterdeck, a galleon's forecastle and two-tier stern castle.
+  const layout = shipLayout(shipClass);
+  for (const deck of layout.decks) addRaisedDeck(b, deck, look, shipClass === 'galleon' && deck.z0 <= HULL_SPAN.stern);
+  addRailings(b, layout, look);
+  addWale(b, look);
+  // A crow's nest at the mainmast's top, above the topsail yard, and pennants at the other mastheads.
+  b.add(new THREE.CylinderGeometry(0.5, 0.4, 0.35, 8), PALETTE.mast, placed([0, 10.62, -0.6]));
+  b.add(new THREE.CylinderGeometry(0.52, 0.52, 0.06, 8), look.trim, placed([0, 10.8, -0.6]));
+  const pennant = (z: number, top: number) => b.tri([0, top, z], [0, top - 0.45, z], [0, top - 0.22, z - 1.5], PALETTE.flag);
+  if (shipClass !== 'sloop') pennant(3.2, deckHeight(3.2) + 8.4);
+  if (shipClass === 'galleon') {
+    pennant(-2.4, deckHeight(-2.4) + 7.2);
+    // A second, lower gun deck.
+    for (let g = 0; g < 5; g++) {
+      const z = -2.8 + ((g + 0.5) / 5) * 5.4;
+      for (const side of [-1, 1]) {
+        const x = side * (halfBeamAt(z) * profileWidth(0.5) + 0.03);
+        b.add(new THREE.BoxGeometry(0.06, 0.3, 0.38), '#140E0A', placed([x, deckHeight(z) - 1.15, z]));
+        b.add(new THREE.CylinderGeometry(0.08, 0.1, 0.45, 6), '#2C2C32', placed([x + side * 0.18, deckHeight(z) - 1.15, z], [0, 0, Math.PI / 2]));
+      }
+    }
   }
   // Gun ports and their cannon along both sides: more of them on bigger ships.
   const guns = shipClass === 'sloop' ? 3 : shipClass === 'galleon' ? 6 : 4;
@@ -182,15 +321,16 @@ function hullGeometry(shipClass: ShipClass = 'brig', look: HullLook = PLAIN_HULL
   b.add(new THREE.BoxGeometry(0.1, 0.9, 0.1).translate(0, 0.45, 0), PALETTE.mast, placed([0, deckHeight(-3.1), -3.1]));
   b.add(new THREE.CylinderGeometry(0.42, 0.42, 0.07, 8), PALETTE.mast, placed([0, deckHeight(-3.1) + 1.0, -3.05], [Math.PI / 2, 0, 0]));
 
-  // The stern lantern's frame.
-  b.add(new THREE.BoxGeometry(0.1, 1.1, 0.1).translate(0, 0.55, 0), PALETTE.mast, placed([0, STATIONS[0]!.deck, -5.45]));
-  b.add(new THREE.BoxGeometry(0.42, 0.06, 0.42), PALETTE.flag, placed([0, STATIONS[0]!.deck + 1.6, -5.45]));
+  // The stern lantern's frame, on whatever deck stands at the stern.
+  const sternDeck = deckTop(layout, -5.45);
+  b.add(new THREE.BoxGeometry(0.1, 1.1, 0.1).translate(0, 0.55, 0), PALETTE.mast, placed([0, sternDeck, -5.45]));
+  b.add(new THREE.BoxGeometry(0.42, 0.06, 0.42), PALETTE.flag, placed([0, sternDeck + 1.6, -5.45]));
 
   addFigurehead(b, look.figurehead);
 
   // The two crew: a helmsman at the wheel and a lookout at the bow.
   if (helmsman) addFigure(b, [0, deckHeight(-3.7), -3.7], PALETTE.crewCoatBlue, 0);
-  addFigure(b, [0.55, deckHeight(3.9), 3.9], PALETTE.crewCoatRed, 0.4);
+  addFigure(b, layout.lookout, PALETTE.crewCoatRed, 0.4);
 
   return b.build();
 }
@@ -331,8 +471,9 @@ export function createShipModel(shipClass: ShipClass = 'brig', escort = false, c
   const lanternColor = new THREE.Color(lanternHex);
   const glassMaterial = new THREE.MeshBasicMaterial({ color: lanternColor.clone().multiplyScalar(1.4) });
   const glassGeometry = new THREE.BoxGeometry(0.3, 0.42, 0.3);
-  const sternLantern = new THREE.Vector3(0, STATIONS[0]!.deck + 1.35, -5.45);
-  const bowLantern = new THREE.Vector3(0.95, deckHeight(3.9) + 0.95, 4.1);
+  const layout = shipLayout(shipClass);
+  const sternLantern = new THREE.Vector3(...layout.sternLantern);
+  const bowLantern = new THREE.Vector3(...layout.bowLantern);
   for (const at of [sternLantern, bowLantern]) {
     const glass = new THREE.Mesh(glassGeometry, glassMaterial);
     glass.position.copy(at);
@@ -343,7 +484,7 @@ export function createShipModel(shipClass: ShipClass = 'brig', escort = false, c
     group,
     sternLantern,
     bowLantern,
-    helm: new THREE.Vector3(0, deckHeight(-3.75), -3.75),
+    helm: new THREE.Vector3(...layout.helm),
     lanternColor,
     setSail(deployment) {
       const d = Math.min(1, Math.max(0, deployment));

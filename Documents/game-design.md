@@ -192,7 +192,7 @@ Choose Place (a type) or Move (a defense) in the base panel, or click a defense 
 Spots still have a limit by home level (6, 9 and 12 towers; 3, 4 and 5 mines) plus land. Defenses built before placement keep their slot positions.
 
 ## Fleet and ship classes (code)
-A captain owns up to **4 ships**, sails one as the **flagship** and up to **2 as escorts**. A new captain has one brig. Build ships at the shipwright; choose the flagship and which ships sail there too.
+A captain owns up to **4 ships**, sails one as the **flagship** and up to **2 as escorts**. A new captain has one brig. Build ships at the shipwright; choose the flagship and which ships sail there too. **How they look** (fleet spec, looks only): every ship has railings, a painted wale, a crow's nest and masthead pennants; a brig adds a raised forecastle and quarterdeck; a galleon a forecastle, a two-tier stern castle with lit windows and a second, lower row of guns. They are our own models, built in code after the owner's two reference ships.
 
 | Class | Hull | Speed | Turning | Broadside | Room aboard | Price |
 |---|---|---|---|---|---|---|

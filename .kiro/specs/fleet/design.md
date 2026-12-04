@@ -98,6 +98,15 @@ The Shipwright offers "Make flagship" and "Sail with me" only on ships other tha
 
 **Property 5: Battles with fleets replay exactly.** *For any* setup with escorts, ship classes and the new weapons, playing live gives the same result as the server's replay. Validates the fairness pillar.
 
+## Ship models
+- `shipLayout(shipClass)` in `src/render/shipMesh.ts` says where things stand on each class: its raised decks (each a span of the keel line from `z0` to `z1` and a `rise`), the helm, the lookout and both lanterns. `deckTop(layout, z)` is the deck's height at `z` with any raised deck on it. The model and the test both read it.
+- Raised decks: a brig's forecastle from z 3.7 to the bow (rise 0.7 m) and quarterdeck from the stern to z −4.3 (0.75 m); a galleon's forecastle (0.75 m) and a stern castle from the stern to z −4.3 (1.3 m) with an upper tier to z −5.0 (2.1 m). Each is built from quads that follow the hull's own width, so it never sticks out of the side. The helm stays at z −3.75 on the main deck, clear of every raised deck; the lookout and the bow lantern stand on the forecastle where there is one.
+- Detail on every class, in the hull's colours so costumes still apply: a wale in `trim` along each side at the first bend of the hull's profile; railing posts every 0.7 m and a top rail in `trim` on the bulwarks and the raised decks; a crow's nest behind the mainmast just below the main topsail; a pennant in `PALETTE.flag` at the fore and mizzen mastheads (the mainmast keeps its waving flag). A galleon adds a second row of five gun ports 0.9 m below the first, and a second row of stern windows on its castle.
+- All of it goes through the hull's `MeshBuilder`, so each ship is still one hull mesh, its sails and its flag. Ghost ships use the brig's hull and get the same detail, see-through.
+
+**Property 6: The crew stand on the decks.** *For any* ship class, the helm, the lookout and both lanterns stand at or above the deck under them, the helm stands on the main deck with no raised deck over it, and every raised deck lies within the hull from stern to bow.
+**Validates: Requirements 5.2, 5.3**
+
 ## Testing strategy
 - `src/server/fleet.test.ts`: Property 1 runs 120 sequences of up to 20 commands through the real handler, for a captain with 0 to 8,000 gold, 300 ectoplasm and home level 3. Commands buy any class or an unknown `raft`, and pick flagships and escorts with indices −1 to 4 and `sail` true, false or `maybe`. After each, the stored fleet is already clean and within its limits; a refusal is a 400 that leaves the store unchanged; a purchase costs exactly the class's price and the other commands cost nothing. An example test checks that a new captain sails one brig, that the brig can't escort while it is the flagship, and that after the galleon takes over, the next capture's loadout has a galleon with a brig escort.
 - `src/sim/fleet.test.ts`:

@@ -15,3 +15,6 @@
   - [x] 3.3 Smoke checks
   - _Requirements: 1.5, 2.3, 4_
 - [x] 4. Docs
+- [x] 5. Ship models after the owner's reference ships: `shipLayout`, raised decks, railings, wale, crow's nest, pennants, the galleon's castle and gun deck (Dec 4)
+  - _Requirements: 5.1 to 5.5_
+  - [x]* 5.1 Property 6

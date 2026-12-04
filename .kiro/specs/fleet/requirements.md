@@ -51,6 +51,15 @@ A captain's fleet: three classes of ship (sloop, brig and galleon), a choice of 
 2. WHEN the captain presses V with a Rocket Volley fitted and ready, THE Ship SHALL fire a spread of rockets at the locked target or the nearest structure within range, hurting structures, ships and enemy troops where each lands, never its own side.
 3. THE Shipwright SHALL sell both in three levels, and a new captain's trial SHALL lend both.
 
+### Requirement 5: Ship models
+**User Story:** As a captain, I want each class of ship to look like the ship it is, so that a sloop, a brig and a galleon read apart at a glance and look like the pirate ships the owner chose as references.
+#### Acceptance Criteria
+1. THE Renderer SHALL draw every ship with railings along its decks, a painted wale along each side in its hull's trim colour, a crow's nest on the mainmast and a pennant at each masthead.
+2. THE Renderer SHALL give a brig a raised forecastle and quarterdeck, and a galleon a raised forecastle, a two-tier stern castle with two rows of lit windows, and a second, lower row of gun ports.
+3. The crew, the helm, the wheel and the lanterns SHALL stand on the decks, and no raised deck SHALL cover the helm, so the captain at the wheel is never inside the ship.
+4. Every new part SHALL be merged into the ship's hull mesh, so the detail adds no draw call, and costumes SHALL still colour it (paint, figurehead, sails, lantern).
+5. The models SHALL be our own geometry, matched by eye to the owner's reference ships, with nothing taken from their files. Speed, hull, guns and battles SHALL not change.
+
 ## Out of scope
 - Selling, scrapping or losing a ship for good. A captain keeps every ship bought, and a sunk escort sails again in the next battle.
 - Upgrading one ship on its own. The captain's hull, cannon and weapon levels apply to the flagship only; an escort has a fixed health by class and fires level-1 cannonballs.

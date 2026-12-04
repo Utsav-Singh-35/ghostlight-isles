@@ -31,7 +31,7 @@ Built solo with Kiro, spec first. More in [How Kiro is used](#how-kiro-is-used) 
 | What | Where |
 |---|---|
 | **29 specs**, one per game system, each written before its code | [`.kiro/specs/`](.kiro/specs) |
-| **177 correctness properties**, each a fast-check property test with the same number and name (294 tests in all) | next to the code as `*.test.ts`; `npm run check:specs` fails if one has no test |
+| **178 correctness properties**, each a fast-check property test with the same number and name (296 tests in all) | next to the code as `*.test.ts`; `npm run check:specs` fails if one has no test |
 | **15 hooks** on 7 triggers, including a commit gate and a push gate that refuse broken work | [`.kiro/hooks/`](.kiro/hooks) |
 | **9 steering files**: the architecture rules, the performance budget and the game's numbers | [`.kiro/steering/`](.kiro/steering) |
 | **A 147-check browser smoke test** that plays the real build in Chrome and fails above 150 draw calls | [`scripts/smoke.mjs`](scripts/smoke.mjs) |
@@ -144,7 +144,7 @@ npm run dev        # http://localhost:5173, with the game server at /api
 
 Everything Kiro uses lives in [`.kiro/`](.kiro), and a running log of what each feature caught is in [Documents/kiro-usage-log.md](Documents/kiro-usage-log.md).
 
-- **Specs:** [twenty-nine specs](.kiro/specs), one per game system, each written before its code: EARS requirements, a design with numbered correctness properties (177 in all), and tasks.
+- **Specs:** [twenty-nine specs](.kiro/specs), one per game system, each written before its code: EARS requirements, a design with numbered correctness properties (178 in all), and tasks.
 - **Property-based tests:** every correctness property is a fast-check test with the same number and name. They found a floating-point bug in the wave phases, and they keep the server and the rules from drifting apart. Example and balance tests from the same specs found forts whose keeps were out of reach, twice.
 - **Steering:** product, tech and structure rules always load; simulation, rendering and testing conventions load only for matching files; the game design loads automatically for gameplay work, so balance numbers are always at hand.
 - **Hooks:** fifteen, on seven triggers: a session brief; a guard that keeps secrets out of chat; a commit gate (no staged secrets or `.env`, and tests, types, specs, asset credits and integration must pass); a push gate (the build and the browser smoke test must pass); simulation tests after every rules change; design-doc sync when a number changes; a look-and-budget check for rendering changes; spec-before-code for new modules; a credit check for new assets; three "wire it in" hooks for new troop types, defense types and server features, adapted from the Kiroween 2025 Grand Prize winner; two hooks that log what shell commands write; and a finish line that sends type, spec, integration and rules-test failures back before the agent may stop. `npm run check:hooks` tests the hooks themselves.
