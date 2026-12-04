@@ -38,7 +38,7 @@ A project wins either an overall prize or a category prize, plus any bonus prize
 
 ## How each judging criterion is covered (20% each)
 - **Potential Impact:** real players during the week (friends, the Kiro Discord), shown on the leaderboard in the video. Guest login so anyone can play in seconds.
-- **Technological Implementation:** specs for every system, steering for rules and balance numbers, property-based tests on the simulation, hooks that run tests and guard commits, the Netlify and Supabase powers, and a server that replays raids to catch cheaters.
+- **Technological Implementation:** specs for every system, steering for rules and balance numbers, property-based tests on the simulation, hooks that run tests and guard commits, the Netlify power, MongoDB Atlas for accounts, and a server that replays raids to catch cheaters.
 - **Design:** one consistent low-poly night look, readable at a glance (warm = living, green = dead, never color alone), a 2-minute path to the first fun moment.
 - **Innovation:** the two-threat defense, the shared Blood Moon, cursed gold and returning ghost crew.
 - **Presentation:** a video under 3 minutes that shows sailing, a capture, a raid and a Blood Moon attack, with no third-party trademarks or music.
