@@ -132,6 +132,18 @@ Before anything is sent, the panel disables what can't be done and says why on t
 - Drawing (`src/render/citadel.ts`): `scripts/bake-castle.mjs` turned vinish.dev's Curtain Wall, Round Corner Tower and Square Wall Tower into `public/models/vinish/*.glb` (36, 74 and 198 KB): one primitive each with a colour per vertex from its material, textures, UVs and normals dropped, since the game shades flat. The renderer loads them once, places each piece on the lowest ground under it, and merges them into one mesh with the island's prop material: one draw call, plus one in the shadow pass.
 **Property 8: The citadel keeps the captain out.** *For any* land, towers, home level and walk from anywhere on Last Light's beach, with any walk codes and step lengths from 0 to 0.1 s, while the citadel stands he never ends a step inside its walls.
 **Validates: Requirements 5.3**
+## The citadel in sieges
+- Data: `BattleSetup.citadel?: true`, set by `siegeSetup` (and so by the kraken and Trick or Treat fights on Last Light) when `citadelStands(profile.homeLevel)`. `sanitizeSetup` keeps it only for a siege of a living island. Missing means no castle, so older setups and every recorded battle play as before.
+- The castle for troops is one box round the keep: the citadel's walls (`halfWidth`, `halfDepth`) plus `CITADEL.troopMargin` (1.6 m), which also covers the corner towers. `insideCastle`, `castleNearest` and `castleWaypoint` in `src/sim/citadel.ts` answer for it.
+- Moving (`troops.ts`): a step that would take a troop from outside the box to inside it is refused, and so is such a push when troops part. A troop already inside may walk out. When the straight line to where a troop is going crosses the box, it heads first for the box's corner (`CITADEL.cornerOut`, 0.6 m further out) that it can see and that makes the shortest way, so it walks round.
+- The keep: while the castle stands, a troop that attacks the keep aims at the box's nearest point to it, and is in reach within its own reach of that point.
+- The garrison's ring: `CITADEL.garrisonRing` (12 m), clear of the box's corners (10.7 m), instead of 10 m.
+- The captain in a siege walks round `citadelBlocks()`, the same circles as at sea.
+- Drawing: the battle layer builds the citadel with `buildCitadel` on the battle island's ground when the setup carries it, and disposes it with the battle.
+
+**Property 9: Nobody walks through the castle.** *For any* siege of Last Light with its citadel, garrison, fleet, boarders and inputs (including the captain going ashore and walking), no troop that starts a tick outside the castle's box ends it inside, and the castle's battle still ends.
+**Validates: Requirements 5.6, 5.8**
+
 ## Testing strategy
 - `src/sim/base.test.ts`: fast-check builds captains with 0 to 15,000 gold, 0 to 3,000 cursed gold and 0 to 1,500 ectoplasm (cut to the level-3 caps), and commands: build, upgrade or remove of any defense type or an unknown `moat` on slots −1 to 13, home upgrades, and ship upgrades of every part or an unknown `sails`.
   - Property 1: 300 runs of up to 40 commands, checking the base after each.

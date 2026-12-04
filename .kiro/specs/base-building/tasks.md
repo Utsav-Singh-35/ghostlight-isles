@@ -35,3 +35,6 @@
 - [x] 6. Last Light's citadel from vinish.dev's castle pieces, from home level 2 (Dec 4, owner's request)
   - _Requirements: 5.1 to 5.4_
   - [x]* 6.1 Property 8, and an example that every piece stands within the keep's clear ground
+- [x] 7. The citadel in sieges: the setup mark, troops round the castle, the keep attacked at its walls, the garrison outside, the captain's blocks, the drawing (Dec 4, the owner's report)
+  - _Requirements: 5.4 to 5.8_
+  - [x]* 7.1 Property 9, and examples: ghosts damage the keep from the walls; setups without the mark replay unchanged

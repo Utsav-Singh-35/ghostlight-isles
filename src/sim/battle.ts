@@ -47,7 +47,8 @@ import {
 import { collisionRadius, resolveCollisions, type World } from './world';
 import { cleanShape, farReach, hullDiscs, landDiscs, landingSpot, shoreGap, type Disc, type IslandShape } from './shape';
 import { defenseSpot } from './placement';
-import { ABILITIES, FLEET, KRAKEN, SEA, SUPPORT_BOAT, TROOPS } from './balance';
+import { ABILITIES, CITADEL, FLEET, KRAKEN, SEA, SUPPORT_BOAT, TROOPS } from './balance';
+import { citadelBlocks } from './citadel';
 import { classStats, isShipClass, type ShipClass } from './fleet';
 import { isAbility, type AbilityId } from './abilities';
 import { isUp, spawnTentacles, stepTentacles, type KrakenEvent, type Tentacle } from './kraken';
@@ -152,6 +153,8 @@ export interface BattleSetup {
   readonly kraken?: { readonly level: number };
   /** The captain can go ashore and fights on after the ship sinks (captain-ashore). Missing on older setups. */
   readonly captain?: boolean;
+  /** Last Light's citadel stands round the keep in this siege (base-building 5.5). Missing on older setups: no castle. */
+  readonly citadel?: boolean;
 }
 
 /** Input flag bits. `captain` is J (go ashore or back aboard); `strike` is Space (the captain's cutlass). */
@@ -465,6 +468,8 @@ export function sanitizeSetup(raw: BattleSetup): BattleSetup {
     ...eventFields(raw, mode),
     // The captain goes ashore in assaults and sieges; an ambush at sea has no shore for him.
     ...(raw.captain === true && !ambush ? { captain: true } : {}),
+    // Last Light's citadel stands only in a siege of a living island (base-building 5.5).
+    ...(raw.citadel === true && mode === 'siege' && island.living === true ? { citadel: true } : {}),
     fleet: {
       count: clamp(Math.round(finiteOr(raw.fleet.count, 0)), 0, GHOSTS.maxFleet),
       level: clamp(Math.round(finiteOr(raw.fleet.level, 1)), 1, GHOSTS.maxLevel),
@@ -655,7 +660,8 @@ export function createBattle(rawSetup: BattleSetup): BattleState {
   if (posted > 0) {
     // Defenders stand guard in a ring round the keep: inside the walls on a fort.
     const walls = setup.walls;
-    const ringR = walls ? (TROOPS.keepRadius + walls.radius) / 2 + 0.5 : Math.min(beach - 2, TROOPS.keepRadius + 6);
+    // With Last Light's citadel standing in a siege, outside its walls (base-building 5.8).
+    const ringR = walls ? (TROOPS.keepRadius + walls.radius) / 2 + 0.5 : Math.min(beach - 2, setup.citadel ? CITADEL.garrisonRing : TROOPS.keepRadius + 6);
     const offset = troopRng.range(0, TAU);
     let k = 0;
     for (const type of Object.keys(garrison) as TroopType[]) {
@@ -1025,6 +1031,8 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
       ship: { x: player.ship.x, z: player.ship.z, sunk: player.sunk },
       troops,
       structures: ofCaptain,
+      // He walks round a siege's citadel as he does at sea (base-building 5.6).
+      ...(state.setup.citadel ? { extraBlocks: citadelBlocks() } : {}),
       nextId,
     });
     captain = turn.captain;
@@ -1037,8 +1045,8 @@ export function stepBattle(state: BattleState, rawInput: BattleInput): BattleSta
     const byStructure = new Map(structures.map((s) => [s.id, s]));
     const forTroops = structures
       .filter((s) => !s.destroyed && s.type !== 'mine')
-      .map((s) => ({ id: s.id, x: s.x, z: s.z, radius: s.type === 'keep' ? TROOPS.keepRadius : isBonus(s.type) ? 1.6 : 2.4, hp: s.hp, maxHp: s.maxHp, destroyed: false, side: 'island' as TroopSide, repairable: !(s.type === 'keep' || isBonus(s.type)) }));
-    events.push(...stepTroops({ tick, siege, beachRadius: beach, wallRadius: state.wallRadius, structures: forTroops, ...(shaped ? { land: shaped.beach } : {}) }, troops, gate));
+      .map((s) => ({ id: s.id, x: s.x, z: s.z, radius: s.type === 'keep' ? TROOPS.keepRadius : isBonus(s.type) ? 1.6 : 2.4, hp: s.hp, maxHp: s.maxHp, destroyed: false, side: 'island' as TroopSide, ...(s.type === 'keep' ? { keep: true } : {}), repairable: !(s.type === 'keep' || isBonus(s.type)) }));
+    events.push(...stepTroops({ tick, siege, beachRadius: beach, wallRadius: state.wallRadius, structures: forTroops, ...(shaped ? { land: shaped.beach } : {}), ...(state.setup.citadel ? { castle: true } : {}) }, troops, gate));
     for (const ts of forTroops) byStructure.get(ts.id)!.hp = ts.hp;
   }
   // Support boats: in formation behind the ship, then on station off the shore; grapeshot at troops only.

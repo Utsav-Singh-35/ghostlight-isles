@@ -636,6 +636,12 @@ export const CITADEL = {
   towerClear: 1.9,
   gateClear: 1.5,
   blockSpacing: 0.8,
+  /** In sieges (Dec 4): troops keep out of the walls' box widened by this, which covers the corner towers... */
+  troopMargin: 1.6,
+  /** ...head for its corners this far further out to walk round it... */
+  cornerOut: 0.6,
+  /** ...and Last Light's garrison starts in a ring this far from the keep, clear of the box's corners. */
+  garrisonRing: 12,
 } as const;
 /** Where defenses may be placed on Last Light (free-placement spec). Metres. */
 export const PLACEMENT = {

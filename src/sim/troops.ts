@@ -6,6 +6,7 @@ import { TICK_SECONDS, TROOPS } from './balance';
 import { TAU, angleDelta, clamp } from './math';
 import type { Rng } from './rng';
 import { toLand, type Disc } from './shape';
+import { castleNearest, castleWaypoint, insideCastle } from './citadel';
 
 export type LivingTroop = 'deckhand' | 'buccaneer' | 'shieldbearer' | 'archer' | 'powderMonkey' | 'brute' | 'surgeon';
 export type GhostTroop = 'rattler' | 'grabber' | 'wraithArcher' | 'bosun' | 'hound' | 'banshee';
@@ -81,6 +82,8 @@ export interface TroopStructure {
   readonly hp: number;
   readonly maxHp: number;
   readonly destroyed: boolean;
+  /** True for the island's keep, which a siege's citadel walls round (base-building 5.7). */
+  readonly keep?: boolean;
 }
 
 export type TroopEvent =
@@ -183,6 +186,8 @@ export interface TroopWorld {
   readonly wallRadius: number;
   /** A shaped island's beach discs (island-shapes); missing on a round island, which keeps `beachRadius`. */
   readonly land?: readonly Disc[];
+  /** Last Light's citadel stands round the keep in this siege (base-building 5.6): troops walk round it. Missing means no castle. */
+  readonly castle?: boolean;
   /** Structures (towers, keep, treasure) by side: whose they are. */
   readonly structures: ReadonlyArray<Mutable<TroopStructure> & { readonly side: TroopSide; readonly repairable?: boolean }>;
 }
@@ -265,7 +270,12 @@ export function stepTroops(world: TroopWorld, troops: Array<Mutable<Troop>>, gat
 
     // Choose a target by the troop's habits.
     const troopFoes: Foe[] = enemyTroops.map((o) => ({ kind: 'troop', id: o.id, x: o.x, z: o.z, radius: 0.45 }));
-    const structureFoes: Foe[] = enemyStructures.map((s) => ({ kind: 'structure', id: s.id, x: s.x, z: s.z, radius: s.radius }));
+    // With the citadel standing, the keep is attacked at the castle's walls, from the point nearest this troop (base-building 5.7).
+    const structureFoes: Foe[] = enemyStructures.map((s) => {
+      if (!world.castle || !s.keep) return { kind: 'structure', id: s.id, x: s.x, z: s.z, radius: s.radius };
+      const p = castleNearest(t.x, t.z);
+      return { kind: 'structure', id: s.id, x: p.x, z: p.z, radius: 0.3 };
+    });
     if (gateFoe) structureFoes.push(gateFoe);
     let foes: Foe[];
     switch (t.type) {
@@ -440,6 +450,14 @@ function move(t: Mutable<Troop>, toX: number, toZ: number, stop: number, world: 
       }
     }
   }
+  // Round Last Light's citadel by its corners when the straight way crosses it (base-building 5.6).
+  if (world.castle) {
+    const corner = castleWaypoint(t.x, t.z, wx, wz);
+    if (corner) {
+      wx = corner.x;
+      wz = corner.z;
+    }
+  }
   const speed = SPEED_PER_TICK(t.type) * (t.slowedUntil > world.tick ? TROOPS.grabSlow : 1);
   const dx = wx - t.x;
   const dz = wz - t.z;
@@ -451,7 +469,7 @@ function move(t: Mutable<Troop>, toX: number, toZ: number, stop: number, world: 
   const p = world.land ? toLand(nx, nz, world.land) : toBeach(nx, nz, world.beachRadius);
   nx = p.x;
   nz = p.z;
-  if (wallAllows(t.x, t.z, nx, nz, wallRadius, gate)) {
+  if (wallAllows(t.x, t.z, nx, nz, wallRadius, gate) && castleAllows(t.x, t.z, nx, nz, world)) {
     t.x = nx;
     t.z = nz;
   }
@@ -484,8 +502,13 @@ function separate(alive: ReadonlyArray<Mutable<Troop>>, world: TroopWorld, gate:
 
 function nudge(t: Mutable<Troop>, dx: number, dz: number, world: TroopWorld, gate: Gate | null): void {
   const p = world.land ? toLand(t.x + dx, t.z + dz, world.land) : toBeach(t.x + dx, t.z + dz, world.beachRadius);
-  if (wallAllows(t.x, t.z, p.x, p.z, world.wallRadius, gate)) {
+  if (wallAllows(t.x, t.z, p.x, p.z, world.wallRadius, gate) && castleAllows(t.x, t.z, p.x, p.z, world)) {
     t.x = p.x;
     t.z = p.z;
   }
+}
+
+/** False for a move from outside a siege's citadel to inside it (base-building 5.6); a troop inside may walk out. */
+function castleAllows(x0: number, z0: number, x1: number, z1: number, world: TroopWorld): boolean {
+  return !world.castle || insideCastle(x0, z0) || !insideCastle(x1, z1);
 }

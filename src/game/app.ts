@@ -1724,6 +1724,9 @@ export class App {
           coins: this.renderer.battleLayer?.coinsBurst ?? 0,
           // The most Cannon Tower pumpkins in flight at once (pumpkins 3.1). Drawn only.
           pumpkinShots: this.renderer.battleLayer?.pumpkinShotsSeen ?? 0,
+          // Last Light's castle in this siege (base-building 5.5): marked in the setup, and drawn.
+          citadel: s.setup.citadel === true,
+          citadelDrawn: this.renderer.battleLayer?.citadelDrawn ?? false,
         };
       },
       shore: () => (this.shoreWalk ? { place: this.shoreWalk.place, islandId: this.shoreWalk.islandId, x: this.shoreWalk.x, z: this.shoreWalk.z } : null),

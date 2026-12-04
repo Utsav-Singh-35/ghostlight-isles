@@ -8,6 +8,7 @@ import type { Island } from '../sim/world';
 import { Bursts } from './bursts';
 import { LootCoins, lootCoins } from './lootCoins';
 import { PUMPKINS, cannonPumpkinGeometry, shotLook } from './pumpkins';
+import { buildCitadel } from './citadel';
 import { addFort, blockedByFort, flameGeometry, fortStyle, keepScale, type FortStyle } from './fortMeshes';
 import { buildTerrain, deadTreeGeometry, hillTerrains, mergeTerrain, rockGeometry, tombstoneGeometry } from './islands';
 import { HeightField } from './heightField';
@@ -111,6 +112,10 @@ export class BattleLayer {
   private readonly sinkTime = new Map<number, number>();
   private readonly darkShots: THREE.InstancedMesh;
   private readonly glowShots: THREE.InstancedMesh;
+  /** Last Light's citadel in a siege that carries it (base-building 5.5), once its models load. */
+  private citadel: THREE.Mesh | null = null;
+  private readonly citadelMaterial = vertexColorMaterial();
+  private disposed = false;
   /** Cannon Tower shots, drawn as glowing jack-o'-lanterns (pumpkins 3.1). */
   private readonly pumpkinShots: THREE.InstancedMesh;
   /** The most Cannon Tower pumpkins in flight at once in this battle, for the debug API. */
@@ -207,6 +212,22 @@ export class BattleLayer {
 
     this.heightAt = heightAt;
     this.group.add(this.troops.group);
+    if (state.setup.citadel) {
+      // The castle stands round the lighthouse, as at home; troops walk round it (base-building 5.6).
+      buildCitadel(heightAt)
+        .then((geometry) => {
+          if (this.disposed) {
+            geometry.dispose();
+            return;
+          }
+          this.citadel = new THREE.Mesh(geometry, this.citadelMaterial);
+          this.citadel.name = 'battle-citadel';
+          this.group.add(this.citadel);
+        })
+        .catch(() => {
+          // Decoration only: without its models the siege is fought the same.
+        });
+    }
     if (state.gate && fortLevel > 0) {
       // The portcullis stands in the gateway the battle rules use, across the wall's line.
       const walls = fortWalls(island.radius, fortLevel, island.seed);
@@ -291,6 +312,11 @@ export class BattleLayer {
     this.bursts = new Bursts(quality === 'high' ? 1100 : 500);
     this.group.add(this.bursts.points);
     this.group.add(this.coins.mesh);
+  }
+
+  /** True once a siege's citadel is drawn, for the debug API. */
+  get citadelDrawn(): boolean {
+    return this.citadel !== null;
   }
 
   /** Coins burst so far in this battle (combat 7), for the debug API. */
@@ -806,6 +832,9 @@ export class BattleLayer {
     this.glowShots.geometry.dispose();
     this.barrels.geometry.dispose();
     this.pumpkinShots.geometry.dispose();
+    this.disposed = true;
+    this.citadel?.geometry.dispose();
+    this.citadelMaterial.dispose();
     for (const m of this.shotMaterials) m.dispose();
     this.bursts.dispose();
     this.tentacles?.dispose();

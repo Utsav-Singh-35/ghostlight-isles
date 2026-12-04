@@ -10,6 +10,7 @@ import { STANDARD_WORLD, requireAfloat } from './capture';
 import { saveProfile } from './players';
 import { HttpError, randomHex, route, stringField } from './router';
 import { homeShape } from '../sim/shape';
+import { citadelStands } from '../sim/citadel';
 
 /** The siege of the captain's own Last Light by the ghost fleet. */
 export function siegeSetup(profile: Profile, seed: number): BattleSetup {
@@ -30,6 +31,8 @@ export function siegeSetup(profile: Profile, seed: number): BattleSetup {
     // Stronger fleets send Bone Hounds and Wailing Banshees ashore too (landing-parties 9.4).
     boarderMix: [...(TROOPS.boarderMix[fleetFor(profile).level - 1] ?? ['rattler'])],
     captain: true,
+    // Last Light's castle stands in the siege once it stands at home (base-building 5.5).
+    ...(citadelStands(profile.homeLevel) ? { citadel: true } : {}),
   };
 }
 

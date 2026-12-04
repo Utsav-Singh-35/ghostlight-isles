@@ -60,7 +60,11 @@ Building up Last Light and the ship. The captain places defenses on the home isl
 1. WHILE Last Light is at home level `CITADEL.minHomeLevel` or above, THE Renderer SHALL draw a square citadel round the lighthouse: a round tower at each corner, curtain walls between them and a gatehouse facing the dock, built from vinish.dev's castle pieces (CC BY 4.0) in pale stone with a light coping, as one merged mesh.
 2. THE citadel SHALL stand within `PLACEMENT.keepClear` of the keep, where no defense may be placed, so it never changes where defenses go.
 3. WHILE the citadel stands, THE Captain ashore on Last Light SHALL walk round its walls and towers and never inside them, and the crew ashore SHALL walk round it.
-4. THE citadel SHALL be drawn at sea and in the base view only; battles, their rules and their replays SHALL not change.
+4. THE citadel SHALL be drawn at sea, in the base view and, from Dec 4, in sieges of Last Light (5.5 to 5.8); raids, fort battles and ambushes SHALL not change.
+5. WHEN a siege of Last Light starts while the citadel stands, THE Server SHALL mark its setup `citadel: true`, and THE Renderer SHALL draw the citadel round the lighthouse in the battle. A setup without the mark SHALL play exactly as before, so every recorded battle replays unchanged.
+6. WHILE a siege's citadel stands, no troop SHALL step from outside its walls to inside them: troops SHALL walk round it, by its corners, to reach what lies beyond, and THE Captain ashore SHALL walk round its walls as he does at sea.
+7. WHILE a siege's citadel stands, troops attacking the lighthouse SHALL do so from the citadel's walls, at the point of the walls nearest them, with their own reach.
+8. WHILE a siege's citadel stands, Last Light's garrison SHALL start outside its walls.
 
 ## Out of scope
 - The other rows of the Shipwright and the other tabs of the base panel. The Pumpkin Mortar is in the fort-assault spec, the Harpoon Gun, the Rocket Volley and the fleet in the fleet spec, support boats and the Tavern in the landing-parties spec, the crew in the davy-jones-locker spec, the chapel and the next fleet in the ghost-fleet spec, and the Captain tab in the captain-powers and costumes specs. They share `upgradeShip`, the panel and `src/server/base.ts`.

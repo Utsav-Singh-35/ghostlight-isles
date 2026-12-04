@@ -178,6 +178,8 @@ export interface CaptainTurn {
   readonly ship: { readonly x: number; readonly z: number; readonly sunk: boolean };
   readonly troops: Array<Mutable<Troop>>;
   readonly structures: readonly CaptainStructure[];
+  /** More ground he walks round: a siege's citadel walls (base-building 5.6). Missing means none. */
+  readonly extraBlocks?: readonly Obstacle[];
   readonly nextId: number;
 }
 
@@ -274,7 +276,7 @@ export function stepCaptain(captain: CaptainState, turn: CaptainTurn): { captain
   let nextId = turn.nextId;
   const { tick, troops, ship } = turn;
   const side = captainSide(turn.siege);
-  const ground: Ground = { beach: turn.beach, wallRadius: turn.wallRadius, gate: turn.gate, blocks: blocksOf(turn.structures), ...(turn.land ? { land: turn.land } : {}) };
+  const ground: Ground = { beach: turn.beach, wallRadius: turn.wallRadius, gate: turn.gate, blocks: [...blocksOf(turn.structures), ...(turn.extraBlocks ?? [])], ...(turn.land ? { land: turn.land } : {}) };
 
   // The jolly boat arrives.
   if (c.place === 'rowing' && tick >= c.until) {

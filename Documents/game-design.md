@@ -132,7 +132,7 @@ Recruit fighters at the **Tavern** (base panel) and post each one **aboard** (th
 
 **Support boats** (shipwright: 450 gold, then 900 gold + 20 ecto; up to 2) follow the ship, take station 12 m off the shore and fire grapeshot (4 pellets × 6, 30 m, every 1.5 s) at enemy troops only, never at towers. They have 70 health and are back for the next battle if sunk.
 
-**Sieges:** each ghost ship lands 1 to 3 Rattlers on Last Light once; the garrison fights them.
+**Sieges:** each ghost ship lands 1 to 3 Rattlers on Last Light once; the garrison fights them. From home level 2, Last Light's castle stands in the siege too: no troop walks through it (they go round by its corners, 1.6 m clear of the walls), ghosts attack the lighthouse at the castle walls, the garrison starts in a ring 12 m out, and the captain walks round its walls.
 
 **Raids:** a raided captain's island troops defend it, but the defender loses none: the raider fights a copy.
 

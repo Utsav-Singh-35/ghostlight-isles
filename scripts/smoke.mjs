@@ -465,6 +465,20 @@ async function main() {
     await moon.screenshot({ path: join(SHOTS, '14-siege.png') });
     await moon.close();
 
+    // base-building 5.5: a demo guest's Last Light (level 3) is besieged with its castle standing.
+    const castle = await openGame(browser, base, '?skipIntro', errors, { calm: false });
+    await castle.waitForFunction(() => window.__ghostlight.captain() !== null, null, { timeout: 15000 });
+    await castle.getByRole('button', { name: 'Summon the Blood Moon' }).click();
+    await castle.waitForFunction(() => window.__ghostlight.mode === 'battle', null, { timeout: 40000 }).catch(() => {});
+    await castle.waitForFunction(() => window.__ghostlight.battle()?.citadelDrawn === true, null, { timeout: 15000 }).catch(() => {});
+    const castleSiege = await castle.evaluate(() => window.__ghostlight.battle());
+    check(castleSiege && castleSiege.mode === 'siege' && castleSiege.citadel === true && castleSiege.citadelDrawn === true, `a level 3 Last Light is besieged with its castle standing and drawn (marked ${castleSiege?.citadel}, drawn ${castleSiege?.citadelDrawn})`);
+    await sleep(8000);
+    await castle.screenshot({ path: join(SHOTS, '28-siege-castle.png') });
+    const castleStats = await castle.evaluate(() => window.__ghostlight.stats());
+    check(castleStats.drawCalls <= BUDGET.drawCalls, `Siege with the castle: ${castleStats.drawCalls} draw calls (budget ${BUDGET.drawCalls})`);
+    await castle.close();
+
     // Sink in a raid, wake in Davy Jones' Locker and escape it.
     const deep = await openGame(browser, base, '?skipIntro&fresh', errors);
     await deep.waitForFunction(() => window.__ghostlight.captain() !== null, null, { timeout: 15000 });
