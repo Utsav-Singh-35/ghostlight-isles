@@ -6,7 +6,7 @@
 
 **The dead sail at night. Keep your lanterns lit.**
 
-Built solo with **[Kiro](https://kiro.dev)** for **[Kiroween 2026](https://kiroween.devpost.com/)**, in the **Costume Contest** category
+Built with **[Kiro](https://kiro.dev)** for **[Kiroween 2026](https://kiroween.devpost.com/)**, in the **Costume Contest** category
 
 <p>
 <a href="https://ghostlight-isles.netlify.app/"><img src="https://img.shields.io/badge/Play%20now-ghostlight--isles.netlify.app-FFB347?style=for-the-badge" alt="Play now" /></a>
@@ -25,7 +25,7 @@ Built solo with **[Kiro](https://kiro.dev)** for **[Kiroween 2026](https://kirow
 <img src="https://img.shields.io/badge/license-MIT-lightgrey?style=flat-square" alt="MIT license" />
 </p>
 
-[**Play in two minutes**](#-play-in-two-minutes) · [**How it plays**](#-how-it-plays) · [**See it in action**](#-see-it-in-action) · [**Spooky design that does a job**](#-spooky-design-that-does-a-job) · [**Built with Kiro**](#-built-with-kiro) · [**Architecture**](#-architecture) · [**Developer**](#-meet-the-developer) · [**For developers**](#-for-developers)
+[**Play in two minutes**](#-play-in-two-minutes) · [**How it plays**](#-how-it-plays) · [**See it in action**](#-see-it-in-action) · [**Spooky design that does a job**](#-spooky-design-that-does-a-job) · [**Built with Kiro**](#-built-with-kiro) · [**Architecture**](#-architecture) · [**Team**](#-meet-the-developers) · [**For developers**](#-for-developers)
 
 <br />
 
@@ -250,7 +250,7 @@ flowchart LR
 
 ## 🤖 Built with Kiro
 
-Built solo with Kiro, spec first. Everything Kiro uses lives in [`.kiro/`](.kiro). The full story is in [Documents/how-i-used-kiro.md](Documents/how-i-used-kiro.md), and a log of what each check caught, feature by feature, is in [Documents/kiro-usage-log.md](Documents/kiro-usage-log.md).
+Built with Kiro, spec first. Everything Kiro uses lives in [`.kiro/`](.kiro). The full story is in [Documents/how-i-used-kiro.md](Documents/how-i-used-kiro.md), and a log of what each check caught, feature by feature, is in [Documents/kiro-usage-log.md](Documents/kiro-usage-log.md).
 
 ```mermaid
 flowchart LR
@@ -379,19 +379,44 @@ URL options: `?seed=any-text` for a different archipelago, `?quality=low` for Lo
 
 ---
 
-## 👤 Meet the Developer
+## 👥 Meet the Developers
 
 <div align="center">
 
+### The team behind Ghostlight Isles
+
+</div>
+
+<table align="center">
+<tr>
+<td align="center" width="33%">
 <h3>Utsav Singh</h3>
-<p>Designed, built and tested Ghostlight Isles solo, with Kiro</p>
 <p>
 <a href="https://github.com/Utsav-Singh-35" target="_blank"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"/></a>
 <a href="https://www.linkedin.com/in/utsavsingh35/" target="_blank"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/></a>
 <a href="https://utsavsingh35.vercel.app/" target="_blank"><img src="https://img.shields.io/badge/Portfolio-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"/></a>
 </p>
+</td>
+<td align="center" width="33%">
+<h3>Om Singh</h3>
+<p>
+<a href="https://github.com/Jayom5797" target="_blank"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"/></a>
+<a href="https://www.linkedin.com/in/5797omsingh/" target="_blank"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/></a>
+<a href="https://om07.vercel.app/" target="_blank"><img src="https://img.shields.io/badge/Portfolio-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"/></a>
+</p>
+</td>
+<td align="center" width="33%">
+<h3>Vikas Tiwari</h3>
+<p>
+<a href="https://github.com/Cyberexe1" target="_blank"><img src="https://img.shields.io/badge/GitHub-181717?style=for-the-badge&logo=github&logoColor=white" alt="GitHub"/></a>
+<a href="https://www.linkedin.com/in/1045-vikas-tiwari/" target="_blank"><img src="https://img.shields.io/badge/LinkedIn-0A66C2?style=for-the-badge&logo=linkedin&logoColor=white" alt="LinkedIn"/></a>
+<a href="https://www.vikas-tiwari.in" target="_blank"><img src="https://img.shields.io/badge/Portfolio-000000?style=for-the-badge&logo=vercel&logoColor=white" alt="Portfolio"/></a>
+</p>
+</td>
+</tr>
+</table>
 
-</div>
+<div align="center"><sub>Utsav Singh built the game with Kiro through Dec 4, 2026. Om Singh and Vikas Tiwari build it with him from then on, on their own machines.</sub></div>
 
 ---
 
