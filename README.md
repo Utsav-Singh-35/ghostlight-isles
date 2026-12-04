@@ -25,6 +25,18 @@ Short on time? The title screen also has **Try a fort battle**, **Fight the krak
 | ![The ghost fleet besieges Last Light](Documents/screenshots/14-siege.png) | ![Davy Jones' Locker](Documents/screenshots/15-davy-jones-locker.png) |
 | ![A guest's demo base: Last Light at level 3 with all its land](Documents/screenshots/25-demo-base.png) | ![Raiding Bess Harrow, the biggest demo island](Documents/screenshots/26-demo-raid.png) |
 
+## Kiro at a glance
+Built solo with Kiro, spec first. More in [How Kiro is used](#how-kiro-is-used) and [Documents/how-i-used-kiro.md](Documents/how-i-used-kiro.md).
+
+| What | Where |
+|---|---|
+| **29 specs**, one per game system, each written before its code | [`.kiro/specs/`](.kiro/specs) |
+| **173 correctness properties**, each a fast-check property test with the same number and name (287 tests in all) | next to the code as `*.test.ts`; `npm run check:specs` fails if one has no test |
+| **15 hooks** on 7 triggers, including a commit gate and a push gate that refuse broken work | [`.kiro/hooks/`](.kiro/hooks) |
+| **9 steering files**: the architecture rules, the performance budget and the game's numbers | [`.kiro/steering/`](.kiro/steering) |
+| **A 141-check browser smoke test** that plays the real build in Chrome and fails above 150 draw calls | [`scripts/smoke.mjs`](scripts/smoke.mjs) |
+| **What the checks caught**, feature by feature | [Documents/kiro-usage-log.md](Documents/kiro-usage-log.md) |
+
 ## What's in the game
 
 - **Sailing:** a night sea with smooth wave lighting, ripples that catch the moon and lanterns, a reflected sky, whitecaps, surf along every coastline, fog and lantern light; 14 islands generated from a seed; three sail settings, steering with momentum and solid shores.
@@ -115,12 +127,12 @@ npm run dev        # http://localhost:5173, with the game server at /api
 
 ## How it's built
 
-- **TypeScript, Three.js and Vite**, with no game engine. Every texture and sound and every model but one is made in code; the captain is Quaternius's CC0 Pirate Captain, packed from 651 KB to 298 KB by `scripts/pack-model.mjs` (core glTF and KHR_mesh_quantization, which three.js reads with no decoder).
+- **TypeScript, Three.js and Vite**, with no game engine. Every texture and sound is made in code, and every model but two: the captain is Quaternius's CC0 Pirate Captain, packed from 651 KB to 298 KB by `scripts/pack-model.mjs` (core glTF and KHR_mesh_quantization, which three.js reads with no decoder), and Last Light's castle is built from three of vinish.dev's CC BY 4.0 castle pieces, recoloured flat by `scripts/bake-castle.mjs` and merged into one mesh. Both are credited in `Documents/credits.md`.
 - **A deterministic simulation** in `src/sim/`: pure functions, a fixed 30 ticks per second and seeded randomness only. A battle is fully decided by its seed, the defender's layout and the attacker's inputs, which is what lets the server replay it.
 - **One server, three places.** The game server's rules in `src/server/` use only web standards, so the same handler runs as a Netlify Function, inside Vite's dev and preview servers, and in the browser when offline.
 - **The client is never trusted.** The server replays every fort battle, raid and siege, checks every puzzle answer, and charges every cost itself.
 - **The renderer and the sound only read the simulation.** Waves, bobbing, wakes, glows and every sound come from the simulation's state and events.
-- **Performance budget:** 60 fps on Intel Iris Xe integrated graphics at 1280×720, 18 to 38 draw calls (budget 150) and 3 point lights (budget 4). The smoke test fails the build if the budget is broken.
+- **Performance budget:** 60 fps on Intel Iris Xe integrated graphics at 1280×720, 68 to 141 draw calls across the smoke test's scenes (the busiest is the demo base; budget 150) and at most 4 point lights (budget 4). The smoke test fails the build if the budget is broken.
 
 ## How Kiro is used
 

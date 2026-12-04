@@ -22,10 +22,17 @@ Paste each section into the matching Devpost field. Replace the **[fill in]** it
 I love base-building strategy games and pirate stories, but most of them need an install and an account before you can play. I wanted one that opens in a browser tab, gives you a ship in seconds, and uses Halloween for more than decoration. Folklore says that on Samhain the wall between the living and the dead grows thin. In Ghostlight Isles it never closed: every night the dead sail out of the fog, and only islands that keep their lanterns lit survive.
 
 ## What it does
+**Who it's for:** players who like base-building strategy and pirate games but don't want an install, an account or a gaming PC. It opens in a browser tab on an ordinary laptop, and a guest is sailing within seconds.
+
+**The problem it solves:** in most asynchronous multiplayer games the player's own browser reports how a raid went, so results can be faked. Ghostlight Isles trusts no client. The server replays every raid, capture and siege from its seed, the defender's saved layout and the attacker's recorded inputs, and pays only what the replay shows. The repo is MIT-licensed, so it is also a worked example of a deterministic, server-checked game built spec first with property tests.
+
 You start with one small ship, two crew and one lit island, Last Light. Every other island is haunted.
 - **Play the captain.** He stands at your wheel with his tricorn, cutlass and parrot. Row him ashore with J to walk your islands, or to lead the fight on foot in a raid: the ship waits unmanned, and if she sinks he swims for the beach and fights on. A raid ends only when the whole attacking side is beaten.
 - **Islands with real coastlines.** Each haunted island has its own shape: headlands, coves, a long spine, or a twin joined by a sandy causeway. Ships ground on the coast you see, troops walk it, and the server replays battles on it.
 - **Grow and lay out your home.** Buy headlands and an islet for Last Light, then place every tower, catapult, lantern and mine where you want it: a ring shows its reach before you pay. Raids and sieges fight your layout exactly as built.
+- **A castle and pumpkins for your home.** From home level 2 a castle rises round Last Light's lighthouse, and jack-o'-lanterns light its gate, courtyard and walls. Click any defense on the island to pick it up and move it.
+- **See the whole fight.** A map at the top right of every battle shows the island, both sides' ships and troops and live counts for each side, with arrows for ghost ships closing from beyond it.
+- **Loot you can see.** Gold coins burst from every tower, vault and keep you break, and Cannon Towers fire glowing jack-o'-lanterns.
 - **Sail** a foggy night sea in 3D. Island labels say in words whether an island is yours or haunted, how hard its fort is and how far away it is.
 - **Capture islands** by breaking their forts before dawn: five fort levels, harder the further you sail, with walls, towers, mines, treasure vaults, powder stores and ghost ships that rise to hunt you. Land a party of Buccaneers, Shieldbearers, Archers, Powder Monkeys, Brutes and Surgeons to fight the fort's skeletons behind its walls.
 - **Build your base and your fleet:** towers, Spirit Lanterns, catapults and Jack-o'-lantern Mines on Last Light; sloops, brigs and galleons with escorts that fight beside you; cannons, Salt Shot, Witchfire, a Bat Swarm, a Pumpkin Mortar, a Harpoon Gun and Rocket Volleys.
@@ -47,6 +54,8 @@ Play as a guest at once. **The demo base is for guest accounts only:** every new
 - Fog hides ghosts, and your guns can't aim at them until a lantern lights them, so light is a weapon. Fog banks hide ambushes, and a flare is how you scout them.
 - The cinematic grade (High setting) is tested so it can't break the colour code: lanterns stay amber and ghosts green at every brightness, and the dead cast no shadow.
 - Only one event asks for your attention at a time, the most urgent first: the ghost fleet, then the kraken, then a caller.
+- The battle map never shows a ghost ship the fog hides, but its count includes it, so the map can't undo the fog and still warns you something is out there.
+- A Cannon Tower's pumpkin is small and tumbles; the Pumpkin Mortar's is big and burns, so you can tell whose fire is whose at a glance.
 - Living things glow lantern orange; the dead glow spectral green. Color is never the only cue: ghosts are see-through, shimmer, trail wisps and have their own silhouette.
 - When the Blood Moon rises, the sky, sea and fog turn red, a ship's bell tolls and a heartbeat starts, so you know the fleet is coming before you read anything.
 - Every sound is made in code, and the important ones (a ship sinking, a tower falling, a ghost's wail) always play and pan toward where they happened.
@@ -55,7 +64,7 @@ Play as a guest at once. **The demo base is for guest accounts only:** every new
 ## How I built it
 
 - **A cinematic night on High:** bloom, a film grade with vignette and grain, soft moon shadows, drifting clouds over a detailed moon, bats and sea mist, all within the 150-draw-call budget. Low keeps the plain look.
-- **TypeScript, Three.js and Vite**, with no game engine. Every texture and sound and every model but one is made in code. The one is the captain: Quaternius's CC0 Pirate Captain, which a small script of mine packed from 651 KB to 298 KB with core glTF quantization, so three.js loads it with no decoder.
+- **TypeScript, Three.js and Vite**, with no game engine. Every texture and sound is made in code, and every model but two. The captain is Quaternius's CC0 Pirate Captain, which a small script of mine packed from 651 KB to 298 KB with core glTF quantization, so three.js loads it with no decoder. Last Light's castle is built from three of vinish.dev's CC BY 4.0 castle pieces, recoloured flat and merged into one mesh.
 - **A deterministic simulation:** pure functions at 30 ticks per second with seeded randomness, so a battle is fully decided by its seed, the defender's layout and the attacker's inputs. The renderer and the sound only read it.
 - **One server in three places:** the game's server rules use only web standards, so the same code runs as a Netlify Function with MongoDB, inside Vite's dev server, and in the browser when offline.
 - **Kiro, spec first:** 29 specs written before their code, 173 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
@@ -65,7 +74,7 @@ Play as a guest at once. **The demo base is for guest accounts only:** every new
 - **Keeps out of reach.** A test of a scripted captain attacking the first fort showed it could sink every tower but never the keep: broadsides didn't reach an island's centre from its shore. Later, a balance report showed the same on big islands for a captain sailing a little off the shore. Both times the fix came with a stronger property, so a balance change can't make forts untakeable again.
 - **Trusting nobody.** The client is untrusted, so every capture, raid and siege is replayed on the server, puzzles are checked there, and every cost is charged there. Making the simulation deterministic enough for that took discipline: no `Math.random`, no clock, no DOM in the rules, enforced by a test.
 - **Bugs only a browser shows.** The puzzle's glowing beam swallowed clicks, and the Locker's full-screen layer covered its own escape puzzle. A smoke test that plays the real build in Chrome found both.
-- **Staying fast on a laptop.** The target was 60 fps on integrated graphics. The game draws 36 to 74 draw calls (budget 150) with at most 4 point lights (budget 4), and the smoke test fails if that budget is broken.
+- **Staying fast on a laptop.** The target was 60 fps on integrated graphics. The smoke test's scenes draw 68 to 141 draw calls (budget 150) with at most 4 point lights (budget 4), and the test fails if that budget is broken. All of an island's pumpkins are one mesh, the castle is one mesh and the loot coins are one instanced mesh, so each costs a single draw call (the castle one more for its shadow).
 
 ## Accomplishments that I'm proud of
 

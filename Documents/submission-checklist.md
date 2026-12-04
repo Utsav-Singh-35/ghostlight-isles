@@ -58,6 +58,6 @@ Sources: the [Devpost overview](https://kiroween.devpost.com/) and [AWS Japan's 
 - [x] Guest login works and a judge reaches a fun moment within 2 minutes (checked live Dec 2: a fort battle at Coffin Rock within 15 s of loading, the captain ashore, and the server replayed the battle)
 - [x] Demo buttons work ("Summon the Blood Moon", checked live Dec 2)
 - [x] README has the live URL, controls, how to run locally, and how Kiro was used
-- [x] `Documents/credits.md` lists every third-party asset (the captain model) and every library
+- [x] `Documents/credits.md` lists every third-party asset (the captain model, the three castle pieces and the two fonts) and every library
 - [ ] The video is public or unlisted on YouTube and under 3:00
 - [ ] Submit by Fri Dec 4, 10:00 PM IST
