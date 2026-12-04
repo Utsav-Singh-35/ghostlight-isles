@@ -1,7 +1,7 @@
 # Requirements Document
 
 ## Introduction
-Pumpkins for Ghostlight Isles' Halloween look, asked for by the owner on Dec 4: jack-o'-lanterns on Last Light, pumpkin patches on the haunted forts' beaches, and Cannon Towers that fire flaming jack-o'-lanterns instead of iron balls. They serve the Costume Contest's judges and the players alike: the islands read as Halloween at a glance, and a Cannon Tower's shot is easy to pick out in a fight. Everything here is drawn only, so rules, rewards and replays don't change.
+Pumpkins for Ghostlight Isles' Halloween look, asked for by the owner on Dec 4: jack-o'-lanterns on Last Light, pumpkin patches on the haunted forts' beaches, and Cannon Towers that fire flaming jack-o'-lanterns instead of iron balls. Two of them also tell the captain something: the jack-o'-lanterns round the lighthouse count down to the Blood Moon, and a witch's cauldron in the barracks yard fills with ectoplasm as the store does. They serve the Costume Contest's judges and the players alike: the islands read as Halloween at a glance, and a Cannon Tower's shot is easy to pick out in a fight. Everything here is drawn only, so rules, rewards and replays don't change.
 
 ## Glossary
 - **Jack-o'-lantern**: a pumpkin with a carved face lit from inside, in lantern gold.
@@ -35,7 +35,22 @@ Pumpkins for Ghostlight Isles' Halloween look, asked for by the owner on Dec 4: 
 3. THE Cannon Tower's damage, range, reload and targets SHALL not change, and every recorded battle SHALL replay exactly as before.
 4. THE Base panel's Cannon Tower line SHALL say that it fires pumpkins, in plain words.
 
+### Requirement 4: The pumpkin clock
+**User Story:** As a captain at home, I want Last Light itself to show how near the next Blood Moon is, so that I can see the danger coming without reading a timer.
+#### Acceptance Criteria
+1. WHILE no Blood Moon is up, THE Renderer SHALL light the six jack-o'-lanterns round the lighthouse one by one, one more each time another sixth of the calm between shared Blood Moons has passed.
+2. WHILE a Blood Moon is up for the captain, shared or summoned, all six SHALL burn.
+3. An unlit one SHALL still show as a dark carved pumpkin, and THE captain bar's Blood Moon line SHALL say how many are lit, so the cue never rests on the picture alone.
+4. THE clock SHALL be drawn only and add no draw call; the mesh SHALL be rebuilt only when the number lit changes.
+
+### Requirement 5: The ectoplasm cauldron
+**User Story:** As a captain at home, I want to see how full my ectoplasm store is on the island itself, so that I know when to spend it before it overflows.
+#### Acceptance Criteria
+1. THE Renderer SHALL draw a witch's cauldron inside Last Light's barracks yard, filled with glowing spectral-green ectoplasm to the share of the captain's ectoplasm store that is full, in tenths: empty at none, brim-full at the store's cap.
+2. THE cauldron SHALL stand on blocked ground, in the same unlit mesh as the jack-o'-lanterns, adding no draw call, and the mesh SHALL be rebuilt only when the tenth changes.
+3. THE base panel's storage line SHALL keep the exact numbers, so the cauldron is a cue and never the only place they show.
+
 ## Out of scope
 - A new defense type. The owner chose the look-only change on Dec 4 (option A); a Pumpkin Cannon with its own price and splash would need new rules and server checks.
 - Pumpkins on rival players' islands beyond what their towers bring: raids draw the defender's island with the battle view's own props.
-- Lighting pumpkins by the Blood Moon clock or by nearby ghosts (ideas for later).
+- Lighting pumpkins by nearby ghosts (an idea for later).

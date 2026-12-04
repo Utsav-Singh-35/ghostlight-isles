@@ -44,7 +44,15 @@ A judge who starts as a guest should see the whole game within minutes, not afte
 1. THE Title screen, THE Captain bar and THE Base panel SHALL tell a demo captain that the demo base is for guest accounts only and that captains who sign up start fresh.
 2. THE Raid list SHALL mark each demo island as a demo island for guests, and THE Leaderboard SHALL tell a demo captain that other captains don't see them on it.
 3. THE README and the Devpost description SHALL say that guests start with the demo base and that it is for guest accounts only.
-### Out of scope
+#### Requirement 6: A warning on phones and tablets
+**User Story:** As a judge or player who opens the link on a phone or tablet, I want to be told at once that the game is made for a laptop or desktop, so that I don't take small text and missing controls for a broken game.
+#### Acceptance Criteria
+1. WHEN the game opens on a device whose main pointer is touch (coarse, with no hover), or in a window narrower than `SCREEN.minWidth` (700 px), THE Game SHALL show a warning over the page, before anything else, saying that Ghostlight Isles is designed for a laptop or desktop with a keyboard and a bigger screen.
+2. THE warning SHALL say what goes wrong on a small touch screen (no keyboard to sail and fight, small text) and how to play properly (open the same link on a laptop or desktop), and SHALL offer a "Continue anyway" button that closes it.
+3. WHEN the game opens on a laptop or desktop with a mouse or trackpad in a window at least `SCREEN.minWidth` wide, THE Game SHALL show no warning.
+4. THE game SHALL keep loading behind the warning, and the warning's text SHALL be set with `textContent`.
+
+## Out of scope
 - Turning a captain made before this change into a demo captain. Old guests keep their own islands; a new guest (a private window, or another browser) gets the demo.
 - Keeping the demo base after signing up.
 - Demo islands at sea. Like rivals, they exist only in the raid list.

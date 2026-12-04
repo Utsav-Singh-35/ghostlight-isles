@@ -167,6 +167,14 @@ Drawn only, in `src/render/lootCoins.ts`. Its numbers live in `LOOT_COINS` there
 **Property 12: Coins fall and go.** *For any* launch, ground and time, a coin is never under the ground beneath it, never further than `reach` from where it burst, and gone from its life on.
 **Validates: Requirements 7.3**
 
+## Clicking a weapon
+- `Keyboard.tap(code)` in `src/game/input.ts` marks a key as pressed for the next battle tick only: `battleInput()` treats a tapped key as held, then forgets every tap. Taps are ignored while the keyboard is disabled (menus, the title screen), as keys are.
+- The battle HUD's eight weapon meters (Q, E, F, B, G, H, V, X) are buttons in all but tag: `role="button"`, a hover title ("Click, or press Q") and a pointer cursor. A click calls `onWeapon(code)`, which the app wires to `keyboard.tap`.
+- Replays: a tap becomes the same `FLAG` bit in the same recorded input as a held key, so the server sees nothing new.
+
+**Property 13: A click fires once.** *For any* set of weapon taps made while the keyboard is enabled, the next battle tick's flags carry exactly those weapons' bits and the tick after carries none of them; taps made while it is disabled carry nothing.
+**Validates: Requirements 6.5**
+
 ## Testing strategy
 - **Generators** (`src/sim/battle.test.ts`, "combat spec"): fast-check generates setups. Each is an assault or a siege on an island of radius 26 to 62 m, living or haunted, with keep level 1 to 3, 4 to 12 tower slots and 0 to 5 mine slots. It has up to 14 defenses of any type and level on slots 0 to 11, so some are thrown out; any loadout (cannons 1 to 3, other weapons 0 to 3, any Gunner and Navigator); 0 to 8 ghost ships of level 1 to 5; and a 5 to 30 s clock. Input plans are up to 16 stretches of 1 to 120 ticks of rudder, sail setting and any mix of broadsides, Witchfire, Bat Swarm and Salt Shot, never retreat. Each run plays the battle live while recording inputs, and the clock bounds it.
 - **Runs:** Properties 1 to 5, 7, 8 and 10 run 60 times each, with a 60 s timeout. Property 6 runs 20 times over the three levels. Property 9 runs 200 times over island radii and distances off the shore. Property 8 feeds random tuples of any double, out-of-range integers and `fc.anything()`.

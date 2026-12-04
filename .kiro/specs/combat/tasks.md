@@ -46,3 +46,6 @@
     - **Property 11: Coins come only from loot**
     - **Property 12: Coins fall and go**
     - **Validates: Requirements 7.1 to 7.3**
+- [x] 6. Click a weapon to fire it (Dec 4, so judges can fight without learning the keys)
+  - _Requirements: 6.5_
+  - [x]* 6.1 Property 13: A click fires once

@@ -3,6 +3,7 @@ import { App } from './game/app';
 import type { Quality } from './render/gameRenderer';
 import { WORLD } from './sim/balance';
 import { showFatal } from './ui/notice';
+import { currentScreen, needsScreenWarning, showScreenWarning } from './ui/screenWarning';
 
 declare global {
   interface Window {
@@ -40,6 +41,8 @@ function main(): void {
     );
     return;
   }
+  // Phones, tablets and very narrow windows are told the game is made for bigger screens (guest-demo 6).
+  if (needsScreenWarning(currentScreen())) showScreenWarning(document.body);
   const params = new URLSearchParams(window.location.search);
   const requested = params.get('quality') ?? storedQuality();
   const quality: Quality = requested === 'low' ? 'low' : 'high';
@@ -105,6 +108,8 @@ function main(): void {
     placing: debug.placing,
     citadel: debug.citadel,
     pumpkins: debug.pumpkins,
+    pumpkinClock: debug.pumpkinClock,
+    cauldron: debug.cauldron,
     previewCoins: debug.previewCoins,
     previewLand: debug.previewLand,
   });

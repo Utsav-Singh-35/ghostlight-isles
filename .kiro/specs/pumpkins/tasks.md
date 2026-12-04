@@ -10,3 +10,9 @@
   - _Requirements: 3.1 to 3.4_
 - [x] 5. Smoke check, screenshots and docs
   - _Requirements: 1.3, 3.1_
+- [x] 6. The pumpkin clock: `pumpkinClock`, the dark look, `setPumpkinClock`, the captain bar's line
+  - _Requirements: 4.1 to 4.4_
+  - [x]* 6.1 Property 3
+- [x] 7. The ectoplasm cauldron: `cauldronFill`, `addCauldron`, `setCauldron`, wired to the profile
+  - _Requirements: 5.1 to 5.3_
+  - [x]* 7.1 Property 4

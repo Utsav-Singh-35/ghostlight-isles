@@ -4,9 +4,11 @@
  * touches the simulation, so rules, rewards and replays don't change.
  */
 import * as THREE from 'three';
-import { CITADEL, HOME_LANDMARKS } from '../sim/balance';
+import { BLOOD_MOON, CITADEL, HOME_LANDMARKS } from '../sim/balance';
+import { bloodMoonAt } from '../sim/bloodMoon';
 import { citadelPieces, citadelStands } from '../sim/citadel';
 import { MeshBuilder, placed } from './meshBuilder';
+import { PALETTE } from './palette';
 
 /** The pumpkins' numbers. They change only what is drawn, so they live here, not in balance.ts. Metres. */
 export const PUMPKINS = {
@@ -29,6 +31,8 @@ export const PUMPKINS = {
   groundSize: 0.8,
   wallSize: 0.6,
   /** A Cannon Tower's pumpkin shot: body radius and tumble speed (rad/s); at most `pool` in flight. */
+  /** The ectoplasm cauldron, in the barracks yard's own frame: between the gate and the weapon rack. */
+  cauldron: [-2.4, -2.6],
   cannonPumpkinSize: 0.55,
   tumble: 9,
   pool: 120,
@@ -38,6 +42,8 @@ export const PUMPKINS = {
 const LOOKS = {
   lit: { body: '#E07A1F', stem: '#4A5A2A', face: '#FFD27A', faceShade: 1.25 },
   glowing: { body: '#A84E18', stem: '#3E4A22', face: '#FFD27A', faceShade: 2.2 },
+  /** An unlit jack-o'-lantern of the pumpkin clock: the same pumpkin, its face a dull ember. */
+  dark: { body: '#7A3A14', stem: '#2E3A1A', face: '#4A1E0A', faceShade: 1 },
 } as const;
 
 /**
@@ -83,6 +89,8 @@ export interface HomePumpkin {
   readonly on: 'ground' | 'barracks' | 'citadel';
   /** True for the pumpkins that come with the citadel. */
   readonly castle: boolean;
+  /** The pumpkin clock's order (0 to 5) for the six round the lighthouse; null for the rest. */
+  readonly clock: number | null;
 }
 
 const BARRACKS = HOME_LANDMARKS.find((l) => l.name === 'barracks')!;
@@ -94,7 +102,7 @@ export function lastLightPumpkins(homeLevel: number): HomePumpkin[] {
   const out: HomePumpkin[] = [];
   for (let k = 0; k < PUMPKINS.ringCount; k++) {
     const a = ((k + 0.25) / PUMPKINS.ringCount) * Math.PI * 2;
-    out.push({ x: Math.sin(a) * PUMPKINS.ringRadius, z: Math.cos(a) * PUMPKINS.ringRadius, yaw: a, size: PUMPKINS.groundSize, on: 'ground', castle: false });
+    out.push({ x: Math.sin(a) * PUMPKINS.ringRadius, z: Math.cos(a) * PUMPKINS.ringRadius, yaw: a, size: PUMPKINS.groundSize, on: 'ground', castle: false, clock: k });
   }
   const h = PUMPKINS.yardHalf;
   const c = Math.cos(YARD_YAW);
@@ -104,17 +112,69 @@ export function lastLightPumpkins(homeLevel: number): HomePumpkin[] {
     // three.js rotation.y maps (x, z) to (x cos + z sin, −x sin + z cos).
     const dx = lx * c + lz * s;
     const dz = -lx * s + lz * c;
-    out.push({ x: BARRACKS.x + dx, z: BARRACKS.z + dz, yaw: Math.atan2(dx, dz), size: PUMPKINS.wallSize, on: 'barracks', castle: false });
+    out.push({ x: BARRACKS.x + dx, z: BARRACKS.z + dz, yaw: Math.atan2(dx, dz), size: PUMPKINS.wallSize, on: 'barracks', castle: false, clock: null });
   }
   if (citadelStands(homeLevel)) {
-    for (const side of [-1, 1]) out.push({ x: side * PUMPKINS.gateSide, z: CITADEL.halfDepth + PUMPKINS.gateOut, yaw: 0, size: PUMPKINS.gateSize, on: 'ground', castle: true });
+    for (const side of [-1, 1]) out.push({ x: side * PUMPKINS.gateSide, z: CITADEL.halfDepth + PUMPKINS.gateOut, yaw: 0, size: PUMPKINS.gateSize, on: 'ground', castle: true, clock: null });
     const [cx, cz] = PUMPKINS.courtyard;
     for (const [sx, sz] of [[1, 1], [1, -1], [-1, -1], [-1, 1]] as const) {
-      out.push({ x: sx * cx, z: sz * cz, yaw: Math.atan2(sx * cx, sz * cz), size: PUMPKINS.courtyardSize, on: 'ground', castle: true });
+      out.push({ x: sx * cx, z: sz * cz, yaw: Math.atan2(sx * cx, sz * cz), size: PUMPKINS.courtyardSize, on: 'ground', castle: true, clock: null });
     }
-    for (const p of citadelPieces()) if (p.kind === 'wall') out.push({ x: p.x, z: p.z, yaw: p.yaw, size: PUMPKINS.wallSize, on: 'citadel', castle: true });
+    for (const p of citadelPieces()) if (p.kind === 'wall') out.push({ x: p.x, z: p.z, yaw: p.yaw, size: PUMPKINS.wallSize, on: 'citadel', castle: true, clock: null });
   }
   return out;
+}
+
+/** The ectoplasm cauldron's fill (pumpkins 5): the share of the store that is full, in whole tenths. */
+export function cauldronFill(ectoplasm: number, cap: number): number {
+  if (Number.isNaN(ectoplasm) || !(cap > 0) || ectoplasm <= 0) return 0;
+  if (ectoplasm >= cap) return 1;
+  return Math.floor((10 * ectoplasm) / cap) / 10;
+}
+
+/** Where the cauldron stands, in metres from the keep, and the way it faces. */
+export function cauldronSpot(): { x: number; z: number; yaw: number } {
+  const [lx, lz] = PUMPKINS.cauldron;
+  const c = Math.cos(YARD_YAW);
+  const s = Math.sin(YARD_YAW);
+  return { x: BARRACKS.x + lx * c + lz * s, z: BARRACKS.z - lx * s + lz * c, yaw: YARD_YAW };
+}
+
+/** A witch's cauldron on (x, y, z): an iron pot on three legs over embers, ectoplasm glowing in it up to `fill` (0 to 1). */
+export function addCauldron(b: MeshBuilder, x: number, y: number, z: number, fill: number): void {
+  const iron = '#1E1E24';
+  const legs = 0.25;
+  const depth = 0.9;
+  for (let k = 0; k < 3; k++) {
+    const a = (k / 3) * Math.PI * 2;
+    b.add(new THREE.BoxGeometry(0.1, legs + 0.1, 0.1), iron, placed([x + Math.sin(a) * 0.45, y + legs / 2, z + Math.cos(a) * 0.45]));
+    b.add(new THREE.BoxGeometry(0.16, 0.08, 0.1), '#FF6A1A', placed([x + Math.sin(a + 1) * 0.2, y + 0.04, z + Math.cos(a + 1) * 0.2], [0, a, 0]), 1.6);
+  }
+  b.add(new THREE.CylinderGeometry(0.75, 0.55, depth, 10), iron, placed([x, y + legs + depth / 2, z]));
+  b.add(new THREE.CylinderGeometry(0.82, 0.82, 0.08, 10), '#2C2C34', placed([x, y + legs + depth, z]));
+  if (!(fill > 0)) return;
+  const f = Math.min(1, fill);
+  const level = y + legs + 0.1 + f * (depth - 0.14);
+  const radius = 0.55 + 0.2 * ((level - y - legs) / depth) - 0.02;
+  b.add(new THREE.CylinderGeometry(radius, radius, 0.04, 10), PALETTE.spectral, placed([x, level, z]), 1.8);
+  for (const [dx, dz] of [[0.2, 0.1], [-0.25, -0.05], [0.02, -0.3]] as const) {
+    b.add(new THREE.SphereGeometry(0.07, 6, 4), PALETTE.spectral, placed([x + dx * radius * 1.6, level + 0.04, z + dz * radius * 1.6]), 2.2);
+  }
+}
+const CALM_MS = (BLOOD_MOON.periodSeconds - BLOOD_MOON.durationSeconds) * 1000;
+
+/**
+ * The pumpkin clock (pumpkins 4): how many of the six round the lighthouse burn. One more lights
+ * each time another sixth of the calm since the last shared Blood Moon has passed (0 to 5), and all
+ * six burn while a Blood Moon, shared or summoned, is up.
+ */
+export function pumpkinClock(now: number, moonUp: boolean): number {
+  if (moonUp) return PUMPKINS.ringCount;
+  if (!Number.isFinite(now)) return 0;
+  const moon = bloodMoonAt(now);
+  if (moon.active) return PUMPKINS.ringCount;
+  const calm = now - moon.endsAt;
+  return Math.max(0, Math.min(PUMPKINS.ringCount - 1, Math.floor((calm / CALM_MS) * PUMPKINS.ringCount)));
 }
 
 export type ShotLook = 'pumpkin' | 'glow' | 'barrel' | 'dark';

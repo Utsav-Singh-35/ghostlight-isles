@@ -17,7 +17,7 @@ import { GLOW_HEIGHT, StructureSet, fortDefenseViews, type StructureView } from 
 import { buildCitadel } from './citadel';
 import { citadelStands } from '../sim/citadel';
 import { MeshBuilder, vertexColorMaterial } from './meshBuilder';
-import { PUMPKINS, addPumpkin, lastLightPumpkins } from './pumpkins';
+import { PUMPKINS, addCauldron, addPumpkin, cauldronSpot, lastLightPumpkins } from './pumpkins';
 import { BARRACKS_OFFSET } from './garrisons';
 import type { ScreenSegment } from './pick';
 import type { DefenseType } from '../sim/layout';
@@ -191,6 +191,11 @@ export class GameRenderer {
   private homePumpkins: THREE.Mesh | null = null;
   private homePumpkinKey = '';
   private homePumpkinsDrawn = 0;
+  /** The pumpkin clock (pumpkins 4): how many round the lighthouse burn, and the home level last drawn. */
+  private pumpkinsLit: number = PUMPKINS.ringCount;
+  private pumpkinLevel = 1;
+  /** The ectoplasm cauldron's fill in tenths (pumpkins 5). */
+  private cauldronFillDrawn = 0;
   private readonly homePumpkinMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
   /** Every character in a row, for the lineup scene; null otherwise. */
   private lineup: { set: TroopSet; x: number; z: number; heading: number; cheer: boolean } | null = null;
@@ -389,6 +394,30 @@ export class GameRenderer {
     return this.citadel?.visible === true;
   }
 
+  /** Lights this many of the six pumpkins round the lighthouse (pumpkins 4); rebuilds only on a change. */
+  setPumpkinClock(lit: number): void {
+    if (lit === this.pumpkinsLit) return;
+    this.pumpkinsLit = lit;
+    this.buildHomePumpkins(this.pumpkinLevel, true);
+  }
+
+  /** Fills the barracks yard's cauldron to this share, in tenths (pumpkins 5); rebuilds only on a change. */
+  setCauldron(fill: number): void {
+    if (fill === this.cauldronFillDrawn) return;
+    this.cauldronFillDrawn = fill;
+    this.buildHomePumpkins(this.pumpkinLevel, true);
+  }
+
+  /** How full the cauldron is drawn, for the debug API. */
+  get cauldronShown(): number {
+    return this.cauldronFillDrawn;
+  }
+
+  /** How many of the clock's pumpkins burn now, for the debug API. */
+  get pumpkinClockLit(): number {
+    return this.pumpkinsLit;
+  }
+
   /** How many jack-o'-lanterns stand on Last Light (pumpkins spec), for the debug API. */
   get homePumpkinCount(): number {
     return this.homePumpkinsDrawn;
@@ -405,6 +434,7 @@ export class GameRenderer {
     const key = `${citadelStands(level)}:${castle}`;
     if (!force && key === this.homePumpkinKey) return;
     this.homePumpkinKey = key;
+    this.pumpkinLevel = level;
     const groundAt = (x: number, z: number) => this.islands.groundAt(home.id, home.x + x, home.z + z);
     const yardBase = groundAt(BARRACKS_OFFSET.x, BARRACKS_OFFSET.z) - 0.3;
     const ray = new THREE.Raycaster();
@@ -423,9 +453,11 @@ export class GameRenderer {
         if (!hit || !hit.face || Math.abs(hit.face.normal.y) < PUMPKINS.maxSlope) continue;
         y = hit.point.y;
       }
-      addPumpkin(b, p.x, y, p.z, p.size, p.yaw, true, 'glowing');
+      addPumpkin(b, p.x, y, p.z, p.size, p.yaw, true, p.clock !== null && p.clock >= this.pumpkinsLit ? 'dark' : 'glowing');
       drawn++;
     }
+    const pot = cauldronSpot();
+    addCauldron(b, pot.x, groundAt(pot.x, pot.z) - 0.05, pot.z, this.cauldronFillDrawn);
     if (this.homePumpkins) {
       this.homePumpkins.geometry.dispose();
       this.homePumpkins.removeFromParent();

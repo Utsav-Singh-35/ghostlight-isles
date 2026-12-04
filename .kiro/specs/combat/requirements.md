@@ -81,6 +81,7 @@ Ship battles for Ghostlight Isles. One deterministic battle simulation serves th
 2. THE Renderer SHALL draw veiled ghosts faintly and revealed ghosts clearly, and hide unrevealed mines beyond 18 metres.
 3. THE Game SHALL show health bars, the time left, both broadsides' reload, the loaded ammo and each ability's cooldown, in words as well as bars.
 4. WHEN a battle ends, THE Game SHALL show the outcome, stars, destruction and rewards.
+5. WHEN the player clicks a weapon on the battle HUD, THE Game SHALL fire it as a press of its key would, for one battle tick, through the same recorded input, so a judge who doesn't know the keys can fight and the click replays exactly like a key press. Each weapon SHALL say on hover that it can be clicked or keyed.
 
 ### Requirement 7: Loot coins
 **User Story:** As a captain, I want gold coins to burst from what I break in a fort or a raid, so that I can see the loot I am fighting for. (The owner's Dec 4 request: the coin as loot after battles.)

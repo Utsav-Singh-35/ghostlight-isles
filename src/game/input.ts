@@ -33,6 +33,8 @@ export class Keyboard {
   walkFrame = 0;
   /** A press of J, kept until the next battle tick. */
   private captainPress = false;
+  /** Weapon keys clicked on the battle HUD (combat 6.5): held for the next battle tick only. */
+  private readonly taps = new Set<string>();
 
   private readonly onKeyDown = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement | null;
@@ -82,7 +84,10 @@ export class Keyboard {
 
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
-    if (!enabled) this.held.clear();
+    if (!enabled) {
+      this.held.clear();
+      this.taps.clear();
+    }
   }
 
   /** Input for one sailing tick. */
@@ -113,6 +118,11 @@ export class Keyboard {
     return pressed;
   }
 
+  /** Presses code for the next battle tick only, as a click on its weapon does (combat 6.5). */
+  tap(code: string): void {
+    if (this.enabled) this.taps.add(code);
+  }
+
   /** Lands the party with the next battle tick, as a press of L does. */
   requestLand(): void {
     this.land = true;
@@ -127,21 +137,23 @@ export class Keyboard {
   battleInput(): BattleInput {
     const { rudder, sailLevel } = this.shipInput();
     let flags = 0;
+    const down = (code: string) => this.held.has(code) || this.taps.has(code);
     if (this.enabled) {
-      if (this.held.has('KeyQ')) flags |= FLAG.port;
-      if (this.held.has('KeyE')) flags |= FLAG.starboard;
-      if (this.held.has('KeyF')) flags |= FLAG.barrel;
-      if (this.held.has('KeyB')) flags |= FLAG.bats;
-      if (this.held.has('KeyG')) flags |= FLAG.mortar;
-      if (this.held.has('KeyH')) flags |= FLAG.harpoon;
-      if (this.held.has('KeyV')) flags |= FLAG.rockets;
-      if (this.held.has('KeyX')) flags |= FLAG.ability;
+      if (down('KeyQ')) flags |= FLAG.port;
+      if (down('KeyE')) flags |= FLAG.starboard;
+      if (down('KeyF')) flags |= FLAG.barrel;
+      if (down('KeyB')) flags |= FLAG.bats;
+      if (down('KeyG')) flags |= FLAG.mortar;
+      if (down('KeyH')) flags |= FLAG.harpoon;
+      if (down('KeyV')) flags |= FLAG.rockets;
+      if (down('KeyX')) flags |= FLAG.ability;
       if (this.land || this.held.has('KeyL')) flags |= FLAG.land;
       if (this.held.has('Space')) flags |= FLAG.strike;
       if (this.captainPress) flags |= FLAG.captain;
     }
     this.land = false;
     this.captainPress = false;
+    this.taps.clear();
     if (this.salt) flags |= FLAG.salt;
     if (this.retreat) flags |= FLAG.retreat;
     this.retreat = false;

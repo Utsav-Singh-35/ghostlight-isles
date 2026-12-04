@@ -23,8 +23,9 @@ import { fortToughness, starText } from '../sim/toughness';
 import { TROOP_NAMES, TROOP_TYPES, type TroopCounts } from '../sim/troops';
 import { LockerView } from '../ui/lockerView';
 import { CREW_NAMES } from '../sim/crew';
-import { describeCost, type Resources } from '../sim/economy';
+import { capsFor, describeCost, type Resources } from '../sim/economy';
 import { bloodMoonAt, fleetCanSail, moonEndsAt, moonIsUp } from '../sim/bloodMoon';
+import { cauldronFill, pumpkinClock } from '../render/pumpkins';
 import type { PublicProfile } from '../sim/profile';
 import { generatePuzzle, type Orientation } from '../sim/puzzle';
 import type { Island } from '../sim/world';
@@ -240,6 +241,7 @@ export class App {
       },
       () => this.keyboard.requestLand(),
       () => this.keyboard.requestCaptain(),
+      (code) => this.keyboard.tap(code),
     );
     this.results = new ResultScreen(this.overlay, (tone) => {
       if (tone !== 'neutral') this.sound.play(tone);
@@ -488,6 +490,7 @@ export class App {
       this.renderer.setHomeShape(homeShape(profile.land));
     }
     this.renderer.setHomeLevel(profile.homeLevel);
+    this.renderer.setCauldron(cauldronFill(profile.resources.ectoplasm, capsFor(profile.homeLevel).ectoplasm));
     this.renderer.setHomeDefenses(this.homeViews(profile));
     this.renderer.setHomeGarrison(crewOf(profile).island);
     this.renderer.setShip(flagshipClass(profile), costumeOf(profile));
@@ -585,12 +588,15 @@ export class App {
     this.bloodAmount += ((up ? 1 : 0) - this.bloodAmount) * Math.min(1, frameSeconds * 0.8);
     if (!session) return;
     const moon = bloodMoonAt(now);
+    // The pumpkin clock (pumpkins 4): Last Light's lighthouse pumpkins light as the Blood Moon nears.
+    const lit = pumpkinClock(now, up);
+    this.renderer.setPumpkinClock(lit);
     const clock = (ms: number) => {
       const s = Math.max(0, Math.ceil(ms / 1000));
       return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     };
     if (!up) {
-      this.captainBar.setMoon(`Blood Moon rises in ${clock(moon.nextStart - now)}`, false);
+      this.captainBar.setMoon(`Blood Moon rises in ${clock(moon.nextStart - now)} · ${lit} of 6 pumpkins lit`, false);
       this.fleetEta = null;
       this.fleetNotice.show(null);
       return;
@@ -1736,6 +1742,8 @@ export class App {
       placing: () => this.placing,
       citadel: () => this.renderer.citadelShown,
       pumpkins: () => this.renderer.homePumpkinCount,
+      pumpkinClock: () => this.renderer.pumpkinClockLit,
+      cauldron: () => this.renderer.cauldronShown,
       /** Bursts loot coins from the battle's standing towers, for screenshots only: the battle doesn't change. */
       previewCoins: () => {
         if (this.runner) this.renderer.battleLayer?.previewCoins(this.runner.current);

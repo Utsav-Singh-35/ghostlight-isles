@@ -122,6 +122,7 @@ async function main() {
     check(again && captain && again.name === captain.name, 'the captain is remembered after a reload');
     await sleep(1500);
     check(await page.locator('.intro').isVisible(), 'the title screen shows on load');
+    check((await page.locator('.screen-warning').count()) === 0, 'a laptop-sized window gets no small-screen warning (guest-demo 6)');
     check((await page.evaluate(() => window.__ghostlight.mode)) === 'intro', 'the camera circles the ship during the intro');
     check((await page.locator('.intro .intro-account-buttons').isVisible()) && /guest/.test((await page.locator('.intro-account-text').textContent()) ?? ''), 'the title screen offers Sign up and Log in to a guest');
     await page.screenshot({ path: join(SHOTS, '01-intro.png') });
@@ -404,6 +405,11 @@ async function main() {
     check((await demo.evaluate(() => window.__ghostlight.citadel())) === true, 'a level 3 Last Light has its citadel round the lighthouse (base-building 5)');
     const demoPumpkins = await demo.evaluate(() => window.__ghostlight.pumpkins());
     check(demoPumpkins >= 19, `jack-o'-lanterns stand round the lighthouse, on the barracks and at the citadel (pumpkins 1: ${demoPumpkins})`);
+    const demoCauldron = await demo.evaluate(() => window.__ghostlight.cauldron());
+    check(demoCauldron === 0.2, `the barracks cauldron holds the ectoplasm store's share, 300 of 1,500 (pumpkins 5: ${demoCauldron})`);
+    const clockLit = await demo.evaluate(() => window.__ghostlight.pumpkinClock());
+    const moonLine = (await demo.locator('.cb-moon').first().textContent().catch(() => '')) ?? '';
+    check(Number.isInteger(clockLit) && clockLit >= 0 && clockLit <= 6 && (clockLit === 6 || moonLine.includes(`${clockLit} of 6 pumpkins lit`)), `the lighthouse pumpkins count down to the Blood Moon, and the captain bar says so (pumpkins 4: ${clockLit} lit; "${moonLine}")`);
     await sleep(3500);
     await demo.screenshot({ path: join(SHOTS, '25-demo-base.png') });
     const demoStats = await demo.evaluate(() => window.__ghostlight.stats());
@@ -504,6 +510,17 @@ async function main() {
     check(freed && freed.sunk === false, 'the server marks the ship afloat again');
     await deep.close();
 
+    // guest-demo 6: a phone is told the game is made for a laptop or desktop, and can carry on.
+    const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+    const phone = await phoneContext.newPage();
+    await phone.goto(`${base}/?calm`);
+    await phone.waitForSelector('.screen-warning', { timeout: 15000 }).catch(() => {});
+    check(await phone.locator('.screen-warning').isVisible(), 'a phone is told the game is made for a laptop or desktop');
+    await phone.screenshot({ path: join(SHOTS, '27-phone-warning.png') });
+    await phone.getByRole('button', { name: 'Continue anyway' }).click();
+    check((await phone.locator('.screen-warning').count()) === 0, 'Continue anyway closes the warning on a phone');
+    await phoneContext.close();
+
     // A fort battle: sail in at full sail, fire both broadsides, then retreat.
     const fort = await openGame(browser, base, '?seed=smoke-test&scenario=practice-fort', errors);
     check((await fort.evaluate(() => window.__ghostlight.mode)) === 'battle', 'the fort scenario opens a battle');
@@ -515,6 +532,12 @@ async function main() {
     await sleep(200);
     const locked = await fort.evaluate(() => window.__ghostlight.battle()?.lock ?? 0);
     check(locked > 0, `T locks the guns on a target (id ${locked})`);
+    // combat 6.5: a click on a weapon fires it as its key does, through the recorded input.
+    const inputsBefore = await fort.evaluate(() => window.__ghostlight.battle()?.shotsFired ?? 0);
+    await fort.locator('.bh-meter-click', { hasText: 'Port guns' }).click();
+    await sleep(400);
+    const inputsAfter = await fort.evaluate(() => window.__ghostlight.battle()?.shotsFired ?? 0);
+    check(inputsAfter > inputsBefore, `clicking Port guns fires them through the recorded input (${inputsBefore} then ${inputsAfter} changes)`);
     await fort.keyboard.down('KeyQ');
     await fort.keyboard.down('KeyE');
     await fort.keyboard.down('KeyA');

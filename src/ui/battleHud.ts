@@ -23,8 +23,16 @@ interface Meter {
   readonly text: HTMLElement;
 }
 
-function meter(parent: HTMLElement, key: string, label: string): Meter {
+/** A weapon's meter. With onClick, clicking it fires the weapon as its key does (combat 6.5). */
+function meter(parent: HTMLElement, key: string, label: string, onClick?: () => void): Meter {
   const root = el('div', 'bh-meter');
+  if (onClick) {
+    root.classList.add('bh-meter-click');
+    root.setAttribute('role', 'button');
+    root.title = `Click, or press ${key}`;
+    root.setAttribute('aria-label', `Fire ${label} (${key})`);
+    root.addEventListener('click', onClick);
+  }
   const head = el('div', 'bh-meter-head');
   head.append(el('kbd', undefined, key), el('span', 'bh-meter-label', label));
   const bar = el('div', 'bh-bar');
@@ -97,7 +105,7 @@ export class BattleHud {
    * the right, the hull (and the captain's health ashore) in a small strip at the bottom centre.
    * `onLock` hears a click on a health bar: lock that target. `onCaptain` is the card's J button.
    */
-  constructor(layout: HudLayout, overlay: HTMLElement, onRetreat: () => void, private readonly onLock: (id: number) => void = () => {}, onLand: () => void = () => {}, onCaptain: () => void = () => {}) {
+  constructor(layout: HudLayout, overlay: HTMLElement, onRetreat: () => void, private readonly onLock: (id: number) => void = () => {}, onLand: () => void = () => {}, onCaptain: () => void = () => {}, onWeapon: (code: string) => void = () => {}) {
     const top = el('div', 'bh-top');
     this.title = el('div', 'bh-title');
     this.objective = el('div', 'bh-objective');
@@ -126,14 +134,15 @@ export class BattleHud {
     vitals.append(hull, this.captainVitals);
     const side = el('div', 'bh-side');
     const weapons = el('div', 'bh-weapons');
-    this.port = meter(weapons, 'Q', 'Port guns');
-    this.starboard = meter(weapons, 'E', 'Starboard guns');
-    this.barrel = meter(weapons, 'F', 'Witchfire');
-    this.bats = meter(weapons, 'B', 'Bat Swarm');
-    this.mortar = meter(weapons, 'G', 'Mortar');
-    this.harpoon = meter(weapons, 'H', 'Harpoon');
-    this.rockets = meter(weapons, 'V', 'Rockets');
-    this.power = meter(weapons, 'X', 'Power');
+    const fire = (key: string) => () => onWeapon(`Key${key}`);
+    this.port = meter(weapons, 'Q', 'Port guns', fire('Q'));
+    this.starboard = meter(weapons, 'E', 'Starboard guns', fire('E'));
+    this.barrel = meter(weapons, 'F', 'Witchfire', fire('F'));
+    this.bats = meter(weapons, 'B', 'Bat Swarm', fire('B'));
+    this.mortar = meter(weapons, 'G', 'Mortar', fire('G'));
+    this.harpoon = meter(weapons, 'H', 'Harpoon', fire('H'));
+    this.rockets = meter(weapons, 'V', 'Rockets', fire('V'));
+    this.power = meter(weapons, 'X', 'Power', fire('X'));
     this.ammo = el('div', 'bh-ammo');
     this.target = el('div', 'bh-target');
     this.party = el('div', 'bh-party');

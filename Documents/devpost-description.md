@@ -22,7 +22,7 @@ Paste each section into the matching Devpost field. Replace the **[fill in]** it
 I love base-building strategy games and pirate stories, but most of them need an install and an account before you can play. I wanted one that opens in a browser tab, gives you a ship in seconds, and uses Halloween for more than decoration. Folklore says that on Samhain the wall between the living and the dead grows thin. In Ghostlight Isles it never closed: every night the dead sail out of the fog, and only islands that keep their lanterns lit survive.
 
 ## What it does
-**Who it's for:** players who like base-building strategy and pirate games but don't want an install, an account or a gaming PC. It opens in a browser tab on an ordinary laptop, and a guest is sailing within seconds.
+**Who it's for:** players who like base-building strategy and pirate games but don't want an install, an account or a gaming PC. It opens in a browser tab on an ordinary laptop, and a guest is sailing within seconds. It is made for a laptop or desktop with a keyboard: a phone or tablet gets a short warning saying so, and in battle every weapon can be clicked as well as keyed.
 
 **The problem it solves:** in most asynchronous multiplayer games the player's own browser reports how a raid went, so results can be faked. Ghostlight Isles trusts no client. The server replays every raid, capture and siege from its seed, the defender's saved layout and the attacker's recorded inputs, and pays only what the replay shows. The repo is MIT-licensed, so it is also a worked example of a deterministic, server-checked game built spec first with property tests.
 
@@ -56,6 +56,7 @@ Play as a guest at once. **The demo base is for guest accounts only:** every new
 - Only one event asks for your attention at a time, the most urgent first: the ghost fleet, then the kraken, then a caller.
 - The battle map never shows a ghost ship the fog hides, but its count includes it, so the map can't undo the fog and still warns you something is out there.
 - A Cannon Tower's pumpkin is small and tumbles; the Pumpkin Mortar's is big and burns, so you can tell whose fire is whose at a glance.
+- The six jack-o'-lanterns round your lighthouse are a clock: they light one by one as the next Blood Moon nears, and all burn while it is up. A witch's cauldron in the barracks yard fills with ectoplasm as your store does. The captain bar and the base panel still give the exact numbers.
 - Living things glow lantern orange; the dead glow spectral green. Color is never the only cue: ghosts are see-through, shimmer, trail wisps and have their own silhouette.
 - When the Blood Moon rises, the sky, sea and fog turn red, a ship's bell tolls and a heartbeat starts, so you know the fleet is coming before you read anything.
 - Every sound is made in code, and the important ones (a ship sinking, a tower falling, a ghost's wail) always play and pan toward where they happened.
@@ -67,7 +68,7 @@ Play as a guest at once. **The demo base is for guest accounts only:** every new
 - **TypeScript, Three.js and Vite**, with no game engine. Every texture and sound is made in code, and every model but two. The captain is Quaternius's CC0 Pirate Captain, which a small script of mine packed from 651 KB to 298 KB with core glTF quantization, so three.js loads it with no decoder. Last Light's castle is built from three of vinish.dev's CC BY 4.0 castle pieces, recoloured flat and merged into one mesh.
 - **A deterministic simulation:** pure functions at 30 ticks per second with seeded randomness, so a battle is fully decided by its seed, the defender's layout and the attacker's inputs. The renderer and the sound only read it.
 - **One server in three places:** the game's server rules use only web standards, so the same code runs as a Netlify Function with MongoDB, inside Vite's dev server, and in the browser when offline.
-- **Kiro, spec first:** 29 specs written before their code, 173 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
+- **Kiro, spec first:** 29 specs written before their code, 177 numbered correctness properties, each one a fast-check property test, hooks that run tests on every rules change and block bad commits, and steering that holds the architecture rules, the performance budget and the game's numbers. More in the "How I used Kiro" section.
 
 ## Challenges I ran into
 

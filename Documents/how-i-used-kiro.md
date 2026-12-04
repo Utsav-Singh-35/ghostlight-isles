@@ -6,7 +6,7 @@ Draft for the Devpost "How I used Kiro" field. Facts come from `Documents/kiro-u
 
 I built Ghostlight Isles solo for Kiroween 2026: a 3D pirate base-building game in the browser with asynchronous raids, a ghost fleet and a server that replays every battle. I brought the idea and made the calls (3D over 2D, MongoDB accounts, asynchronous raids over live multiplayer). Kiro's agent wrote the specs, the code, the tests and the tooling, and checked its own work in a real browser.
 
-The repo shows the result: 29 specs with 173 numbered correctness properties, 287 unit and property tests, a 141-check browser smoke test, and one commit per working feature.
+The repo shows the result: 29 specs with 177 numbered correctness properties, 294 unit and property tests, a 147-check browser smoke test, and one commit per working feature.
 
 ## Kiro surfaces
 
@@ -56,7 +56,7 @@ Fifteen hooks in `.kiro/hooks/` automate the checks I would otherwise forget. Th
 | **Log shell writes** | `PreToolUse` and `PostToolUse` (shell) | Notes every watched file before a shell command and logs what the command wrote, because Kiro's file hooks don't see shell writes. |
 | **Finish line** | `Stop` | When a turn ends with uncommitted work, runs the type check, the spec check, the integration check and, if the game rules changed, the simulation tests, and sends any failure back to the agent. It reads changes from git, so shell writes count. |
 
-The commit and push gates only fire for real `git` commands, not for a commit message or a file that happens to contain the words. The spec check (`npm run check:specs`) is what keeps "173 properties, each one tested" true: it fails if any property in a design has no test tagged `Feature: <spec>, Property N`, or if the README states the wrong count. Its first run found two properties that never said which requirement they validated.
+The commit and push gates only fire for real `git` commands, not for a commit message or a file that happens to contain the words. The spec check (`npm run check:specs`) is what keeps "177 properties, each one tested" true: it fails if any property in a design has no test tagged `Feature: <spec>, Property N`, or if the README states the wrong count. Its first run found two properties that never said which requirement they validated.
 ### What earlier winners did, and what I took from it
 On Dec 3 I looked at what earlier Kiro hackathon winners put in `.kiro/`. Devpost's winner pages refuse scripted visits, so I could check only winners whose repos name their prize.
 - [Kiro InteractionKit](https://github.com/Harpita-P/Kiro-InteractionKit), the Kiroween 2025 Grand Prize winner, has specs for its two apps, five steering files, an MCP config and three hooks. The three hooks do one job each for hand, face and head gestures: when a gesture file is saved, the agent wires the new gesture into every place it belongs (the package's imports, the tracker's state, the controller, the test demo, the README) and lists the files it changed.

@@ -682,6 +682,23 @@ kbd {
   opacity: 0.85;
 }
 
+.bh-meter-click {
+  /* The HUD layer lets clicks through to the sea; a weapon you can click takes them. */
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 0.15rem 0.25rem;
+  margin: -0.15rem -0.25rem;
+}
+
+.bh-meter-click:hover {
+  background: rgba(255, 179, 71, 0.12);
+}
+
+.bh-meter-click:active {
+  background: rgba(255, 179, 71, 0.24);
+}
+
 .bh-meter-head {
   display: flex;
   gap: 0.35rem;
@@ -2497,4 +2514,46 @@ kbd {
 .bm-them .bm-side-title::before {
   content: '◆ ';
   color: #e8432e;
+}
+
+/* The small-screen warning (guest-demo 6): over everything, readable on a phone. */
+.screen-warning {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(5, 10, 20, 0.88);
+}
+
+.screen-warning-card {
+  max-width: 26rem;
+  padding: 1.5rem 1.4rem;
+  border: 1px solid rgba(255, 179, 71, 0.55);
+  border-radius: 12px;
+  background: rgba(14, 34, 48, 0.96);
+  color: #e3d9c2;
+  font-size: 1.05rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.screen-warning-title {
+  margin: 0 0 0.75rem;
+  font-family: 'Pirata One', serif;
+  font-size: 1.9rem;
+  font-weight: 400;
+  color: var(--lantern);
+}
+
+.screen-warning-card p {
+  margin: 0 0 0.9rem;
+}
+
+.screen-warning-card button {
+  margin-top: 0.4rem;
+  min-height: 2.75rem;
+  font-size: 1.05rem;
 }

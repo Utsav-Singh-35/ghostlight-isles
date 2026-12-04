@@ -9,3 +9,6 @@
   - _Requirements: 4.3, 5.1, 5.2_
 - [x] 4. Smoke check and docs
   - _Requirements: 5.3_
+- [x] 5. The small-screen warning: `needsScreenWarning`, `showScreenWarning`, the check in `main.ts`, smoke checks on a phone and a laptop (Dec 4, the owner's request)
+  - _Requirements: 6.1 to 6.4_
+  - [x]* 5.1 Property 7

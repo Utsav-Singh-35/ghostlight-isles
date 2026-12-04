@@ -19,6 +19,10 @@ Nothing is saved and no setup changes. Old saves, layouts and recorded battles a
   - The Cannon Tower's model gains a stack of pumpkin ammunition at its foot: three uncarved pumpkins and one carved on top, behind the gun on its top platform, inside the tower's own footprint, so it moves and scales with the tower and costs nothing more.
   - The base panel's line: "Fires pumpkins. Strong against living ships. Half damage to ghosts, and it can only aim at revealed ones."
 
+- **The pumpkin clock** (`pumpkinClock(now, moonUp)`): with the calm `BLOOD_MOON.periodSeconds - durationSeconds` (8 minutes) split into `ringCount` (6) steps, the number lit is the whole steps since the last shared Blood Moon set, 0 to 5; while a Blood Moon is up for the captain (`moonIsUp`) it is 6. The six ring pumpkins carry `clock` indices 0 to 5 and light in that order, round the lighthouse; an unlit one gets the `dark` look, its face a dull ember. The app passes the count to `GameRenderer.setPumpkinClock` every frame, which rebuilds the mesh only when the count changes (about every 80 s). The captain bar's line reads "Blood Moon rises in 4:10 · 2 of 6 pumpkins lit".
+
+- **The ectoplasm cauldron** (`cauldronFill(ectoplasm, cap)` and `addCauldron`): the share full, `floor(10 × ectoplasm / cap) / 10`, 0 for no ectoplasm or a cap of 0 or less, 1 at or over the cap. The cauldron stands at `cauldron` (−2.4, −2.6) in the barracks yard's frame, between the gate and the weapon rack, inside the barracks' `walkRadius`: a black iron pot (radius 0.75 m) on three legs over a few embers, with a disk of ectoplasm in `PALETTE.spectral` above 1, so bloom catches it, rising from the pot's floor to its brim, and three bubbles once it holds any. Green is the colour of the dead, and ectoplasm is what ghosts leave, so it keeps the colour code. The app passes `cauldronFill(profile.resources.ectoplasm, capsFor(profile.homeLevel).ectoplasm)` on every profile change; `GameRenderer.setCauldron` rebuilds the pumpkin mesh only when the tenth changes.
+
 ## Server and client
 No server change. The client draws pumpkins from the home level and the battle state it already has.
 
@@ -35,8 +39,14 @@ Nothing in `src/sim/` changes, so every battle replays exactly; `golden.test.ts`
 **Property 2: Only Cannon Tower shots become pumpkins.** *For any* shot kind, including unknown ones, `shotLook` gives the pumpkin look to the Cannon Tower's shot and to no other, keeps the Mortar's pumpkin a glow, and every kind gets exactly one look.
 **Validates: Requirements 3.1, 3.3**
 
+**Property 3: The pumpkins count down to the Blood Moon.** *For any* time and whether a Blood Moon is up, the number lit is a whole number from 0 to 6; it is 6 exactly while a moon is up; through a calm it never falls; and it reaches 5 before the next shared moon rises.
+**Validates: Requirements 4.1, 4.2**
+
+**Property 4: The cauldron shows the store.** *For any* ectoplasm amount and cap, including none, negative, unknown and over-full ones, the fill is a whole number of tenths from 0 to 1; it is 0 with no ectoplasm and 1 at or over the cap; and with the cap fixed it never falls as the ectoplasm grows.
+**Validates: Requirements 5.1**
+
 ## Testing strategy
-- `src/render/pumpkins.test.ts`: Property 1 runs 200 home levels from −1 to 5 with any subset of the land plots, checking each pumpkin against `lastLightGround`, `CAPTAIN.keepRadius` and `placementProblem`. Property 2 runs every shot kind and random strings.
+- `src/render/pumpkins.test.ts`: Property 1 runs 200 home levels from −1 to 5 with any subset of the land plots, checking each pumpkin against `lastLightGround`, `CAPTAIN.keepRadius` and `placementProblem`. Property 2 runs every shot kind and random strings. Property 3 runs 200 times from 0 to 10 years of epoch milliseconds, with the moon up or not, and walks each calm in 200 steps. Property 4 runs 200 pairs of amounts and caps from −100 to 20,000, with NaN and infinities mixed in.
 - Replays: no file in `src/sim/` changes, and `golden.test.ts` replays the recorded battles unchanged.
 - Screenshots: `base` for Last Light, `fort3` for the patches and the cannon's pumpkins, before and after.
 - Smoke test: the battle view draws Cannon Tower shots as pumpkins in the practice fort, and the demo base stays within 150 draw calls.
