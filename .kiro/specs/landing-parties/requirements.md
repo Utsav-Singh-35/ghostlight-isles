@@ -102,7 +102,17 @@ Captains now have a crew of fighters as well as a ship. Each crew member is post
 #### Acceptance Criteria
 1. WHILE a ghost troop that isn't a skeleton already (a Drowned Grabber, a Wraith Archer or a Wailing Banshee) is attacking, THE Renderer SHALL draw its skeleton glowing through a fainter body, brightest at each blow.
 2. Skeletons already (Bone Rattlers, Headless Bosuns and Bone Hounds) SHALL flare brighter at each blow instead.
-3. THE Renderer SHALL draw only; no rule changes.## Out of scope
+3. THE Renderer SHALL draw only; no rule changes.
+
+### Requirement 11: Troop models
+**User Story:** As a captain, I want my crew to look like proper pirates beside my captain, so that the troops match the game's main character.
+#### Acceptance Criteria
+1. THE Renderer SHALL draw every living troop in the captain's chunky low-poly style: rounded legs in boots with a cuff and a toe, rounded sleeves and hands, and a face with eyes, brows, a nose and ears; the Deckhand and the Anchor Brute SHALL wear beards.
+2. Every living troop SHALL still wear its side's colour on its clothes, and every troop SHALL stand on the ground (or float, for the Wraith Archer and the Banshee) and stay within its old footprint, so it never reads as a different size or overlaps its neighbours more.
+3. The new models SHALL reuse the troops' existing instanced parts, adding no draw call, and the troops' animation, attacks and battles SHALL not change.
+4. The models SHALL be our own geometry, matched by eye to the captain model (Quaternius, CC0) and the owner's references, with nothing taken from files the game may not use.
+
+## Out of scope
 - Giving troops orders. They choose their own targets; the captain chooses only when to land (L) and can watch the fight ashore (C).
 - Landing twice, or taking troops back aboard during a battle.
 - Landing in a siege or an ambush. A siege's party stays aboard, where its Deckhands still patch the hull; an ambush has no troops at all.

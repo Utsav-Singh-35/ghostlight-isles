@@ -37,22 +37,66 @@ export function teamColor(team: Team): THREE.Color {
 
 type B = MeshBuilder;
 
-function legs(b: B, color: string, spread = 0.14, height = 0.8, width = 0.16): void {
-  for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(width, height, width * 1.2), color, placed([s * spread, height / 2, 0]));
-  for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(width * 1.15, 0.12, width * 1.8), '#3A2A20', placed([s * spread, 0.06, 0.04]));
+const BOOT = '#2E2119';
+const CUFF = '#5A4030';
+const SOLE = '#1A1210';
+const HAIR = '#4A3020';
+
+/**
+ * Legs in the captain's style: tapered trousers over tall boots with a folded cuff, a rounded toe
+ * and a sole, joined at the hips. `bare` keeps plain legs and feet, for the drowned.
+ */
+function legs(b: B, color: string, spread = 0.14, height = 0.8, width = 0.16, bare = false): void {
+  if (bare) {
+    for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(width, height, width * 1.2), color, placed([s * spread, height / 2, 0]));
+    for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(width * 1.15, 0.12, width * 1.8), '#3A2A20', placed([s * spread, 0.06, 0.04]));
+    return;
+  }
+  const boot = height * 0.34;
+  for (const s of [-1, 1]) {
+    const x = s * spread;
+    b.add(new THREE.CylinderGeometry(width * 0.66, width * 0.5, height - boot + 0.04, 7), color, placed([x, (height + boot) / 2 - 0.02, 0]));
+    b.add(new THREE.CylinderGeometry(width * 0.6, width * 0.58, boot, 7), BOOT, placed([x, boot / 2, 0]));
+    b.add(new THREE.CylinderGeometry(width * 0.74, width * 0.68, height * 0.09, 7), CUFF, placed([x, boot, 0]));
+    b.add(new THREE.SphereGeometry(width * 0.6, 7, 5), BOOT, placed([x, width * 0.33, width * 0.5], [0, 0, 0], [1, 0.55, 1.5]));
+    b.add(new THREE.BoxGeometry(width * 1.2, 0.04, width * 1.9), SOLE, placed([x, 0.02, width * 0.3]));
+  }
+  b.add(new THREE.BoxGeometry(spread * 2 + width * 1.2, 0.16, width * 1.3), color, placed([0, height - 0.06, 0]));
 }
 
+/** A tapered sleeve from the shoulder, a cuff and a round hand. */
 function arm(b: B, side: number, y: number, x: number, color: string, out = 0.35, forward = 0, length = 0.62): void {
-  b.add(new THREE.BoxGeometry(0.14, length, 0.14), color, placed([side * x, y - length / 2 + 0.08, forward], [forward * -0.8, 0, side * out]));
-  b.add(new THREE.SphereGeometry(0.08, 5, 4), SKIN, placed([side * (x + Math.sin(out) * length * 0.9), y - Math.cos(out) * length * 0.95 + 0.08, forward]));
+  const along = placed([side * x, y - length / 2 + 0.08, forward], [forward * -0.8, 0, side * out]);
+  b.add(new THREE.CylinderGeometry(0.085, 0.065, length, 6), color, along);
+  b.add(new THREE.SphereGeometry(0.085, 6, 4), color, along.clone().multiply(new THREE.Matrix4().makeTranslation(0, length / 2, 0)));
+  b.add(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 6), color === SKIN ? LEATHER : CLOTH, along.clone().multiply(new THREE.Matrix4().makeTranslation(0, -length / 2 + 0.06, 0)));
+  b.add(new THREE.SphereGeometry(0.085, 6, 5), SKIN, placed([side * (x + Math.sin(out) * length * 0.9), y - Math.cos(out) * length * 0.95 + 0.08, forward]));
 }
 
-function head(b: B, y: number, r = 0.2, color: string = SKIN): void {
+/**
+ * A head with a face: round eyes, brows, a nose and ears, all inside the old head's size so every
+ * hat still fits. `eyes: false` leaves the eyes to the troop (the Brute's patch and lantern eye).
+ */
+function head(b: B, y: number, r = 0.2, color: string = SKIN, eyes = true): void {
   b.add(new THREE.SphereGeometry(r, 8, 7), color, placed([0, y, 0], [0, 0, 0], [1, 1.08, 1]));
-  // Eyes, so the figure has a face and a front.
-  for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(r * 0.22, r * 0.18, 0.03), '#1A1414', placed([s * r * 0.38, y + r * 0.12, r * 0.95]));
+  if (eyes) {
+    for (const s of [-1, 1]) {
+      if (color === SKIN) b.add(new THREE.SphereGeometry(r * 0.17, 5, 4), '#F2EEE6', placed([s * r * 0.36, y + r * 0.1, r * 0.84], [0, 0, 0], [1, 1, 0.6]));
+      b.add(new THREE.SphereGeometry(r * 0.1, 5, 4), '#1A1414', placed([s * r * 0.36, y + r * 0.1, r * 0.94]));
+    }
+  }
+  for (const s of [-1, 1]) {
+    b.add(new THREE.BoxGeometry(r * 0.36, r * 0.09, r * 0.1), HAIR, placed([s * r * 0.36, y + r * 0.32, r * 0.88], [0, 0, s * -0.18]));
+    b.add(new THREE.SphereGeometry(r * 0.2, 5, 4), color, placed([s * r * 0.98, y + r * 0.02, -r * 0.05], [0, 0, 0], [0.5, 1, 0.8]));
+  }
+  b.add(new THREE.ConeGeometry(r * 0.13, r * 0.32, 4), color, placed([0, y - r * 0.08, r * 1.02], [Math.PI / 2, 0, 0]));
 }
 
+/** A full beard and moustache, under the head of radius `r` at height `y`. */
+function beard(b: B, y: number, r: number, color: string): void {
+  b.add(new THREE.SphereGeometry(r * 0.72, 7, 5), color, placed([0, y - r * 0.62, r * 0.42], [0.3, 0, 0], [1, 0.9, 0.62]));
+  for (const s of [-1, 1]) b.add(new THREE.BoxGeometry(r * 0.42, r * 0.12, r * 0.12), color, placed([s * r * 0.2, y - r * 0.3, r * 0.96], [0, 0, s * 0.25]));
+}
 function lantern(b: B, x: number, y: number, z: number, size = 0.13): void {
   b.add(new THREE.BoxGeometry(size, size * 1.3, size), LANTERN, placed([x, y, z]), 1.8);
   b.add(new THREE.BoxGeometry(size * 1.2, 0.03, size * 1.2), IRON, placed([x, y + size * 0.7, z]));
@@ -67,9 +111,12 @@ function sash(b: B, y: number, width: number, depth: number): void {
 function deckhand(): THREE.BufferGeometry {
   const b = new MeshBuilder();
   legs(b, '#4A4A58', 0.15, 0.6, 0.18);
-  b.add(new THREE.BoxGeometry(0.6, 0.64, 0.38), TEAM, placed([0, 0.92, 0]));
-  b.add(new THREE.BoxGeometry(0.62, 0.12, 0.4), LEATHER, placed([0, 0.64, 0]));
+  b.add(new THREE.CylinderGeometry(0.3, 0.27, 0.64, 9), TEAM, placed([0, 0.92, 0], [0, 0, 0], [1, 1, 0.66]));
+  b.add(new THREE.SphereGeometry(0.3, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2), TEAM, placed([0, 1.24, 0], [0, 0, 0], [1, 0.4, 0.66]));
+  b.add(new THREE.CylinderGeometry(0.29, 0.29, 0.12, 9), LEATHER, placed([0, 0.64, 0], [0, 0, 0], [1, 1, 0.7]));
+  b.add(new THREE.BoxGeometry(0.1, 0.09, 0.03), LANTERN, placed([0, 0.64, 0.21]), 1.5);
   head(b, 1.44, 0.23);
+  beard(b, 1.44, 0.23, '#6A4428');
   b.add(new THREE.CylinderGeometry(0.24, 0.25, 0.12, 8), CLOTH, placed([0, 1.6, 0]));
   arm(b, -1, 1.18, 0.37, SKIN, 0.25);
   b.add(new THREE.BoxGeometry(0.18, 1.3, 0.06), '#C49A62', placed([0, 1.0, -0.26], [0, 0, 0.5]));
@@ -81,8 +128,9 @@ function deckhand(): THREE.BufferGeometry {
 function buccaneer(): THREE.BufferGeometry {
   const b = new MeshBuilder();
   legs(b, '#3A4258', 0.12, 0.82, 0.14);
-  for (let i = 0; i < 4; i++) b.add(new THREE.BoxGeometry(0.42, 0.14, 0.26), i % 2 ? CLOTH : TEAM, placed([0, 0.92 + i * 0.14, 0]));
-  b.add(new THREE.BoxGeometry(0.46, 0.08, 0.28), LEATHER, placed([0, 0.86, 0]));
+  for (let i = 0; i < 4; i++) b.add(new THREE.CylinderGeometry(0.22 + i * 0.008, 0.21 + i * 0.008, 0.14, 9), i % 2 ? CLOTH : TEAM, placed([0, 0.92 + i * 0.14, 0], [0, 0, 0], [1, 1, 0.62]));
+  b.add(new THREE.SphereGeometry(0.245, 9, 4, 0, Math.PI * 2, 0, Math.PI / 2), TEAM, placed([0, 1.33, 0], [0, 0, 0], [1, 0.4, 0.62]));
+  b.add(new THREE.CylinderGeometry(0.235, 0.235, 0.08, 9), LEATHER, placed([0, 0.86, 0], [0, 0, 0], [1, 1, 0.66]));
   b.add(new THREE.BoxGeometry(0.1, 0.1, 0.04), LANTERN, placed([0, 0.86, 0.15]), 1.5);
   head(b, 1.62, 0.2);
   b.add(new THREE.SphereGeometry(0.215, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), TEAM, placed([0, 1.66, 0]));
@@ -138,7 +186,8 @@ function archer(): THREE.BufferGeometry {
 function powderMonkey(): THREE.BufferGeometry {
   const b = new MeshBuilder();
   legs(b, '#5A4A3A', 0.1, 0.5, 0.12);
-  b.add(new THREE.BoxGeometry(0.38, 0.42, 0.26), TEAM, placed([0, 0.7, 0]));
+  b.add(new THREE.CylinderGeometry(0.19, 0.2, 0.42, 9), TEAM, placed([0, 0.7, 0], [0, 0, 0], [1, 1, 0.7]));
+  b.add(new THREE.CylinderGeometry(0.205, 0.205, 0.06, 9), LEATHER, placed([0, 0.52, 0], [0, 0, 0], [1, 1, 0.74]));
   head(b, 1.04, 0.18);
   b.add(new THREE.CylinderGeometry(0.18, 0.2, 0.08, 8), LEATHER, placed([0, 1.18, 0]));
   arm(b, -1, 1.02, 0.22, SKIN, -2.6);
@@ -158,7 +207,8 @@ function brute(): THREE.BufferGeometry {
   b.add(new THREE.BoxGeometry(1.2, 1.0, 0.72), SKIN, placed([0, 1.45, 0]));
   b.add(new THREE.BoxGeometry(1.24, 0.75, 0.76), TEAM, placed([0, 1.35, 0]));
   b.add(new THREE.BoxGeometry(1.0, 0.3, 0.6), SKIN, placed([0, 2.05, 0]));
-  head(b, 2.4, 0.27);
+  head(b, 2.4, 0.27, SKIN, false);
+  beard(b, 2.4, 0.27, '#3A2418');
   b.add(new THREE.BoxGeometry(0.14, 0.09, 0.04), '#141414', placed([-0.1, 2.46, 0.27]));
   b.add(new THREE.SphereGeometry(0.07, 6, 5), LANTERN, placed([0.1, 2.46, 0.26]), 2);
   for (let k = 0; k < 7; k++) b.add(new THREE.TorusGeometry(0.07, 0.03, 4, 6), STEEL, placed([-0.5 + k * 0.17, 1.2 + k * 0.12, 0.39], [0, Math.PI / 2, 0]), 0.8);
@@ -203,7 +253,7 @@ function rattler(): THREE.BufferGeometry {
 /** Bloated and dripping, wrapped in seaweed, reaching out with glowing hands. */
 function grabber(): THREE.BufferGeometry {
   const b = new MeshBuilder();
-  legs(b, '#6A8A7A', 0.17, 0.62, 0.2);
+  legs(b, '#6A8A7A', 0.17, 0.62, 0.2, true);
   b.add(new THREE.SphereGeometry(0.46, 8, 7), '#8AAA98', placed([0, 1.05, 0], [0, 0, 0], [1, 1.1, 0.9]));
   for (let k = 0; k < 5; k++) b.add(new THREE.TorusGeometry(0.44, 0.045, 4, 10), '#4A6A40', placed([0, 0.8 + k * 0.12, 0], [Math.PI / 2 + k * 0.2, 0, k * 0.4]));
   head(b, 1.6, 0.21, '#9ABAA8');
@@ -268,7 +318,7 @@ function banshee(): THREE.BufferGeometry {
   b.add(new THREE.CylinderGeometry(0.16, 0.3, 0.62, 8), mist, placed([0, 1.55, 0]));
   for (let k = 0; k < 6; k++) {
     const a = (k / 6) * Math.PI * 2;
-    b.add(new THREE.BoxGeometry(0.06, 0.42, 0.04), TEAM, placed([Math.sin(a) * 0.12, 0.2, Math.cos(a) * 0.12], [0.25, a, 0]));
+    b.add(new THREE.BoxGeometry(0.06, 0.42, 0.04), TEAM, placed([Math.sin(a) * 0.12, 0.3, Math.cos(a) * 0.12], [0.25, a, 0]));
   }
   b.add(new THREE.SphereGeometry(0.17, 8, 6), '#C8D8D0', placed([0, 2.0, 0.02]));
   for (let k = 0; k < 5; k++) b.add(new THREE.BoxGeometry(0.06, 0.72, 0.05), '#DDE8E2', placed([-0.12 + k * 0.06, 1.78, -0.15], [-0.38, 0, 0]));
@@ -330,8 +380,17 @@ interface WeaponArm {
 
 /** An arm along +Y from the shoulder, with a hand at its end. */
 function upperArm(w: B, color: string, length: number, width = 0.14): void {
-  w.add(new THREE.BoxGeometry(width, length, width), color, placed([0, length / 2, 0]));
-  w.add(new THREE.SphereGeometry(width * 0.6, 5, 4), SKIN, placed([0, length, 0]));
+  // Bone arms keep the skeletons' own shape.
+  if (color === BONE) {
+    w.add(new THREE.BoxGeometry(width, length, width), color, placed([0, length / 2, 0]));
+    w.add(new THREE.SphereGeometry(width * 0.6, 5, 4), SKIN, placed([0, length, 0]));
+    return;
+  }
+  // A tapered sleeve with a rounded shoulder, a cuff at the wrist and a round hand.
+  w.add(new THREE.CylinderGeometry(width * 0.46, width * 0.6, length, 6), color, placed([0, length / 2, 0]));
+  w.add(new THREE.SphereGeometry(width * 0.6, 6, 4), color, placed([0, 0, 0]));
+  w.add(new THREE.CylinderGeometry(width * 0.56, width * 0.56, 0.06, 6), color === SKIN ? LEATHER : CLOTH, placed([0, length * 0.86, 0]));
+  w.add(new THREE.SphereGeometry(width * 0.62, 6, 5), SKIN, placed([0, length, 0]));
 }
 
 const SLASH: Swing = { rest: 0.9, windup: -0.6, strike: 2.3, roll: 0.7, draw: 0 };
@@ -470,6 +529,11 @@ const BUILDERS: Readonly<Record<TroopType, () => THREE.BufferGeometry>> = {
 /** Every troop is drawn this many times its real size, so a figure reads from the battle camera. */
 export const TROOP_DRAW_SCALE = 1.8;
 
+/** A troop's body, as the troop set draws it (landing-parties 11). */
+export function troopBodyGeometry(type: TroopType): THREE.BufferGeometry {
+  return BUILDERS[type]();
+}
+
 const isGhostType = (type: TroopType) => (GHOST_TROOPS as readonly string[]).includes(type);
 
 /**
@@ -581,7 +645,7 @@ export class TroopSet {
     for (const type of TROOP_TYPES) {
       const ghost = isGhostType(type);
       const material = ghost ? this.ghostly : this.living;
-      const mesh = new THREE.InstancedMesh(BUILDERS[type](), material, capacity);
+      const mesh = new THREE.InstancedMesh(troopBodyGeometry(type), material, capacity);
       // Colour every instance once, so the shader is built with instance colours.
       for (let i = 0; i < capacity; i++) mesh.setColorAt(i, TEAM_COLORS.mine);
       mesh.count = 0;

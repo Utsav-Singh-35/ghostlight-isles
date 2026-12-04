@@ -27,3 +27,6 @@
   - [x]* 6.1 Properties 10, 11, 12
 - [x] 7. The dead show their bones while they attack
   - _Requirements: 10.1 to 10.3_
+- [x] 11. Troop models in the captain's style: boots, sleeves, faces, rounded torsos, beards; `troopBodyGeometry` (Dec 4, the owner's request)
+  - _Requirements: 11.1 to 11.4_
+  - [x]* 11.1 Property 13
