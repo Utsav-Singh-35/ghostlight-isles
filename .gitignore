@@ -21,3 +21,7 @@ Thumbs.db
 *.log
 
 # Do NOT ignore .kiro/ : judges need the specs, hooks and steering.
+# Local-only working files: the demo video script, its build and the gallery script
+Documents/video-script.md
+scripts/gallery.mjs
+video/

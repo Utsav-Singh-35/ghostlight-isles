@@ -1,6 +1,6 @@
 # Devpost gallery
 
-Taken from the production build by `node scripts/gallery.mjs` (build first). 1920×1080, each under Devpost's 5 MB limit. Upload in this order; the caption goes under each picture. Use `Documents/brand/logo-full.png` as the project thumbnail.
+Taken from the production build. 1920×1080, each under Devpost's 5 MB limit. Upload in this order; the caption goes under each picture. Use `Documents/brand/logo-full.png` as the project thumbnail.
 
 | File | Caption |
 |---|---|

@@ -18,7 +18,6 @@ Everything about the idea, the plan and the hackathon lives in this folder. The 
 |---|---|
 | [how-i-used-kiro.md](how-i-used-kiro.md) | The Devpost "How I used Kiro" field |
 | [devpost-description.md](devpost-description.md) | The Devpost project page: tagline, story, built with |
-| [video-script.md](video-script.md) | The demo video, under 3 minutes |
 | [blog-post.md](blog-post.md) | The Bonus Blog Prize post |
 | [social-post.md](social-post.md) | The Social Blitz post |
 
