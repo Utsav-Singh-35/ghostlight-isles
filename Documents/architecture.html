@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ghostlight Isles: architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Alegreya+Sans:ital,wght@0,400;0,500;0,700;1,400&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:  #070d18;
+      --color-ink:    #e3d9c2;
+      --color-muted:  #9aa3ad;
+      --color-accent: #ffb347;
+      --color-link:   #6a95d8;
+      --font-title:   'Pirata One', serif;
+      --font-sans:    'Alegreya Sans', system-ui, sans-serif;
+      --font-mono:    'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-title);
+      font-size: clamp(1.6rem, 2.4vw + 0.8rem, 2.2rem);
+      font-weight: 400;
+      line-height: 1.15;
+      color: var(--color-accent);
+      margin-bottom: 1.5rem;
+    }
+    svg { width: 100%; min-width: 1000px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Architecture · Ghostlight Isles</p>
+    <h1>The same rules run in the browser and on the server</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1000 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="architecture-title architecture-desc">
+        <title id="architecture-title">Ghostlight Isles architecture</title>
+        <desc id="architecture-desc">The browser runs the pure simulation and draws it; the client sends each battle's inputs to a Netlify Function whose server rules replay the battle with the same simulation before saving to MongoDB.</desc>
+        <defs>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#9aa3ad"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#6a95d8"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#070d18"/>
+
+        <!-- Zones -->
+        <rect x="40" y="72" width="440" height="400" rx="8" fill="rgba(227,217,194,0.03)" stroke="rgba(227,217,194,0.16)" stroke-width="0.8"/>
+        <rect x="200" y="64" width="120" height="16" rx="2" fill="#070d18"/>
+        <text x="260" y="76" fill="rgba(227,217,194,0.55)" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">IN THE BROWSER</text>
+        <rect x="520" y="72" width="440" height="400" rx="8" fill="rgba(227,217,194,0.03)" stroke="rgba(227,217,194,0.16)" stroke-width="0.8"/>
+        <rect x="692" y="64" width="96" height="16" rx="2" fill="#070d18"/>
+        <text x="740" y="76" fill="rgba(227,217,194,0.55)" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.14em">ON NETLIFY</text>
+
+        <!-- Annotation -->
+        <text x="544" y="124" fill="#e3d9c2" font-size="14" font-style="italic" font-family="'Alegreya Sans', sans-serif">The same server code also runs in Vite's dev server,</text>
+        <text x="544" y="144" fill="#e3d9c2" font-size="14" font-style="italic" font-family="'Alegreya Sans', sans-serif">and in the browser when you play offline.</text>
+
+        <!-- Arrows first -->
+        <line x1="156" y1="184" x2="156" y2="234" stroke="#9aa3ad" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="164" y="202" width="52" height="14" rx="2" fill="#070d18"/>
+        <text x="190" y="212" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">INPUTS</text>
+
+        <line x1="248" y1="272" x2="294" y2="272" stroke="#9aa3ad" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <line x1="156" y1="308" x2="156" y2="358" stroke="#9aa3ad" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="164" y="326" width="104" height="14" rx="2" fill="#070d18"/>
+        <text x="216" y="336" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">INPUTS, RESULT</text>
+
+        <line x1="248" y1="396" x2="542" y2="396" stroke="#6a95d8" stroke-width="1.4" marker-end="url(#arrow-link)"/>
+        <rect x="352" y="372" width="88" height="14" rx="2" fill="#070d18"/>
+        <text x="396" y="382" fill="#6a95d8" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">HTTPS + JWT</text>
+
+        <line x1="636" y1="360" x2="636" y2="310" stroke="#9aa3ad" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <rect x="644" y="328" width="48" height="14" rx="2" fill="#070d18"/>
+        <text x="668" y="338" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">ROUTE</text>
+
+        <line x1="728" y1="272" x2="774" y2="272" stroke="#9aa3ad" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- Nodes -->
+        <rect x="64" y="112" width="184" height="72" rx="6" fill="#0e2230" stroke="rgba(227,217,194,0.35)" stroke-width="1"/>
+        <text x="80" y="138" fill="#e3d9c2" font-size="15" font-weight="700" font-family="'Alegreya Sans', sans-serif">Game loop and input</text>
+        <text x="80" y="156" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace">src/game · 30 ticks/s</text>
+        <text x="80" y="170" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace">records every key and click</text>
+
+        <rect x="64" y="236" width="184" height="72" rx="6" fill="rgba(255,179,71,0.10)" stroke="#ffb347" stroke-width="1.4"/>
+        <text x="80" y="262" fill="#ffb347" font-size="15" font-weight="700" font-family="'Alegreya Sans', sans-serif">Simulation</text>
+        <text x="80" y="280" fill="#d9c7a3" font-size="9" font-family="'Geist Mono', monospace">src/sim · pure, seeded</text>
+        <text x="80" y="294" fill="#d9c7a3" font-size="9" font-family="'Geist Mono', monospace">no clock, no DOM, no Three.js</text>
+
+        <rect x="64" y="360" width="184" height="72" rx="6" fill="#0e2230" stroke="rgba(227,217,194,0.35)" stroke-width="1"/>
+        <text x="80" y="386" fill="#e3d9c2" font-size="15" font-weight="700" font-family="'Alegreya Sans', sans-serif">Client</text>
+        <text x="80" y="404" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace">src/net · online or offline</text>
+        <text x="80" y="418" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace">guest login, signed session</text>
+
+        <rect x="296" y="236" width="160" height="72" rx="6" fill="#0e2230" stroke="rgba(227,217,194,0.35)" stroke-width="1"/>
+        <text x="312" y="262" fill="#e3d9c2" font-size="15" font-weight="700" font-family="'Alegreya Sans', sans-serif">Renderer, sound, HUD</text>
+        <text x="312" y="280" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace">src/render · audio · ui</text>
+        <text x="312" y="294" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace">reads state, never writes</text>
+
+        <rect x="544" y="360" width="184" height="72" rx="6" fill="#0e2230" stroke="rgba(227,217,194,0.35)" stroke-width="1"/>
+        <text x="560" y="386" fill="#e3d9c2" font-size="15" font-weight="700" font-family="'Alegreya Sans', sans-serif">Netlify Function</text>
+        <text x="560" y="404" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace">netlify/functions/api.mts</text>
+        <text x="560" y="418" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace">one handler for every route</text>
+
+        <rect x="544" y="236" width="184" height="72" rx="6" fill="rgba(255,179,71,0.10)" stroke="#ffb347" stroke-width="1.4"/>
+        <text x="560" y="262" fill="#ffb347" font-size="15" font-weight="700" font-family="'Alegreya Sans', sans-serif">Server rules</text>
+        <text x="560" y="280" fill="#d9c7a3" font-size="9" font-family="'Geist Mono', monospace">src/server · web standards</text>
+        <text x="560" y="294" fill="#d9c7a3" font-size="9" font-family="'Geist Mono', monospace">replays battles in src/sim</text>
+
+        <rect x="776" y="236" width="160" height="72" rx="6" fill="#0e2230" stroke="rgba(227,217,194,0.35)" stroke-width="1"/>
+        <text x="792" y="262" fill="#e3d9c2" font-size="15" font-weight="700" font-family="'Alegreya Sans', sans-serif">MongoDB Atlas</text>
+        <text x="792" y="280" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace">src/storage · ghostlight</text>
+        <text x="792" y="294" fill="#9aa3ad" font-size="9" font-family="'Geist Mono', monospace">captains, raids, reports</text>
+
+        <!-- Legend strip -->
+        <line x1="40" y1="496" x2="960" y2="496" stroke="rgba(227,217,194,0.12)" stroke-width="0.8"/>
+        <rect x="40" y="516" width="16" height="12" rx="2" fill="rgba(255,179,71,0.10)" stroke="#ffb347" stroke-width="1.2"/>
+        <text x="64" y="526" fill="#9aa3ad" font-size="10" font-family="'Geist Mono', monospace">The same battle rules, run twice: the server pays only what its replay shows</text>
+        <line x1="560" y1="522" x2="592" y2="522" stroke="#6a95d8" stroke-width="1.4"/>
+        <text x="600" y="526" fill="#9aa3ad" font-size="10" font-family="'Geist Mono', monospace">HTTPS call</text>
+        <line x1="700" y1="522" x2="732" y2="522" stroke="#9aa3ad" stroke-width="1.2"/>
+        <text x="740" y="526" fill="#9aa3ad" font-size="10" font-family="'Geist Mono', monospace">In-process call</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

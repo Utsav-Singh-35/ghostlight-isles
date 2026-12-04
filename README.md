@@ -131,6 +131,8 @@ npm run dev        # http://localhost:5173, with the game server at /api
 
 ## How it's built
 
+[![The same rules run in the browser and on the server: the pure simulation drives the game and is replayed by the server rules on Netlify before anything is saved to MongoDB](Documents/screenshots/architecture.png)](Documents/architecture.html)
+
 - **TypeScript, Three.js and Vite**, with no game engine. Every texture and sound is made in code, and every model but two: the captain is Quaternius's CC0 Pirate Captain, packed from 651 KB to 298 KB by `scripts/pack-model.mjs` (core glTF and KHR_mesh_quantization, which three.js reads with no decoder), and Last Light's castle is built from three of vinish.dev's CC BY 4.0 castle pieces, recoloured flat by `scripts/bake-castle.mjs` and merged into one mesh. Both are credited in `Documents/credits.md`.
 - **A deterministic simulation** in `src/sim/`: pure functions, a fixed 30 ticks per second and seeded randomness only. A battle is fully decided by its seed, the defender's layout and the attacker's inputs, which is what lets the server replay it.
 - **One server, three places.** The game server's rules in `src/server/` use only web standards, so the same handler runs as a Netlify Function, inside Vite's dev and preview servers, and in the browser when offline.
