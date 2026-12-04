@@ -21,6 +21,7 @@ The captain faces +Z. `scripts/pack-model.mjs` packed the original 651 KB GLB to
 The citadel round Last Light's lighthouse is built from the three vinish.dev castle pieces above. `scripts/bake-castle.mjs` dropped their textures, UVs and normals and gave each material one flat colour (pale stone, light coping, slate roofs), which shrank them from 93, 270 and 435 KB to 36, 74 and 198 KB. Each file keeps vinish.dev's credit line in its glTF `asset.copyright` field, with a note of the change. The game merges the pieces into one mesh (`src/render/citadel.ts`).
 
 Every other 3D model is built in code (`src/render/`), so it is our own work under the project's MIT license.
+The logo, the Ghostlight Isles medallion (`Documents/brand/logo-full.png`, 1254 px, and the 480 px `logo.png` shown in the README), was designed by Utsav Singh for this project, under the project's MIT license.
 
 ## Libraries
 | Library | License |
