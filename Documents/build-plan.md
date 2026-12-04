@@ -51,9 +51,10 @@ Asked on Dec 4 at 1 AM IST. Each item gets its spec first, then code, tests, one
 - [x] **D3 UI overhaul** (3.5 h): self-hosted OFL fonts (a display face for titles, a plain sans for text), one type scale, the same panels, buttons and key caps everywhere, a cleaner HUD layout, and the bottom-right corner kept clear of the Netlify badge.
 - [x] **D4 Battle minimap, top right** (1.5 h): the island, walls and towers, every ship and boat, troops of both sides as dots (shapes as well as colours), live counts for each side, and arrows at the edge for enemies coming from off the map. The weapons stayed in the right column, under the map, where they fit. Shown in fort battles, raids and sieges.
 - [ ] **D5 Models** (5.5 h)
-  - Castle walls, towers and a gate round Last Light's keep from vinish.dev (CC BY 4.0), textures replaced by flat colours so they match the low-poly look and stay under 300 KB. This also covers the earlier "castle walls on the demo base" item.
-  - New ships for the sloop, brig and galleon, and the ghost fleet.
-  - The coin as the gold symbol in the HUD and as loot after battles; chests for fort treasure.
+  - [x] Castle walls, towers and a gate round Last Light's keep from vinish.dev (CC BY 4.0), textures replaced by flat colours so they match the low-poly look and stay under 300 KB. This also covers the earlier "castle walls on the demo base" item.
+  - [x] The coin as the gold symbol in the HUD (D3's coin chip) and as loot: gold coins burst from each tower, vault and keep broken in a fort battle or a raid (combat Requirement 7). Built in code, because the owner's coin files have no licence.
+  - [ ] New ships for the sloop, brig and galleon, and the ghost fleet. Not done before the freeze: the owner's ship files have no licence, and swapping the code-built ships for Kenney's would have to redo the sails, costumes, ghost looks and damage that hang off them.
+  - [ ] Chests for fort treasure. Forts already show a code-built chest with gold spilling out, and the owner's chest files have no licence.
   - Ships, coin and chests come from the owner's files if their licences allow it, else from Kenney's Pirate Kit and Watercraft Kit (CC0).
 
 - [x] **Accounts for the video**: `scripts/demo-account.mjs <username> [--write]` gives a registered account the demo base, fleet and crew, keeping its login, reports, infamy and captured islands, after a backup. The owner runs it; new guests get the demo base by themselves.

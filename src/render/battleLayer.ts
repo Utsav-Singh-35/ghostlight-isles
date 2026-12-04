@@ -6,6 +6,7 @@ import { TAU, clamp, lerp, lerpAngle } from '../sim/math';
 import { createRng } from '../sim/rng';
 import type { Island } from '../sim/world';
 import { Bursts } from './bursts';
+import { LootCoins, lootCoins } from './lootCoins';
 import { addFort, blockedByFort, flameGeometry, fortStyle, keepScale, type FortStyle } from './fortMeshes';
 import { buildTerrain, deadTreeGeometry, hillTerrains, mergeTerrain, rockGeometry, tombstoneGeometry } from './islands';
 import { HeightField } from './heightField';
@@ -90,6 +91,8 @@ const ARC: Record<Shot['kind'], number> = { ball: 2.2, salt: 2.2, tower: 3, lant
 export class BattleLayer {
   readonly group = new THREE.Group();
   readonly bursts: Bursts;
+  /** Gold bursting from what the captain breaks in an assault (combat 7). Drawn only. */
+  private readonly coins = new LootCoins();
   /** Where the keep's lantern burns, for lights and the camera. */
   readonly keepLantern: THREE.Vector3;
   readonly living: boolean;
@@ -279,7 +282,24 @@ export class BattleLayer {
 
     this.bursts = new Bursts(quality === 'high' ? 1100 : 500);
     this.group.add(this.bursts.points);
+    this.group.add(this.coins.mesh);
   }
+
+  /** Coins burst so far in this battle (combat 7), for the debug API. */
+  get coinsBurst(): number {
+    return this.coins.burst;
+  }
+
+  /** Bursts a keep's worth of coins from each standing tower, for screenshots only: the battle doesn't change. */
+  previewCoins(state: BattleState): void {
+    for (const s of state.structures) {
+      if (s.destroyed || s.type === 'keep' || s.type === 'mine') continue;
+      this.coins.spawn(lootCoins('assault', 'keep', 1), s.x, this.groundOf(s.id) + 2.5, s.z, this.coinGround);
+    }
+  }
+
+  /** The ground under a coin: the terrain, from its height field. */
+  private readonly coinGround = (x: number, z: number): number => this.field.heightAt(x, z);
 
   /** Terrain height under a structure. */
   groundOf(id: number): number {
@@ -569,6 +589,7 @@ export class BattleLayer {
     this.clock = time;
     for (const e of events) this.effect(current, e);
     this.bursts.update(dt, scale);
+    this.coins.update(dt, this.coinGround);
   }
 
   private effect(state: BattleState, e: BattleEvent): void {
@@ -610,6 +631,9 @@ export class BattleLayer {
         const y = e.structure === 'keep' ? this.keepLantern.y - 3 : this.groundOf(e.id) + 2;
         b.spawn('blast', e.x, y, e.z, 2.2, 1.5);
         b.spawn('smoke', e.x, y, e.z, 2, 2);
+        // Loot (combat 7): gold bursts from each tower, vault and keep broken in an assault.
+        const coins = lootCoins(state.setup.mode, e.structure, state.structures.find((s) => s.id === e.id)?.level ?? 1);
+        if (coins > 0) this.coins.spawn(coins, e.x, y + 0.5, e.z, this.coinGround);
         break;
       }
       case 'sunk':
@@ -753,6 +777,7 @@ export class BattleLayer {
     (this.lockRing.material as THREE.Material).dispose();
     this.keep.dispose();
     this.structures.dispose();
+    this.coins.dispose();
     this.troops.dispose();
     this.gateMesh?.geometry.dispose();
     this.rowboatGeometry.dispose();

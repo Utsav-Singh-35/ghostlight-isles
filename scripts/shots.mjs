@@ -144,6 +144,19 @@ try {
       await page.close();
       continue;
     }
+    if (what === 'coins') {
+      // combat 7: loot coins burst from practice fort 3's towers (a screenshot-only burst; the battle doesn't change).
+      const page = await open('?calm&scenario=practice-fort-3');
+      await sleep(3500);
+      await page.evaluate(() => window.__ghostlight.previewCoins());
+      for (const [k, wait] of [[0, 250], [1, 450], [2, 900]]) {
+        await sleep(wait);
+        await page.screenshot({ path: join(out, `coins-${k}.png`) });
+      }
+      console.log(what, JSON.stringify({ coins: (await page.evaluate(() => window.__ghostlight.battle()))?.coins, stats: await page.evaluate(() => window.__ghostlight.stats()) }));
+      await page.close();
+      continue;
+    }
     const fort = /^(fort|low)([1-5])$/.exec(what);
     if (fort) {
       const page = await open(`?calm&scenario=practice-fort-${fort[2]}${fort[1] === 'low' ? '&quality=low' : ''}`);

@@ -1714,6 +1714,8 @@ export class App {
           enemiesFallen: s.troops.filter((x) => x.side === 'island' && x.dead).length,
           // A win's celebration (victory spec): whether it plays, and how many troops cheer.
           victory: { cheering: this.cheering, winners: this.renderer.battleLayer?.cheering.size ?? 0 },
+          // Loot coins burst so far (combat 7). Drawn only.
+          coins: this.renderer.battleLayer?.coinsBurst ?? 0,
         };
       },
       shore: () => (this.shoreWalk ? { place: this.shoreWalk.place, islandId: this.shoreWalk.islandId, x: this.shoreWalk.x, z: this.shoreWalk.z } : null),
@@ -1731,6 +1733,10 @@ export class App {
       placement: () => this.lastPlacement,
       placing: () => this.placing,
       citadel: () => this.renderer.citadelShown,
+      /** Bursts loot coins from the battle's standing towers, for screenshots only: the battle doesn't change. */
+      previewCoins: () => {
+        if (this.runner) this.renderer.battleLayer?.previewCoins(this.runner.current);
+      },
       /** Draws Last Light with some plots, for screenshots only: the captain's land doesn't change. */
       previewLand: (plots: string[]) => this.renderer.setHomeShape(homeShape(plots)),
       resultShowing: () => this.results.visible,

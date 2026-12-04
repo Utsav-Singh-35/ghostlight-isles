@@ -209,6 +209,8 @@ async function main() {
     await cap.waitForFunction(() => window.__ghostlight.resultShowing(), null, { timeout: 15000 }).catch(() => {});
     const capturedCheer = await cap.evaluate(() => window.__ghostlight.battle()?.victory);
     check(capturedCheer?.cheering === true, 'breaking the fort is celebrated before the result card (Victory! and a cheer)');
+    const capturedCoins = await cap.evaluate(() => window.__ghostlight.battle()?.coins ?? 0);
+    check(capturedCoins >= 24, `gold coins burst from the fort's broken towers and keep (combat 7: ${capturedCoins} coins)`);
     const afterCapture = await cap.evaluate(() => window.__ghostlight.captain());
     check(afterCapture && afterCapture.captured.includes(1), 'breaking the fort in the browser captures the island on the server');
     check(afterCapture && afterCapture.resources.gold > 600, `the capture pays its reward (${afterCapture?.resources.gold} gold)`);

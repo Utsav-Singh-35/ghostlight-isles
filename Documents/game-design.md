@@ -61,6 +61,8 @@ Storage caps per home-island level. Raids can take at most **30%** of what is in
 
 **A win is celebrated** (victory spec): for 3.6 s before the result card, the surviving troops hop and wave their weapons overhead, the captain waves and swings his cutlass, "Victory!" shows and the crew cheers. A win is what the card calls one: a fort's keep down, a raid with a star, Last Light's keep standing after a siege, every enemy sunk for the kraken or an ambush.
 
+**Loot shows as it falls** (combat spec): gold coins burst from each tower, treasure vault and keep you break in a fort battle or a raid: 7, 10 or 13 for a tower by its level, 18 for a vault and 24 for the keep. None burst in a siege or an ambush. The coins are drawn only; the gold paid is what the result card lists.
+
 ## Base building (code)
 Defenses go wherever the captain places them on Last Light (see Placing defenses); each home level allows this many, plus what bought land adds.
 

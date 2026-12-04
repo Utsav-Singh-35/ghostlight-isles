@@ -18,6 +18,8 @@ Ship battles for Ghostlight Isles. One deterministic battle simulation serves th
 - **Ghost fleet**: the ghost ships that attack Last Light in a siege.
 - **Lantern light**: the circle round the player's ship in which ghosts are revealed: 20 m, 30 m with a living Navigator, 45 m with a ghost one (`BATTLE.navigatorRevealRadius`).
 - **Gunner**: a crew member who shortens the reload (`WEAPONS.gunnerReload`). A ghost Gunner's cannonballs hit ghosts at full strength.
+- **Ambush**: a fight at sea in a fog bank against ghost ships (sea-events spec), with no keep.
+- **Loot coins**: gold coins drawn bursting from a structure the player breaks (Requirement 7). Drawn only; the gold paid is the fort's reward or the raid's loot.
 
 ## Requirements
 
@@ -79,6 +81,14 @@ Ship battles for Ghostlight Isles. One deterministic battle simulation serves th
 2. THE Renderer SHALL draw veiled ghosts faintly and revealed ghosts clearly, and hide unrevealed mines beyond 18 metres.
 3. THE Game SHALL show health bars, the time left, both broadsides' reload, the loaded ammo and each ability's cooldown, in words as well as bars.
 4. WHEN a battle ends, THE Game SHALL show the outcome, stars, destruction and rewards.
+
+### Requirement 7: Loot coins
+**User Story:** As a captain, I want gold coins to burst from what I break in a fort or a raid, so that I can see the loot I am fighting for. (The owner's Dec 4 request: the coin as loot after battles.)
+#### Acceptance Criteria
+1. WHEN a tower, a treasure vault or the keep is destroyed in an assault, THE Renderer SHALL burst gold coins from it: more for a higher-level tower, more again for a vault and most for the keep.
+2. WHILE a siege or an ambush is fought, THE Renderer SHALL burst no coins, and a mine or a powder keg SHALL never burst coins.
+3. THE coins SHALL arc out, spin, land and be gone within `LOOT_COINS.life` seconds, never under the ground beneath them and never further than `LOOT_COINS.reach` from what burst, so they never hide the fight.
+4. THE coins SHALL be drawn only: battles, rewards and replays SHALL not change. They SHALL cost no draw call while none is out, and one (plus one in the shadow pass) while some are.
 
 ## Out of scope
 - Battles between two live players. A raid is fought against a saved copy of the defender's island (raids spec), and live ship-to-ship play is out until after the hackathon.

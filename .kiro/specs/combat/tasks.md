@@ -39,3 +39,10 @@
   - [x]* 4.2 Property test
     - **Property 10: The island's ghosts fight for it**
     - **Validates: Requirements 3.5, 3.6, 4.1**
+- [x] 5. Loot coins: gold bursts from each tower, vault and keep broken in an assault (Dec 4, owner's request)
+  - [x] 5.1 `src/render/lootCoins.ts`: `lootCoins`, `coinLaunch`, `coinAt` and one instanced mesh, hidden while no coin is out; the battle layer bursts coins on `destroyed` events
+    - _Requirements: 7.1 to 7.4_
+  - [x]* 5.2 Property tests
+    - **Property 11: Coins come only from loot**
+    - **Property 12: Coins fall and go**
+    - **Validates: Requirements 7.1 to 7.3**
