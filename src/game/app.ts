@@ -1716,6 +1716,8 @@ export class App {
           victory: { cheering: this.cheering, winners: this.renderer.battleLayer?.cheering.size ?? 0 },
           // Loot coins burst so far (combat 7). Drawn only.
           coins: this.renderer.battleLayer?.coinsBurst ?? 0,
+          // The most Cannon Tower pumpkins in flight at once (pumpkins 3.1). Drawn only.
+          pumpkinShots: this.renderer.battleLayer?.pumpkinShotsSeen ?? 0,
         };
       },
       shore: () => (this.shoreWalk ? { place: this.shoreWalk.place, islandId: this.shoreWalk.islandId, x: this.shoreWalk.x, z: this.shoreWalk.z } : null),
@@ -1733,6 +1735,7 @@ export class App {
       placement: () => this.lastPlacement,
       placing: () => this.placing,
       citadel: () => this.renderer.citadelShown,
+      pumpkins: () => this.renderer.homePumpkinCount,
       /** Bursts loot coins from the battle's standing towers, for screenshots only: the battle doesn't change. */
       previewCoins: () => {
         if (this.runner) this.renderer.battleLayer?.previewCoins(this.runner.current);

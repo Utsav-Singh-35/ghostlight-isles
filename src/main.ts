@@ -104,6 +104,7 @@ function main(): void {
     placement: debug.placement,
     placing: debug.placing,
     citadel: debug.citadel,
+    pumpkins: debug.pumpkins,
     previewCoins: debug.previewCoins,
     previewLand: debug.previewLand,
   });

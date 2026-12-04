@@ -1,0 +1,12 @@
+# Implementation Plan
+- [x] 1. `src/render/pumpkins.ts`: `PUMPKINS`, `addPumpkin`, `lastLightPumpkins`, `shotLook`
+  - _Requirements: 1.1, 1.2, 3.1_
+  - [x]* 1.1 Properties 1 and 2
+- [x] 2. Last Light's jack-o'-lanterns: one unlit merged mesh in the game renderer, wall-top spots from the citadel's mesh, rebuilt with the home level
+  - _Requirements: 1.1 to 1.3_
+- [x] 3. Fort pumpkin patches in `addClutter`
+  - _Requirements: 2.1, 2.2_
+- [x] 4. The pumpkin cannon: pumpkin shots in the battle layer, ammunition in the Cannon Tower's model, the base panel's line
+  - _Requirements: 3.1 to 3.4_
+- [x] 5. Smoke check, screenshots and docs
+  - _Requirements: 1.3, 3.1_

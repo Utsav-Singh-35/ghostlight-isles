@@ -402,6 +402,8 @@ async function main() {
     check(await demo.locator('.base-panel .bp-demo').isVisible(), 'the base panel says the demo base is for guests');
     await demo.waitForFunction(() => window.__ghostlight.citadel(), null, { timeout: 10000 }).catch(() => {});
     check((await demo.evaluate(() => window.__ghostlight.citadel())) === true, 'a level 3 Last Light has its citadel round the lighthouse (base-building 5)');
+    const demoPumpkins = await demo.evaluate(() => window.__ghostlight.pumpkins());
+    check(demoPumpkins >= 19, `jack-o'-lanterns stand round the lighthouse, on the barracks and at the citadel (pumpkins 1: ${demoPumpkins})`);
     await sleep(3500);
     await demo.screenshot({ path: join(SHOTS, '25-demo-base.png') });
     const demoStats = await demo.evaluate(() => window.__ghostlight.stats());
@@ -525,6 +527,7 @@ async function main() {
     await fort.keyboard.up('KeyE');
     await fort.keyboard.up('KeyA');
     check(fortBattle && fortBattle.tick > 400, `the fort battle runs (${fortBattle?.tick} ticks)`);
+    check(fortBattle && fortBattle.pumpkinShots > 0, `the fort's Cannon Towers fire pumpkins (pumpkins 3: up to ${fortBattle?.pumpkinShots} in flight at once)`);
     check(fortBattle && fortBattle.escorts === 1, `a sloop escort sails into the practice battle (${fortBattle?.escorts} afloat)`);
     check(fortBattle && fortBattle.landed && fortBattle.boats === 1, `L lands the party near the shore, with a gunboat in support (${fortBattle?.troopsAshore} ashore against ${fortBattle?.defenders} defenders)`);
     check(fortBattle && fortBattle.shotsFired >= 2, `the player's inputs are recorded for replay (${fortBattle?.shotsFired} changes)`);

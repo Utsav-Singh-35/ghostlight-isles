@@ -7,6 +7,7 @@ import { TAU } from '../sim/math';
 import { createRng, type Rng } from '../sim/rng';
 import { MeshBuilder, placed, type Vec3 } from './meshBuilder';
 import { PALETTE } from './palette';
+import { addPumpkin } from './pumpkins';
 
 const IRON = '#26262A';
 const BONE = '#D8CDB2';
@@ -341,6 +342,25 @@ function addClutter(b: MeshBuilder, islandRadius: number, level: number, rng: Rn
   for (let c = 0; c < 3 + level; c++) {
     const a = angle(0.08);
     place(a, rng.range(0.74, 0.84), (x, y, z) => crow(b, x, y, z, rng.range(0, TAU)));
+  }
+  // Pumpkin patches (pumpkins 2), drawn last so every other prop keeps its place.
+  for (let p = 0; p < 1 + Math.floor(level / 2); p++) {
+    const a = angle(0.3);
+    place(a, rng.range(0.78, 0.86), (x, y, z) => pumpkinPatch(b, x, y, z, rng));
+  }
+}
+
+/** A pumpkin patch: three to five pumpkins among dead vines, the first one carved. */
+function pumpkinPatch(b: MeshBuilder, x: number, y: number, z: number, rng: Rng): void {
+  const count = rng.int(3, 5);
+  for (let k = 0; k < count; k++) {
+    const a = rng.range(0, TAU);
+    const d = k === 0 ? 0 : rng.range(0.8, 1.7);
+    addPumpkin(b, x + Math.sin(a) * d, y - 0.08, z + Math.cos(a) * d, rng.range(0.4, 0.7), rng.range(0, TAU), k === 0);
+  }
+  for (let v = 0; v < 4; v++) {
+    const a = rng.range(0, TAU);
+    b.add(new THREE.BoxGeometry(0.06, 0.05, rng.range(1.6, 2.4)), '#2E3A1E', placed([x + Math.sin(a) * 0.8, y + 0.02, z + Math.cos(a) * 0.5], [0, a + rng.range(-0.6, 0.6), 0]));
   }
 }
 

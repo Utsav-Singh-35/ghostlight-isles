@@ -39,6 +39,8 @@ Sources: the [Devpost overview](https://kiroween.devpost.com/) and [AWS Japan's 
 ## Bonus prizes we will enter (chosen in the submission form)
 - [ ] **Bonus Blog Prize:** publish a post on an external blog during the submission period, saying in the post that it was written for Kiroween 2026. Submit its URL. (Draft: `blog-post.md`)
 - [ ] **Social Blitz Prize:** post starting with #KiroweenHackathon26 about our favorite thing in Kiro and how it changed our workflow, in our own words, with good images or video. Submit its URL. (Drafts: `social-post.md`)
+- [ ] **Best Student Project: Costume Contest** ($1,500 and a year of Kiro Pro Max, to the highest-scoring student entry in our category; checked on the Devpost overview, Dec 4): every team member must be a student at a recognised institution. Give, for each member, a LinkedIn profile, a student email, year and degree, and school name. Devpost may ask for proof of enrolment, so keep a student ID or enrolment letter ready.
+- [ ] **Best Ghost of Kiroween Past** ($2,000): only if the owner registered for Kiroween 2025. Confirm it in the form; Devpost checks it against the 2025 records.
 - [ ] **Best Kiro Crew App** (only if ahead): a separate GitHub repo for the Crew app plus a description.
 - Best Demo needs no form: it goes to the best Presentation score among the top 10% of projects.
 

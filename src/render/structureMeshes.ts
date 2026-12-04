@@ -5,6 +5,7 @@ import { hauntedKeepGeometry } from './fortMeshes';
 import { lighthouseGeometry } from './islands';
 import { MeshBuilder, placed, vertexColorMaterial } from './meshBuilder';
 import { PALETTE } from './palette';
+import { addPumpkin } from './pumpkins';
 
 const STONE = '#8A8478';
 const STONE_DARK = '#5E5A52';
@@ -78,6 +79,9 @@ function cannonTowerGeometry(): THREE.BufferGeometry {
   }
   b.add(new THREE.CylinderGeometry(0.28, 0.36, 2.6, 8), IRON, placed([0, 4.45, 1.5], [Math.PI / 2, 0, 0]));
   b.add(new THREE.BoxGeometry(0.5, 0.7, 0.1), PALETTE.lantern, placed([0, 2.6, 2.13]), 0.8);
+  // Its ammunition (pumpkins 3.2): pumpkins stacked behind the gun on the tower's top, one carved.
+  for (const [x, z] of [[-0.42, -0.95], [0.42, -0.95], [0, -1.55]] as const) addPumpkin(b, x, 4.6, z, 0.32, 0, false);
+  addPumpkin(b, 0, 5.0, -1.15, 0.3, Math.PI, true);
   return b.build();
 }
 

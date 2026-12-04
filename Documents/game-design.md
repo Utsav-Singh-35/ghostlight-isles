@@ -63,6 +63,8 @@ Storage caps per home-island level. Raids can take at most **30%** of what is in
 
 **Loot shows as it falls** (combat spec): gold coins burst from each tower, treasure vault and keep you break in a fort battle or a raid: 7, 10 or 13 for a tower by its level, 18 for a vault and 24 for the keep. None burst in a siege or an ambush. The coins are drawn only; the gold paid is what the result card lists.
 
+**Pumpkins** (pumpkins spec, looks only): Cannon Towers fire glowing jack-o'-lanterns and keep a stack of pumpkin ammunition on top, with the same damage, range and reload as before. Jack-o'-lanterns stand round Last Light's lighthouse and on the barracks yard's walls and, from home level 2, at the citadel's gate, in its courtyard and on its walls, all where the captain never walks and no tower may stand. Every haunted fort has pumpkin patches on its beach, more on harder forts.
+
 ## Base building (code)
 Defenses go wherever the captain places them on Last Light (see Placing defenses); each home level allows this many, plus what bought land adds.
 

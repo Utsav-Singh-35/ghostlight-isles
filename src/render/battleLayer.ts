@@ -7,6 +7,7 @@ import { createRng } from '../sim/rng';
 import type { Island } from '../sim/world';
 import { Bursts } from './bursts';
 import { LootCoins, lootCoins } from './lootCoins';
+import { PUMPKINS, cannonPumpkinGeometry, shotLook } from './pumpkins';
 import { addFort, blockedByFort, flameGeometry, fortStyle, keepScale, type FortStyle } from './fortMeshes';
 import { buildTerrain, deadTreeGeometry, hillTerrains, mergeTerrain, rockGeometry, tombstoneGeometry } from './islands';
 import { HeightField } from './heightField';
@@ -110,9 +111,14 @@ export class BattleLayer {
   private readonly sinkTime = new Map<number, number>();
   private readonly darkShots: THREE.InstancedMesh;
   private readonly glowShots: THREE.InstancedMesh;
+  /** Cannon Tower shots, drawn as glowing jack-o'-lanterns (pumpkins 3.1). */
+  private readonly pumpkinShots: THREE.InstancedMesh;
+  /** The most Cannon Tower pumpkins in flight at once in this battle, for the debug API. */
+  pumpkinShotsSeen = 0;
   private readonly barrels: THREE.InstancedMesh;
   private readonly shotMaterials: THREE.Material[] = [];
   private readonly matrix = new THREE.Matrix4();
+  private readonly tmpScale = new THREE.Vector3();
   private readonly color = new THREE.Color();
   private readonly fireRng = createRng(0xf12e);
   private readonly anchor = new THREE.Vector3();
@@ -265,7 +271,9 @@ export class BattleLayer {
     const dark = new THREE.MeshLambertMaterial({ color: '#ffffff' });
     const glow = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
     const barrelMaterial = vertexColorMaterial();
-    this.shotMaterials.push(dark, glow, barrelMaterial);
+    const pumpkinMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
+    this.shotMaterials.push(dark, glow, barrelMaterial, pumpkinMaterial);
+    this.pumpkinShots = new THREE.InstancedMesh(cannonPumpkinGeometry(), pumpkinMaterial, PUMPKINS.pool);
     this.darkShots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.32, 7, 5), dark, 240);
     this.glowShots = new THREE.InstancedMesh(new THREE.SphereGeometry(0.3, 7, 5), glow, 160);
     const barrel = new MeshBuilder()
@@ -274,7 +282,7 @@ export class BattleLayer {
       .add(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 8).translate(0, -0.28, 0), PALETTE.spectral)
       .build();
     this.barrels = new THREE.InstancedMesh(barrel, barrelMaterial, 8);
-    for (const mesh of [this.darkShots, this.glowShots, this.barrels]) {
+    for (const mesh of [this.darkShots, this.glowShots, this.barrels, this.pumpkinShots]) {
       mesh.count = 0;
       mesh.frustumCulled = false;
       this.group.add(mesh);
@@ -479,6 +487,7 @@ export class BattleLayer {
     let dark = 0;
     let glow = 0;
     let barrels = 0;
+    let pumpkins = 0;
     for (const shot of current.shots) {
       const span = Math.max(1, shot.landTick - shot.launchTick);
       const p = clamp((t - shot.launchTick) / span, 0, 1);
@@ -486,12 +495,19 @@ export class BattleLayer {
       const z = lerp(shot.fromZ, shot.toZ, p);
       const end = Math.hypot(shot.toX, shot.toZ) < this.radius ? 2.5 : 0.3;
       const y = lerp(LAUNCH_HEIGHT[shot.kind], end, p) + ARC[shot.kind] * 4 * p * (1 - p);
-      if (shot.kind === 'barrel') {
+      const look = shotLook(shot.kind);
+      if (look === 'pumpkin') {
+        if (pumpkins < PUMPKINS.pool) {
+          // A jack-o'-lantern tumbling end over end along the arc.
+          this.matrix.makeRotationX(time * PUMPKINS.tumble + shot.launchTick).scale(this.tmpScale.setScalar(PUMPKINS.cannonPumpkinSize)).setPosition(x, y, z);
+          this.pumpkinShots.setMatrixAt(pumpkins++, this.matrix);
+        }
+      } else if (look === 'barrel') {
         if (barrels < 8) {
           this.matrix.makeRotationX(time * 8).setPosition(x, y, z);
           this.barrels.setMatrixAt(barrels++, this.matrix);
         }
-      } else if (shot.kind === 'salt' || shot.kind === 'lantern' || shot.kind === 'bolt' || shot.kind === 'pumpkin' || shot.kind === 'rocket') {
+      } else if (look === 'glow') {
         if (glow < 160) {
           const size = shot.kind === 'pumpkin' ? 2.4 + 0.3 * Math.sin(time * 14) : shot.kind === 'bolt' ? 1.4 : shot.kind === 'rocket' ? 0.8 : 1;
           this.matrix.makeScale(size, size, size).setPosition(x, y, z);
@@ -513,7 +529,9 @@ export class BattleLayer {
     this.darkShots.count = dark;
     this.glowShots.count = glow;
     this.barrels.count = barrels;
-    for (const mesh of [this.darkShots, this.glowShots, this.barrels]) {
+    this.pumpkinShots.count = pumpkins;
+    this.pumpkinShotsSeen = Math.max(this.pumpkinShotsSeen, pumpkins);
+    for (const mesh of [this.darkShots, this.glowShots, this.barrels, this.pumpkinShots]) {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
@@ -787,6 +805,7 @@ export class BattleLayer {
     this.darkShots.geometry.dispose();
     this.glowShots.geometry.dispose();
     this.barrels.geometry.dispose();
+    this.pumpkinShots.geometry.dispose();
     for (const m of this.shotMaterials) m.dispose();
     this.bursts.dispose();
     this.tentacles?.dispose();

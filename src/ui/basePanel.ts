@@ -44,7 +44,7 @@ export interface BasePanelHandlers {
 }
 
 const ROLES: Readonly<Record<DefenseType, string>> = {
-  cannonTower: 'Strong against living ships. Half damage to ghosts, and it can only aim at revealed ones.',
+  cannonTower: 'Fires pumpkins. Strong against living ships. Half damage to ghosts, and it can only aim at revealed ones.',
   spiritLantern: 'Reveals ghosts in the fog and burns them. Weak against living ships.',
   boneCatapult: 'Lobs bones over a wide area. Slow, so fast ships can dodge it.',
   mine: 'Floats off the shore and bursts under any hostile ship.',

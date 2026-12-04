@@ -16,7 +16,9 @@ import { createSky, type Sky } from './sky';
 import { GLOW_HEIGHT, StructureSet, fortDefenseViews, type StructureView } from './structureMeshes';
 import { buildCitadel } from './citadel';
 import { citadelStands } from '../sim/citadel';
-import { vertexColorMaterial } from './meshBuilder';
+import { MeshBuilder, vertexColorMaterial } from './meshBuilder';
+import { PUMPKINS, addPumpkin, lastLightPumpkins } from './pumpkins';
+import { BARRACKS_OFFSET } from './garrisons';
 import type { ScreenSegment } from './pick';
 import type { DefenseType } from '../sim/layout';
 import { IslandGarrisons } from './garrisons';
@@ -185,6 +187,11 @@ export class GameRenderer {
   private citadelWanted = false;
   private citadelBuilding = false;
   private readonly citadelMaterial = vertexColorMaterial();
+  /** Last Light's jack-o'-lanterns (pumpkins spec): one unlit mesh, so they glow and cast no shadow. */
+  private homePumpkins: THREE.Mesh | null = null;
+  private homePumpkinKey = '';
+  private homePumpkinsDrawn = 0;
+  private readonly homePumpkinMaterial = new THREE.MeshBasicMaterial({ vertexColors: true });
   /** Every character in a row, for the lineup scene; null otherwise. */
   private lineup: { set: TroopSet; x: number; z: number; heading: number; cheer: boolean } | null = null;
   private readonly lanternColor = new THREE.Color(PALETTE.lantern);
@@ -355,6 +362,7 @@ export class GameRenderer {
   setHomeLevel(level: number): void {
     this.citadelWanted = citadelStands(level);
     if (this.citadel) this.citadel.visible = this.citadelWanted;
+    this.buildHomePumpkins(level);
     if (!this.citadelWanted || this.citadel || this.citadelBuilding) return;
     const home = this.worldIslands.find((i) => i.kind === 'home');
     if (!home) return;
@@ -367,6 +375,8 @@ export class GameRenderer {
         mesh.visible = this.citadelWanted;
         this.citadel = mesh;
         this.islands.group.add(mesh);
+        // The wall-top pumpkins stand on the citadel, so they wait for it (pumpkins 1.1).
+        this.buildHomePumpkins(level, true);
       })
       .catch(() => {
         // The castle is decoration: without its models Last Light keeps its lighthouse alone.
@@ -377,6 +387,55 @@ export class GameRenderer {
   /** True once the citadel stands on Last Light (for the debug API). */
   get citadelShown(): boolean {
     return this.citadel?.visible === true;
+  }
+
+  /** How many jack-o'-lanterns stand on Last Light (pumpkins spec), for the debug API. */
+  get homePumpkinCount(): number {
+    return this.homePumpkinsDrawn;
+  }
+
+  /**
+   * Builds Last Light's jack-o'-lanterns (pumpkins 1) as one unlit mesh: on the ground, on the
+   * barracks yard's walls and, once the citadel has loaded, on its walls. Rebuilt only when the set changes.
+   */
+  private buildHomePumpkins(level: number, force = false): void {
+    const home = this.worldIslands.find((i) => i.kind === 'home');
+    if (!home) return;
+    const castle = this.citadelWanted && this.citadel !== null;
+    const key = `${citadelStands(level)}:${castle}`;
+    if (!force && key === this.homePumpkinKey) return;
+    this.homePumpkinKey = key;
+    const groundAt = (x: number, z: number) => this.islands.groundAt(home.id, home.x + x, home.z + z);
+    const yardBase = groundAt(BARRACKS_OFFSET.x, BARRACKS_OFFSET.z) - 0.3;
+    const ray = new THREE.Raycaster();
+    const down = new THREE.Vector3(0, -1, 0);
+    this.citadel?.updateMatrixWorld();
+    const b = new MeshBuilder();
+    let drawn = 0;
+    for (const p of lastLightPumpkins(level)) {
+      let y: number;
+      if (p.on === 'ground') y = groundAt(p.x, p.z) - 0.08;
+      else if (p.on === 'barracks') y = yardBase + PUMPKINS.yardWallTop;
+      else {
+        if (!castle || !this.citadel) continue;
+        ray.set(new THREE.Vector3(home.x + p.x, 200, home.z + p.z), down);
+        const hit = ray.intersectObject(this.citadel, false)[0];
+        if (!hit || !hit.face || Math.abs(hit.face.normal.y) < PUMPKINS.maxSlope) continue;
+        y = hit.point.y;
+      }
+      addPumpkin(b, p.x, y, p.z, p.size, p.yaw, true, 'glowing');
+      drawn++;
+    }
+    if (this.homePumpkins) {
+      this.homePumpkins.geometry.dispose();
+      this.homePumpkins.removeFromParent();
+    }
+    const mesh = new THREE.Mesh(b.build(), this.homePumpkinMaterial);
+    mesh.name = 'home-pumpkins';
+    mesh.position.set(home.x, 0, home.z);
+    this.homePumpkins = mesh;
+    this.homePumpkinsDrawn = drawn;
+    this.islands.group.add(mesh);
   }
   /** Redraws Last Light with the land it owns (island-shapes). */
   setHomeShape(shape: IslandShape | undefined): void {
@@ -808,6 +867,8 @@ export class GameRenderer {
     this.lineup?.set.dispose();
     this.citadel?.geometry.dispose();
     this.citadelMaterial.dispose();
+    this.homePumpkins?.geometry.dispose();
+    this.homePumpkinMaterial.dispose();
     this.garrisons.dispose();
     this.ship.dispose();
     this.captain.dispose();
