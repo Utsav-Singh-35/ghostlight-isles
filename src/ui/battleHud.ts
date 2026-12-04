@@ -1,3 +1,4 @@
+import { BattleMap } from './battleMap';
 import * as THREE from 'three';
 import { ABILITIES, CAPTAIN, TICK_SECONDS, TROOPS, WEAPONS } from '../sim/balance';
 import { ABILITY_NAMES } from '../sim/abilities';
@@ -60,6 +61,7 @@ export function targetName(state: BattleState, id: number): string | null {
 
 /** Everything the player needs during a fight, in words as well as bars. */
 export class BattleHud {
+  private readonly map: BattleMap;
   private readonly pieces: HTMLElement[];
   private readonly title: HTMLElement;
   private readonly objective: HTMLElement;
@@ -143,6 +145,8 @@ export class BattleHud {
     const lines = el('div', 'bh-lines');
     lines.append(this.ammo, this.target, this.party);
     side.append(this.retreat, weapons);
+    // The map of the whole fight sits above Retreat and the weapons (battle-map).
+    this.map = new BattleMap(side);
 
     // The captain's card: where he is, and J to go ashore or back aboard, as a button too.
     this.captainCard = el('div', 'bh-captain');
@@ -198,6 +202,7 @@ export class BattleHud {
   }
 
   update(state: BattleState, layer: BattleLayer, projector: Projector, salt: boolean, lock = 0): void {
+    this.map.update(state);
     const { loadout } = state.setup;
     const assault = state.setup.mode === 'assault';
     const left = Math.ceil(timeLeft(state));

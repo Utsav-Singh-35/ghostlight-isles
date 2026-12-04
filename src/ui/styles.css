@@ -2444,3 +2444,57 @@ kbd {
   border-radius: 14px;
   background: radial-gradient(ellipse at center, rgba(5, 10, 20, 0.62), rgba(5, 10, 20, 0.35) 70%, rgba(5, 10, 20, 0) 100%);
 }
+/* ---- Dec 4 (battle-map): the map of the fight at the top right, with each side's counts beside it ---- */
+.bm {
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  pointer-events: none;
+}
+.bm[hidden] {
+  display: none;
+}
+.bm-canvas {
+  flex: none;
+  border: 1px solid var(--panel-edge);
+  border-radius: 10px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+}
+.bm-counts {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.bm-side {
+  padding: 0.4rem 0.55rem;
+  border: 1px solid rgba(61, 139, 255, 0.45);
+  border-radius: 10px;
+  background: var(--panel);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+}
+.bm-them {
+  border-color: rgba(232, 67, 46, 0.5);
+}
+.bm-side-title {
+  font: 700 var(--fs-sm) var(--title-font);
+  letter-spacing: 0.04em;
+}
+.bm-mine .bm-side-title {
+  color: #8fbaff;
+}
+.bm-mine .bm-side-title::before {
+  content: '● ';
+  color: #3d8bff;
+}
+.bm-them .bm-side-title {
+  color: #ff9f8f;
+}
+.bm-them .bm-side-title::before {
+  content: '◆ ';
+  color: #e8432e;
+}

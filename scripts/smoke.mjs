@@ -524,6 +524,14 @@ async function main() {
     check(fortBattle && fortBattle.landed && fortBattle.boats === 1, `L lands the party near the shore, with a gunboat in support (${fortBattle?.troopsAshore} ashore against ${fortBattle?.defenders} defenders)`);
     check(fortBattle && fortBattle.shotsFired >= 2, `the player's inputs are recorded for replay (${fortBattle?.shotsFired} changes)`);
     check(fortStats.drawCalls <= BUDGET.drawCalls, `Fort battle: ${fortStats.drawCalls} draw calls (budget ${BUDGET.drawCalls})`);
+    // battle-map: the map of the fight shows at the top right, with both sides' counts filled in.
+    const fortMap = await fort.evaluate(() => {
+      const map = document.querySelector('.bm');
+      const canvas = map?.querySelector('canvas');
+      const box = canvas?.getBoundingClientRect();
+      return { shown: !!map && !map.closest('[hidden]') && (box?.width ?? 0) > 100, right: box ? window.innerWidth - box.right : -1, top: box?.top ?? -1, text: map?.textContent ?? '' };
+    });
+    check(fortMap.shown && fortMap.top < 60 && fortMap.right < 60 && /\d+ ashore/.test(fortMap.text) && /\d+ troops?/.test(fortMap.text) && /\d+ ghost ships?/.test(fortMap.text), `the battle map shows at the top right with both sides' counts ("${fortMap.text.replace(/\s+/g, ' ').trim()}")`);
     const heard = await fort.evaluate(() => window.__ghostlight.sound());
     check(heard.state === 'running' && heard.cues > 0, `the battle is heard: audio ${heard.state}, ${heard.cues} sounds started`);
     await fort.getByRole('button', { name: 'Retreat' }).click();
@@ -678,10 +686,17 @@ async function main() {
     await sea.keyboard.press('Tab');
     await sleep(600);
     await sea.getByRole('tab', { name: 'Captain' }).click();
-    await sea.locator('.bp-swatch', { hasText: /^Black sails$/ }).first().click();
-    await sleep(800);
-    await sea.locator('.bp-swatch', { hasText: /^Skull$/ }).first().click();
-    await sleep(800);
+    // The panel redraws after each change is saved, so wait for it before the next click (and try a missed click once more).
+    const wear = async (name, done) => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        await sea.locator('.bp-swatch', { hasText: new RegExp(`^${name}$`) }).first().click();
+        const ok = await sea.waitForFunction(done, null, { timeout: 5000 }).then(() => true, () => false);
+        if (ok) return;
+      }
+    };
+    await wear('Black sails', () => window.__ghostlight.costume()?.sail === 'black');
+    await sleep(400);
+    await wear('Skull', () => window.__ghostlight.costume()?.figurehead === 'skull');
     const worn = await sea.evaluate(() => window.__ghostlight.costume());
     check(worn && worn.sail === 'black' && worn.figurehead === 'skull', 'the wardrobe dresses the ship in black sails and a skull figurehead');
     check((await sea.locator('.bp-swatch-locked').count()) > 0, 'locked costumes say what unlocks them');
