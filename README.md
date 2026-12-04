@@ -276,6 +276,7 @@ flowchart LR
 | **180 correctness properties**, each a fast-check property test with the same number and name (302 tests in all) | next to the code as `*.test.ts`; `npm run check:specs` fails if one has no test |
 | **15 hooks** on 7 triggers, including a commit gate and a push gate that refuse broken work | [`.kiro/hooks/`](.kiro/hooks) |
 | **9 steering files**: the architecture rules, the performance budget and the game's numbers | [`.kiro/steering/`](.kiro/steering) |
+| **2 custom MCP servers**: the repo's specs, balance numbers and screenshots for the agent, and read-only live player stats from MongoDB | [`scripts/mcp/`](scripts/mcp), registered in [`.kiro/settings/mcp.json`](.kiro/settings/mcp.json) |
 | **A 149-check browser smoke test** that plays the real build in Chrome and fails above 150 draw calls | [`scripts/smoke.mjs`](scripts/smoke.mjs) |
 
 <details>

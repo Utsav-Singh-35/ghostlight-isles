@@ -1,0 +1,18 @@
+{
+  "mcpServers": {
+    "ghostlight-dev": {
+      "command": "node",
+      "args": ["scripts/mcp/ghostlight-dev.mjs"],
+      "disabled": false,
+      "autoApprove": ["spec_property", "balance_value"],
+      "disabledTools": []
+    },
+    "ghostlight-db": {
+      "command": "node",
+      "args": ["scripts/mcp/ghostlight-db.mjs"],
+      "disabled": false,
+      "autoApprove": [],
+      "disabledTools": []
+    }
+  }
+}

@@ -86,8 +86,11 @@ The last task of every spec is a smoke test in real Chrome (Playwright), which p
 
 ## Custom agents, MCP and powers
 
-- **Custom agents:** none. Steering and specs gave the built-in agent the project knowledge it needed. **[check]**
-- **MCP:** none. The game needs no outside services during development, and every check runs as a local script through hooks. **[check]** If you use the Netlify power or an MCP server when deploying, describe it here.
+- **Sub-agents:** on Nov 28 four helper agents ran in parallel to upgrade the 14 older specs to the new spec standard, each limited to its own spec folders and told never to renumber a property or a criterion; the spec check ran after each. Their reports showed where the code had drifted from the specs. I wrote no custom agent: steering and specs gave the built-in agent the project knowledge it needed.
+- **Custom MCP servers:** two, in `scripts/mcp/` and registered in `.kiro/settings/mcp.json`, written on Dec 4 for the final checks before submitting. They speak MCP over stdio with no SDK (`protocol.mjs`, about 80 lines), so the project still adds no package.
+  - **`ghostlight-dev`** gives the agent the repo's own facts: `spec_property` returns a property's statement, what it validates and every test tagged with it; `balance_value` reads a number from `src/sim/balance.ts` as it is on disk; `screenshot` renders a scene of the production build in Chrome and returns the picture, so the agent can see what it drew. The two read-only tools are auto-approved.
+  - **`ghostlight-db`** answers questions about the live game from MongoDB, read-only: `game_stats` counts captains, sign-ups and recent play, and `leaderboard_top` lists the leaders. It reads the connection string from `.env` itself, so the secret never goes into `mcp.json` or the chat, and it returns only counts and public captain names. Its tools need approval each time.
+  - `npm run check:mcp` tests both servers the way Kiro talks to them: the handshake, the tool list against Kiro's naming rules, each tool, bad input (a path instead of a spec name, shell characters in a scene), and that nothing but protocol messages reaches stdout. `--db` and `--shot` add the live database and a real render.
 - **Powers:** **[check]** `tech.md` says to use the Kiro power for Netlify when deploying. Fill this in after you deploy.
 
 ## What I'd tell another builder
